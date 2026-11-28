@@ -646,6 +646,8 @@ static LONG DoCharString(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
         fl |= CHS_START_XY;
         pStr    = p + 2 + pointSize;
         cch     = len - pointSize;
+        /* AFPC p. 93: CP is set to (XPOS,YPOS) even when cch==0. */
+        GreSetCurrentPosition(c->hdc, &ptStart);
     } else {
         /* GCCHST: no explicit point, string at current pos. */
         pStr    = p + 2;
