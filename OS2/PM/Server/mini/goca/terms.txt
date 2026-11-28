@@ -19,6 +19,6 @@
 
 3.  **Порядок байтов — контекстно-зависимый.** Код подтверждает: координаты читаются через `GocaGetCoord` с учётом `c->coordSize` и `c->coordEndian` (по умолчанию `GOCA_COORD_LONG` / `GOCA_ENDIAN_LE`), а длина в very long orders (`DoVLongCharString`) — через `GocaGetU16(p + 2)` с комментарием **«SWPUSHORT, always BE»**, то есть **всегда Big-Endian**.
 
-4.  **Расширения OS/2 PM.** Парсер реализует `GCHSTE`/`GCCHSTE` (very long character string) — ордер, который, как прямо указано в комментарии, **«is a PM GPI extension and has no AFP GOCA counterpart»**.
+
 
 

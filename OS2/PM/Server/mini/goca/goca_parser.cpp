@@ -573,8 +573,7 @@ static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
     } else {
         /* GRLINE: pointSize-byte start point, then 2 * count. */
         if (len < pointSize || ((len - pointSize) & 1)) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         x = (SHORT)GocaGetCoord(c, p + 2);
         y = (SHORT)GocaGetCoord(c, p + 2 + c->coordSize);
@@ -609,55 +608,56 @@ static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
 /*!
  * @brief GCHST (0xC3) / GCCHST (0x83).
  *
- * GCCHST draws the string at the current position; GCHST draws it at
- * the given point and sets the current position to that point.
+ * GCHST draws the string starting at the given position and sets the
+ * current position to that position (even when the string is empty).
+ * GCCHST draws the string starting at the current position; the current
+ * position is unchanged. An empty GCCHST is a No-Op.
  *
- * @param [in] c    GOCA context.
- * @param [in] p    Pointer to the order.
- * @param [in] cb   Bytes available from p to the end of the stream.
- * @param [in] bCur TRUE for GCCHST (string at current position).
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GCHST (string at given position).
  * @return GOCA_OK or an exception code.
  * @retval GOCA_OK                Order processed (empty string included).
  * @retval GOCA_EC_INVALID_LENGTH Operand shorter than one point.
+ *
+ * @see AFP GOCA Reference, "Character String (GCHST, GCCHST) Orders", p. 92.
+ * @see EDM2, "GreCharStringPos".
  */
-static LONG DoCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
+static LONG DoCharString(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 {
     ULONG       len, cch;
     POINTL      ptStart;
     const BYTE *pStr;
     ULONG       pointSize = 2u * (ULONG)c->coordSize;
+    ULONG       fl;
 
-    GocaCallEnter("p=%p, cb=%u, bCur=%d", p, (unsigned)cb, (int)bCur);
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
 
     len = p[1];
 
-    if (bCur) {
-        /* GCCHST: no explicit point, string at current pos. */
-        GreGetCurrentPosition(c->hdc, &ptStart);
-        pStr    = p + 2;
-        cch     = len;
-    } else {
+    fl = CHS_LEAVEPOS;
+
+    if (bGiven) {
         /* GCHST: pointSize-byte point, then string. */
         if (len < pointSize) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         ptStart = PtsToPtl(c, p + 2);
+        fl |= CHS_START_XY;
         pStr    = p + 2 + pointSize;
         cch     = len - pointSize;
+    } else {
+        /* GCCHST: no explicit point, string at current pos. */
+        pStr    = p + 2;
+        cch     = len;
     }
 
-    if (cch == 0) {
-        GocaCallResult("GOCA_OK");
-        return GOCA_OK;
-    }
+    GocaTrace(c, "[GOCA]   %s: %u chars\n",
+              bGiven ? "GCHST" : "GCCHST", (unsigned)cch);
 
-    GocaTrace(c, "[GOCA]   %s: %u chars at (%ld,%ld)\n",
-              bCur ? "GCCHST" : "GCHST", (unsigned)cch,
-              (long)ptStart.x, (long)ptStart.y);
 
-    GreSetCurrentPosition(c->hdc, &ptStart);
-    GreCharString(c->hdc, (LONG)cch, (PCH)pStr);
+    GreCharStringPos(c->hdc, &ptStart, (PRECTL)NULL, fl, (LONG)cch,
+                     (PCH)pStr, (PLONG)NULL, (PCSP_INFO)NULL);
 
     GocaCallResult("GOCA_OK");
     return GOCA_OK;
@@ -675,7 +675,7 @@ static LONG DoCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
  * In AFP GOCA the 2-byte field at offsets 2-3 is reserved with the only
  * valid value X'2000'; its high byte (X'20') coincides with
  * GCBOX_BOUNDARY, so an AFP box always strokes the boundary and is never
- * filled. GCBOX_FILL is a full-GOCA (PM) extension.
+ * filled. GCBOX_FILL is a full GOCA.
  *
  * @param [in] c      GOCA context.
  * @param [in] p      Pointer to the order.
@@ -716,10 +716,9 @@ static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     if (bGiven) {
         /* GBOX: first corner from the stream. */
         ptFirst = PtsToPtl(c, p + off);
+        GreSetCurrentPosition(c->hdc, &ptFirst);
         off += pointSize;
-    } else {
-        /* GCBOX: first corner is the current position. */
-        GreGetCurrentPosition(c->hdc, &ptFirst);
+        GocaTrace(c, "[GOCA]   (%ld,%ld)\n", (long)ptFirst.x, (long)ptFirst.y);
     }
 
     /* Diagonally opposite corner. */
@@ -742,9 +741,8 @@ static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     bFill     = (fbFlags & GCBOX_FILL)     != 0;
     bBoundary = (fbFlags & GCBOX_BOUNDARY) != 0;
 
-    GocaTrace(c, "[GOCA]   %s: (%ld,%ld)-(%ld,%ld) fill=%d bound=%d ax=(%ld,%ld)\n",
+    GocaTrace(c, "[GOCA]   %s: (%ld,%ld) fill=%d bound=%d ax=(%ld,%ld)\n",
               bGiven ? "GBOX" : "GCBOX",
-              (long)ptFirst.x, (long)ptFirst.y,
               (long)bp.ptl.x, (long)bp.ptl.y,
               bFill, bBoundary, (long)hAxis, (long)vAxis);
 
@@ -797,8 +795,7 @@ static LONG DoPartialArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     /* Exact length check */
     expectedLen = (bGiven ? 2u * pointSize : pointSize) + multSize + 8u;
     if (len != expectedLen) {
-        GocaCallResult("GOCA_EC_INVALID_LENGTH");
-        return GOCA_EC_INVALID_LENGTH;
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
 
     if (bGiven) {
@@ -828,12 +825,10 @@ static LONG DoPartialArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 
     /* AFPC p. 120: negative angles are drawing process checks */
     if (rawStart < 0) {
-        GocaCallResult("GOCA_EC_PARC_NEGATIVE_START");
-        return GOCA_EC_PARC_NEGATIVE_START;
+        GOCA_RETURN_ERROR(GOCA_EC_PARC_NEGATIVE_START);
     }
     if (rawSweep < 0) {
-        GocaCallResult("GOCA_EC_PARC_NEGATIVE_SWEEP");
-        return GOCA_EC_PARC_NEGATIVE_SWEEP;
+        GOCA_RETURN_ERROR(GOCA_EC_PARC_NEGATIVE_SWEEP);
     }
 
     fxStart = (FIXED)rawStart;
@@ -884,8 +879,7 @@ static LONG DoFullArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     if (bGiven) {
         POINTL ptCenter;
         if (len != pointSize + multSize) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         ptCenter = PtsToPtl(c, q);
         off += pointSize;
@@ -893,8 +887,7 @@ static LONG DoFullArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
         GocaTrace(c, "[GOCA]   GFARC: center=(%ld,%ld)", (long)ptCenter.x, (long)ptCenter.y);
     } else {
         if (len != multSize) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         GocaTrace(c, "[GOCA]   GCFARC: center=current");
     }
@@ -935,8 +928,7 @@ static LONG DoBezier(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
 
     if (bCur) {
         if (len == 0 || (len % pointSize)) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         nPts = len / pointSize + 1;
         GreGetCurrentPosition(c->hdc, &aptl[0]);
@@ -947,8 +939,7 @@ static LONG DoBezier(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
         }
     } else {
         if (len < 2u * pointSize || (len % pointSize)) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         nPts = len / pointSize;
         FillPtlArray(c, p + 2, nPts, aptl);
@@ -991,8 +982,7 @@ static LONG DoFillet(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
     if (bCur) {
         /* GCFLT: points after current position; need at least 1 point. */
         if (len == 0 || (len % pointSize)) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         nPts = len / pointSize + 1;
         GreGetCurrentPosition(c->hdc, &aptl[0]);
@@ -1004,8 +994,7 @@ static LONG DoFillet(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
     } else {
         /* GFLT: explicit points; need at least 2 points for fillet. */
         if (len < 2u * pointSize || (len % pointSize)) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
         nPts = len / pointSize;
         FillPtlArray(c, p + 2, nPts, aptl);
@@ -1042,8 +1031,7 @@ static LONG DoSetArcParams(GOCA_CTX *c, const BYTE *p, ULONG cb)
     GocaCallEnter("p=%p, cb=%u", p, (unsigned)cb);
 
     if (p[1] != 4u * paramSize) {
-        GocaCallResult("GOCA_EC_INVALID_LENGTH");
-        return GOCA_EC_INVALID_LENGTH;
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
 
     /* P,Q,R,S: geometric parameters, coordSize + coordEndian */
@@ -1316,7 +1304,7 @@ static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p)
  * Flags per pmord.h: DRAWRECT 0x80, CLIP 0x40, LEAVEPOS 0x10,
  * UNDERSCORE 0x08, STRIKEOUT 0x04; bits 0x23 (DEEMPHASIZE plus the two
  * low bits) and the res byte are reserved and must be zero. The order
- * is a PM GPI extension and has no AFP GOCA counterpart.
+ * is a FULL GOCA and has no AFP GOCA counterpart.
  * The rectangle is normalized to xLeft <= xRight, yBottom <= yTop and
  * is passed to GreCharStringPos as the clip rectangle only when CLIP
  * is set; with DRAWRECT its boundary is stroked via GreBoxBoundary.
@@ -1857,11 +1845,13 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GCPARC:  rc = DoPartialArc(c, p, FALSE); break;
             case OCODE_GBOX:    rc = DoBox(c, p, TRUE); break;
             case OCODE_GCBOX:   rc = DoBox(c, p, FALSE);  break;
+            case OCODE_GCHST:   rc = DoCharString(c, p, TRUE); break;
+            case OCODE_GCCHST:  rc = DoCharString(c, p, FALSE);  break;
+
+
 
             case OCODE_GRLINE:  rc = DoRelativeLine(c, p, cbOrder, FALSE); break;
             case OCODE_GCRLINE: rc = DoRelativeLine(c, p, cbOrder, TRUE);  break;
-            case OCODE_GCHST:   rc = DoCharString(c, p, cbOrder, FALSE); break;
-            case OCODE_GCCHST:  rc = DoCharString(c, p, cbOrder, TRUE);  break;
             case OCODE_GBEZ:    rc = DoBezier(c, p, cbOrder, FALSE); break;
             case OCODE_GCBEZ:   rc = DoBezier(c, p, cbOrder, TRUE);  break;
             case OCODE_GFLT:    rc = DoFillet(c, p, cbOrder, FALSE); break;

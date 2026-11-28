@@ -433,7 +433,7 @@ typedef enum _GOCA_EC_CATEGORY {
     @details A Begin Path order is executed while another Begin Path is still
              active.
     @action  Drawing process check.
-    @see     SC31-6804, p. 229 (PM GPI extension). */
+    @see     SC31-6804, p. 229. */
 #define GOCA_EC_PATH_NESTED             0xD000  /* Drawing check            */
 
 /*! @brief End of segment reached without an End Path after a Begin Path.
@@ -605,7 +605,7 @@ typedef enum _GOCA_EC_CATEGORY {
 #define GOCA_EC_ESD_OUTSIDE_SYMBOL      0xFF00  /* Drawing check            */
 
 /* ======================================================================== */
-/*  Bitblt (PM GPI extension)                                               */
+/*  Bitblt                                                                  */
 /* ======================================================================== */
 
 #define GOCA_EC_BITBLT_SRC_PATTERN      0xD600  /* Drawing check            */
@@ -616,7 +616,7 @@ typedef enum _GOCA_EC_CATEGORY {
 #define GOCA_EC_BITBLT_BMID_UNAVAILABLE 0xD605  /* Drawing check            */
 
 /* ======================================================================== */
-/*  Element (GBEL / GEEL - PM GPI extension)                                */
+/*  Element (GBEL / GEEL)                                                   */
 /* ======================================================================== */
 
 #define GOCA_EC_ELEMENT_NESTED          0xD200  /* Drawing check            */

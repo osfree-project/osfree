@@ -1804,8 +1804,7 @@ typedef struct _ORDER_GSIA
 #define GSIA_COLOR     0x01
 
 /*!
-   @brief Set Individual Attribute type: background color (PM GPI
-          extension).
+   @brief Set Individual Attribute type: background color (FULL GOCA)
 */
 #define GSIA_BCOLOR    0x02
 
@@ -1825,20 +1824,17 @@ typedef struct _ORDER_GSIA
 #define GSIA_LINE      0x01
 
 /*!
-   @brief Set Individual Attribute primitive type: character (PM GPI
-          extension).
+   @brief Set Individual Attribute primitive type: character (FULL GOCA)
 */
 #define GSIA_CHAR      0x02
 
 /*!
-   @brief Set Individual Attribute primitive type: marker (PM GPI
-          extension).
+   @brief Set Individual Attribute primitive type: marker (FULL GOCA)
 */
 #define GSIA_MARKER    0x03
 
 /*!
-   @brief Set Individual Attribute primitive type: pattern (PM GPI
-          extension).
+   @brief Set Individual Attribute primitive type: pattern (FULL GOCA)
 */
 #define GSIA_PATTERN   0x04
 
@@ -1920,8 +1916,7 @@ typedef struct _ORDERS_GSTM
 } ORDERS_GSTM;
 
 /*!
-   @brief 32-bit structure for Set Model Transform order (PM GPI
-          extension).
+   @brief 32-bit structure for Set Model Transform order (FULL GOCA)
 */
 typedef struct _ORDERL_GSTM
 {
@@ -2017,8 +2012,7 @@ typedef struct _ORDERS_GSSB
 } ORDERS_GSSB;
 
 /*!
-   @brief 32-bit structure for Set Segment Boundary order (PM GPI
-          extension).
+   @brief 32-bit structure for Set Segment Boundary order (FULL GOCA)
 */
 typedef struct _ORDERL_GSSB
 {
@@ -2111,8 +2105,7 @@ typedef struct _ORDERS_GSSLW
 } ORDERS_GSSLW;
 
 /*!
-   @brief 32-bit structure for Set Stroke Line Width order (PM GPI
-          extension).
+   @brief 32-bit structure for Set Stroke Line Width order (FULL GOCA)
 */
 typedef struct _ORDERL_GSSLW
 {
@@ -2154,8 +2147,7 @@ typedef struct _ORDERL_GSSLW
 #define GSFLT_SMF      20
 
 /*!
-   @brief Structure for Sharp Fillet at Current Position order (PM GPI
-          extension).
+   @brief Structure for Sharp Fillet at Current Position order (FULL GOCA)
 */
 typedef struct _ORDERS_GCSFLT
 {
@@ -2242,8 +2234,7 @@ typedef struct _ORDERL_GBBLT
 #define OCODE_GPSCBE   0x45            /* Push and set char break extra */
 
 /*!
-   @brief Structure for Set Character Extra / Break Extra orders (PM GPI
-          extension).
+   @brief Structure for Set Character Extra / Break Extra orders (FULL GOCA)
 */
 typedef struct _ORDER_GSCBE
 {
