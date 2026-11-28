@@ -666,95 +666,87 @@ static LONG DoCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
 /*!
  * @brief GBOX (0xC0) / GCBOX (0x80).
  *
- * GCBOX takes the diagonally opposite corner (current position is the
- * first corner); GBOX takes both corners. Optional HAXIS/VAXIS follow
- * the corners. Flags select boundary and interior drawing.
+ * GBOX specifies both corners; GCBOX specifies the diagonally opposite
+ * corner, the first corner being the current position. Optional
+ * HAXIS/VAXIS follow the corners; VAXIS may be omitted, in which case
+ * it is taken equal to HAXIS. The flags select boundary and interior
+ * drawing.
  *
- * @param [in] c    GOCA context.
- * @param [in] p    Pointer to the order.
- * @param [in] cb   Bytes available from p to the end of the stream.
- * @param [in] bCur TRUE for GCBOX (first corner at current position).
+ * In AFP GOCA the 2-byte field at offsets 2-3 is reserved with the only
+ * valid value X'2000'; its high byte (X'20') coincides with
+ * GCBOX_BOUNDARY, so an AFP box always strokes the boundary and is never
+ * filled. GCBOX_FILL is a full-GOCA (PM) extension.
+ *
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GBOX (both corners given).
  * @return GOCA_OK or an exception code.
  * @retval GOCA_OK                Order processed.
- * @retval GOCA_EC_INVALID_LENGTH Operand too short for corners/axes.
+ * @retval GOCA_EC_INVALID_LENGTH Operand length outside the valid set.
  */
-static LONG DoBox(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
+static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 {
-    ULONG     len;
+    ULONG     len, off, rem;
     UCHAR     fbFlags;
     BOOL      bBoundary, bFill;
-    LONG      x1, y1, x2, y2, hAxis = 0, vAxis = 0;
+    LONG      hAxis = 0, vAxis = 0;
     BOXPARAMS bp;
-    POINTL    ptStart;
+    POINTL    ptFirst;
     ULONG     pointSize = 2u * (ULONG)c->coordSize;
-    ULONG     off;
 
-    GocaCallEnter("p=%p, cb=%u, bCur=%d", p, (unsigned)cb, (int)bCur);
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
 
     len = p[1];
-    if (len < 2) {
-        GocaCallResult("GOCA_EC_INVALID_LENGTH");
-        return GOCA_EC_INVALID_LENGTH;
+
+    /* Exact length set: FLAGS+RES, the corners, then zero, one or two
+       axis parameters. GBOX carries two corners, GCBOX one. */
+    off = 2u + (bGiven ? 2u : 1u) * pointSize;
+    if (len < off) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
+    rem = len - off;
+    if (rem != 0 && rem != (ULONG)c->coordSize &&
+        rem != 2u * (ULONG)c->coordSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
     fbFlags = p[2];
+    off = 4;
 
-    if (bCur) {
-        /* GCBOX: corner (x2,y2) after flags+1 pad, optional axes. */
-        if (len < 2u + pointSize) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
-        }
-        GreGetCurrentPosition(c->hdc, &ptStart);
-        x1 = ptStart.x;
-        y1 = ptStart.y;
-
-        off = 4;
-        x2 = GocaGetCoord(c, p + off);
-        y2 = GocaGetCoord(c, p + off + c->coordSize);
+    if (bGiven) {
+        /* GBOX: first corner from the stream. */
+        ptFirst = PtsToPtl(c, p + off);
         off += pointSize;
-
-        if (len >= off + pointSize) {
-            hAxis = GocaGetCoord(c, p + off);
-            vAxis = GocaGetCoord(c, p + off + c->coordSize);
-        }
     } else {
-        /* GBOX: both corners, optional axes. */
-        if (len < 2u + 2u * pointSize) {
-            GocaCallResult("GOCA_EC_INVALID_LENGTH");
-            return GOCA_EC_INVALID_LENGTH;
-        }
-
-        off = 4;
-        x1 = GocaGetCoord(c, p + off);
-        y1 = GocaGetCoord(c, p + off + c->coordSize);
-        off += pointSize;
-
-        x2 = GocaGetCoord(c, p + off);
-        y2 = GocaGetCoord(c, p + off + c->coordSize);
-        off += pointSize;
-
-        if (len >= off + pointSize) {
-            hAxis = GocaGetCoord(c, p + off);
-            vAxis = GocaGetCoord(c, p + off + c->coordSize);
-        }
+        /* GCBOX: first corner is the current position. */
+        GreGetCurrentPosition(c->hdc, &ptFirst);
     }
 
-    /* GreBox* uses current position as one corner. */
-    ptStart.x = x1; ptStart.y = y1;
-    GreSetCurrentPosition(c->hdc, &ptStart);
+    /* Diagonally opposite corner. */
+    bp.ptl.x = GocaGetCoord(c, p + off);
+    bp.ptl.y = GocaGetCoord(c, p + off + c->coordSize);
+    off += pointSize;
 
-    bp.ptl.x   = x2;
-    bp.ptl.y   = y2;
+    /* Optional HAXIS / VAXIS; omitted VAXIS means VAXIS = HAXIS. */
+    if (rem >= (ULONG)c->coordSize) {
+        hAxis = GocaGetCoord(c, p + off);
+        if (rem >= 2u * (ULONG)c->coordSize) {
+            vAxis = GocaGetCoord(c, p + off + c->coordSize);
+        } else {
+            vAxis = hAxis;
+        }
+    }
     bp.sizl.cx = hAxis;
     bp.sizl.cy = vAxis;
 
-    /* pmord.h: GCBOX_FILL=0x40, GCBOX_BOUNDARY=0x20 */
-    bFill     = (fbFlags & 0x40) != 0;
-    bBoundary = (fbFlags & 0x20) != 0;
+    bFill     = (fbFlags & GCBOX_FILL)     != 0;
+    bBoundary = (fbFlags & GCBOX_BOUNDARY) != 0;
 
     GocaTrace(c, "[GOCA]   %s: (%ld,%ld)-(%ld,%ld) fill=%d bound=%d ax=(%ld,%ld)\n",
-              bCur ? "GCBOX" : "GBOX", x1, y1, x2, y2,
-              bFill, bBoundary, hAxis, vAxis);
+              bGiven ? "GBOX" : "GCBOX",
+              (long)ptFirst.x, (long)ptFirst.y,
+              (long)bp.ptl.x, (long)bp.ptl.y,
+              bFill, bBoundary, (long)hAxis, (long)vAxis);
 
     if      (bBoundary && bFill) GreBoxBoth    (c->hdc, &bp);
     else if (bBoundary)          GreBoxBoundary(c->hdc, &bp);
@@ -1080,18 +1072,18 @@ static LONG DoSetArcParams(GOCA_CTX *c, const BYTE *p, ULONG cb)
  * flags.setzero (0x80, GSCC_ZEROZERO):
  *   0 - a cell size of zero sets drawing default;
  *   1 - a cell size of zero sets to zero.
- * The drawing default is taken from the DC default attribute bundle
- * (GreGetDefaultAttributes, PRIM_CHAR / CBB_BOX).
+ * The drawing default is selected by placing CBB_BOX in both
+ * flDefsMask and flAttrsMask; the bundle field is then not read by the
+ * engine.
  *
  * @param [in] c   GOCA context.
  * @param [in] p   Pointer to the order.
- * @param [in] cb  Bytes available from p to the end of the stream.
  * @return GOCA_OK or an exception code.
  * @retval GOCA_OK                   Order processed and CBB_BOX applied.
  * @retval GOCA_EC_INVALID_LENGTH    Operand too short or trailing bytes present.
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  */
-static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p, ULONG cb)
+static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p)
 {
     LONG   cxInt, cyInt;
     USHORT cxFrac = 0, cyFrac = 0;
@@ -1101,8 +1093,10 @@ static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p, ULONG cb)
     ULONG  dataLen, rem, off;
     BOOL   bZero;
     CHARBUNDLE bun;
+    ULONG  flDefs = 0UL;
+    ULONG  flAttrs = CBB_BOX;
 
-    GocaCallEnter("p=%p, cb=%u", p, (unsigned)cb);
+    GocaCallEnter("p=%p", p);
 
     dataLen = p[1];
     off = 2;
@@ -1145,16 +1139,8 @@ static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p, ULONG cb)
     bZero = (cxInt == 0 && cyInt == 0 && cxFrac == 0 && cyFrac == 0);
     if (bZero && !(fbFlags & GSCC_ZEROZERO)) {
         /* setzero=0: a cell size of zero sets drawing default.
-         * The drawing default is taken from the DC default attribute
-         * bundle (GreGetDefaultAttributes, PRIM_CHAR / CBB_BOX). */
-        CHARBUNDLE cbDef;
-        if (GreGetDefaultAttributes(c->hdc, PRIM_CHAR, CBB_BOX,
-                                    (PBUNDLE)&cbDef)) {
-            bun.sizfxCell = cbDef.sizfxCell;
-        } else {
-            bun.sizfxCell.cx = 0;
-            bun.sizfxCell.cy = 0;
-        }
+         * Bit must be in both masks; the engine substitutes the value. */
+        flDefs = CBB_BOX;
     } else {
         /* setzero=1: a cell size of zero sets to zero;
          * non-zero cell: value as specified. */
@@ -1162,10 +1148,11 @@ static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p, ULONG cb)
         bun.sizfxCell.cy = MAKEFIXED(cyInt, cyFrac);
     }
 
-    GocaTrace(c, "[GOCA]   GSCC: cell=(%ld.%04X,%ld.%04X) setzero=%u\n",
+    GocaTrace(c, "[GOCA]   GSCC: cell=(%ld.%04X,%ld.%04X) setzero=%u flDefs=%04X\n",
               (long)cxInt, (unsigned)cxFrac, (long)cyInt, (unsigned)cyFrac,
-              (unsigned)((fbFlags & GSCC_ZEROZERO) != 0));
-    GreSetAttributes(c->hdc, PRIM_CHAR, 0UL, CBB_BOX, (PBUNDLE)&bun);
+              (unsigned)((fbFlags & GSCC_ZEROZERO) != 0),
+              (unsigned)flDefs);
+    GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&bun);
 
     GocaCallResult("GOCA_OK");
     return GOCA_OK;
@@ -1267,28 +1254,32 @@ static LONG DoSetMarkerCell(GOCA_CTX *c, const BYTE *p)
  * Layout per pmord.h (ORDERS_GSPRP / ORDERL_GSPRP):
  *   (len, flags, res, x, y)
  * flags: GSPRP_DEFAULT (0x80) - pattern reference point is set to the
- * drawing default (origin), x/y ignored; GSPRP_SPECIFY (0x00) - use the
+ * drawing default, x/y ignored; GSPRP_SPECIFY (0x00) - use the
  * specified point.  Reserved flag bits and res must be zero
  * (AFPC-0008-03 p. 157: RES1 bits 1-7 and RES2, "only valid value").
+ * The drawing default is selected by placing ABB_REF_POINT in both
+ * flDefsMask and flAttrsMask; the bundle field is then not read by the
+ * engine.  A specified point is passed in world coordinates.
  *
  * @param [in] c   GOCA context.
  * @param [in] p   Pointer to the order.
- * @param [in] cb  Bytes available from p to the end of the stream.
  * @return GOCA_OK or an exception code.
  * @retval GOCA_OK                   Order processed and ABB_REF_POINT applied.
  * @retval GOCA_EC_INVALID_LENGTH    Operand too short for flags, res and point.
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  */
-static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p, ULONG cb)
+static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p)
 {
     POINTL pt;
     UCHAR  fbFlags, uchRes;
     ULONG  pointSize = 2u * (ULONG)c->coordSize;
     AREABUNDLE bun;
+    ULONG  flDefs = 0UL;
+    ULONG  flAttrs = ABB_REF_POINT;
 
-    GocaCallEnter("p=%p, cb=%u", p, (unsigned)cb);
+    GocaCallEnter("p=%p", p);
 
-    if (p[1] < 2u + pointSize) {
+    if (p[1] != 2u + pointSize) {
         GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
     fbFlags = p[2];
@@ -1299,16 +1290,17 @@ static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p, ULONG cb)
 
     pt = PtsToPtl(c, p + 4);
     if (fbFlags & GSPRP_DEFAULT) {
-        /* Drawing default: pattern space origin; x/y ignored */
-        pt.x = 0;
-        pt.y = 0;
+        /* Drawing default: bit must be in both masks; x/y ignored */
+        flDefs = ABB_REF_POINT;
+    } else {
+        bun.ptlRefPoint = pt;
     }
 
-    GocaTrace(c, "[GOCA]   GSPRP: ref=(%ld,%ld) default=%u\n",
+    GocaTrace(c, "[GOCA]   GSPRP: ref=(%ld,%ld) default=%u flDefs=%04X\n",
               (long)pt.x, (long)pt.y,
-              (unsigned)((fbFlags & GSPRP_DEFAULT) != 0));
-    bun.ptlRefPoint = pt;
-    GreSetAttributes(c->hdc, PRIM_AREA, 0UL, ABB_REF_POINT, (PBUNDLE)&bun);
+              (unsigned)((fbFlags & GSPRP_DEFAULT) != 0),
+              (unsigned)flDefs);
+    GreSetAttributes(c->hdc, PRIM_AREA, flDefs, flAttrs, (PBUNDLE)&bun);
 
     GocaCallResult("GOCA_OK");
     return GOCA_OK;
@@ -1584,7 +1576,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 CHARBUNDLE   cb;
                 MARKERBUNDLE mb;
                 AREABUNDLE   ab;
-                if (p[1] < 2) { rc = GOCA_EC_INVALID_LENGTH; break; }
+                if (p[1] != 2) { rc = GOCA_EC_INVALID_LENGTH; break; }
                 raw = GocaGetU16(p + 2);
                 GocaCallEnter("GSECOL color=%04X", (unsigned)raw);
                 clr = ((raw & 0xFF00) == 0xFF00)
@@ -1863,13 +1855,13 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GCFARC:  rc = DoFullArc(c, p, FALSE); break;
             case OCODE_GPARC:   rc = DoPartialArc(c, p, TRUE); break;
             case OCODE_GCPARC:  rc = DoPartialArc(c, p, FALSE); break;
+            case OCODE_GBOX:    rc = DoBox(c, p, TRUE); break;
+            case OCODE_GCBOX:   rc = DoBox(c, p, FALSE);  break;
 
             case OCODE_GRLINE:  rc = DoRelativeLine(c, p, cbOrder, FALSE); break;
             case OCODE_GCRLINE: rc = DoRelativeLine(c, p, cbOrder, TRUE);  break;
             case OCODE_GCHST:   rc = DoCharString(c, p, cbOrder, FALSE); break;
             case OCODE_GCCHST:  rc = DoCharString(c, p, cbOrder, TRUE);  break;
-            case OCODE_GBOX:    rc = DoBox(c, p, cbOrder, FALSE); break;
-            case OCODE_GCBOX:   rc = DoBox(c, p, cbOrder, TRUE);  break;
             case OCODE_GBEZ:    rc = DoBezier(c, p, cbOrder, FALSE); break;
             case OCODE_GCBEZ:   rc = DoBezier(c, p, cbOrder, TRUE);  break;
             case OCODE_GFLT:    rc = DoFillet(c, p, cbOrder, FALSE); break;
@@ -1886,7 +1878,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 rc = GocaPushAttr(c, 0, CBB_BOX, 0, 0, 0);
                 if (rc != GOCA_OK) break;
                 /* fall through */
-            case OCODE_GSCC:    rc = DoSetCharCell(c, p, cbOrder); break;
+            case OCODE_GSCC:    rc = DoSetCharCell(c, p); break;
 
             case OCODE_GPSMC:
                 rc = GocaPushAttr(c, 0, 0, MBB_BOX, 0, 0);
@@ -1898,7 +1890,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 rc = GocaPushAttr(c, 0, 0, 0, ABB_REF_POINT, 0);
                 if (rc != GOCA_OK) break;
                 /* fall through */
-            case OCODE_GSPRP:   rc = DoSetPatternRefPoint(c, p, cbOrder); break;
+            case OCODE_GSPRP:   rc = DoSetPatternRefPoint(c, p); break;
 
             case OCODE_GBSEG:   /* segment marker; content is replayed by the
                        server's DrawSegment/DrawChain, no Gre action */
@@ -1953,14 +1945,14 @@ LONG GocaParseStream(GOCA_CTX *c)
 const char *GocaErrorName(LONG lError)
 {
     switch (lError) {
-    case GOCA_OK:                   return "OK";
-    case GOCA_EC_UNALLOCATED_ORDER: return "EC-0001: Unallocated order codes";
-    case GOCA_EC_INVALID_LENGTH:    return "EC-0003: Incorrect length specification";
-    case GOCA_EC_RESERVED_NOT_ZERO: return "EC-0002: Reserved byte or bit not zero";
-    case GOCA_EC_STACK_OVERFLOW:    return "EC-0005: Segment stack overflow";
-    case GOCA_EC_TRUNCATED_ORDER:   return "EC-0008: Truncated order";
-    case GOCA_EC_GBAR_NESTED:       return "EC-6800: A Begin Area order has been executed after another Begin Area order, without an intervening End Area order being executed";
-    case GOCA_ERR_NOMEM:  return "out of memory";
+        case GOCA_OK:                   return "OK";
+        case GOCA_EC_UNALLOCATED_ORDER: return "EC-0001: Unallocated order codes";
+        case GOCA_EC_INVALID_LENGTH:    return "EC-0003: Incorrect length specification";
+        case GOCA_EC_RESERVED_NOT_ZERO: return "EC-0002: Reserved byte or bit not zero";
+        case GOCA_EC_STACK_OVERFLOW:    return "EC-0005: Segment stack overflow";
+        case GOCA_EC_TRUNCATED_ORDER:   return "EC-0008: Truncated order";
+        case GOCA_EC_GBAR_NESTED:       return "EC-6800: A Begin Area order has been executed after another Begin Area order, without an intervening End Area order being executed";
+        case GOCA_ERR_NOMEM:  return "out of memory";
     default:              return "unknown";
     }
 }
@@ -1974,78 +1966,78 @@ const char *GocaErrorName(LONG lError)
 const char *GocaOrderName(UCHAR uCode)
 {
     switch (uCode) {
-    case /* X'00' */ OCODE_GNOP1:   return "GNOP1";
-    case /* X'01' */ OCODE_GCOMT:   return "GCOMT";
-    case /* X'04' */ OCODE_GSGCH:   return "GSGCH";
-    case /* X'08' */ OCODE_GSPS:    return "GSPS";
-    case /* X'0A' */ OCODE_GSCOL:   return "GSCOL";
-    case /* X'0C' */ OCODE_GSMX:    return "GSMX";
-    case /* X'0D' */ OCODE_GSBMX:   return "GSBMX";
-    case /* X'11' */ OCODE_GSFLW:   return "GSFLW";
-    case /* X'18' */ OCODE_GSLT:    return "GSLT";
-    case /* X'19' */ OCODE_GSLW:    return "GSLW";
-    case /* X'1A' */ OCODE_GSLE:    return "GSLE";
-    case /* X'1B' */ OCODE_GSLJ:    return "GSLJ";
-//    case /* X'20' */ OCODE_GSCLT:    return "GSCLT";  AFP GOCA
-    case /* X'21' */ OCODE_GSCP:    return "GSCP";
-    case /* X'22' */ OCODE_GSAP:    return "GSAP";
-    case /* X'26' */ OCODE_GSECOL:  return "GSECOL";
-    case /* X'28' */ OCODE_GSPT:    return "GSPT";
-    case /* X'29' */ OCODE_GSMT:    return "GSMT";
-    case /* X'33' */ OCODE_GSCC:    return "GSCC";
-//    case /* X'34' */ OCODE_GSCA:    return "GSCA";
-//    case /* X'35' */ OCODE_GSCH:    return "GSCH";
-    case /* X'37' */ OCODE_GSMC:    return "GSMC";
-    case /* X'38' */ OCODE_GSCS:    return "GSCS";
-    case /* X'39' */ OCODE_GSCR:    return "GSCR";
-    case /* X'3A' */ OCODE_GSCD:    return "GSCD";
-    case /* X'3B' */ OCODE_GSMP:    return "GSMP";  // Obsolete in AFP
-    case /* X'3C' */ OCODE_GSMS:    return "GSMS";
-    case /* X'3E' */ OCODE_GEPROL:  return "GEPROL";
-//    case /* X'5E' */ OCODE_GECP:    return "GECP"; AFP COCA
-    case /* X'60' */ OCODE_GEAR:    return "GEAR";
-    case /* X'68' */ OCODE_GBAR:    return "GBAR";
-    case /* X'80' */ OCODE_GCBOX:   return "GCBOX";
-    case /* X'C0' */ OCODE_GBOX:    return "GBOX";
-    case /* X'81' */ OCODE_GCLINE:  return "GCLINE";
-    case /* X'C1' */ OCODE_GLINE:   return "GLINE";
-    case /* X'82' */ OCODE_GCMRK:   return "GCMRK";
-    case /* X'C2' */ OCODE_GMRK:    return "GMRK";
-    case /* X'83' */ OCODE_GCCHST:  return "GCCHST";
-    case /* X'C3' */ OCODE_GCHST:   return "GCHST";
-    case /* X'85' */ OCODE_GCFLT:   return "GCFLT";
-    case /* X'C5' */ OCODE_GFLT:    return "GFLT";
-    case /* X'87' */ OCODE_GCFARC:  return "GCFARC";
-    case /* X'C7' */ OCODE_GFARC:   return "GFARC";
+        case /* X'00' */ OCODE_GNOP1:   return "GNOP1";
+        case /* X'01' */ OCODE_GCOMT:   return "GCOMT";
+        case /* X'04' */ OCODE_GSGCH:   return "GSGCH";
+        case /* X'08' */ OCODE_GSPS:    return "GSPS";
+        case /* X'0A' */ OCODE_GSCOL:   return "GSCOL";
+        case /* X'0C' */ OCODE_GSMX:    return "GSMX";
+        case /* X'0D' */ OCODE_GSBMX:   return "GSBMX";
+        case /* X'11' */ OCODE_GSFLW:   return "GSFLW";
+        case /* X'18' */ OCODE_GSLT:    return "GSLT";
+        case /* X'19' */ OCODE_GSLW:    return "GSLW";
+        case /* X'1A' */ OCODE_GSLE:    return "GSLE";
+        case /* X'1B' */ OCODE_GSLJ:    return "GSLJ";
+//        case /* X'20' */ OCODE_GSCLT:    return "GSCLT";  AFP GOCA
+        case /* X'21' */ OCODE_GSCP:    return "GSCP";
+        case /* X'22' */ OCODE_GSAP:    return "GSAP";
+        case /* X'26' */ OCODE_GSECOL:  return "GSECOL";
+        case /* X'28' */ OCODE_GSPT:    return "GSPT";
+        case /* X'29' */ OCODE_GSMT:    return "GSMT";
+        case /* X'33' */ OCODE_GSCC:    return "GSCC";
+//        case /* X'34' */ OCODE_GSCA:    return "GSCA";
+//        case /* X'35' */ OCODE_GSCH:    return "GSCH";
+        case /* X'37' */ OCODE_GSMC:    return "GSMC";
+        case /* X'38' */ OCODE_GSCS:    return "GSCS";
+        case /* X'39' */ OCODE_GSCR:    return "GSCR";
+        case /* X'3A' */ OCODE_GSCD:    return "GSCD";
+        case /* X'3B' */ OCODE_GSMP:    return "GSMP";  // Obsolete in AFP
+        case /* X'3C' */ OCODE_GSMS:    return "GSMS";
+        case /* X'3E' */ OCODE_GEPROL:  return "GEPROL";
+//        case /* X'5E' */ OCODE_GECP:    return "GECP"; AFP COCA
+        case /* X'60' */ OCODE_GEAR:    return "GEAR";
+        case /* X'68' */ OCODE_GBAR:    return "GBAR";
+        case /* X'80' */ OCODE_GCBOX:   return "GCBOX";
+        case /* X'C0' */ OCODE_GBOX:    return "GBOX";
+        case /* X'81' */ OCODE_GCLINE:  return "GCLINE";
+        case /* X'C1' */ OCODE_GLINE:   return "GLINE";
+        case /* X'82' */ OCODE_GCMRK:   return "GCMRK";
+        case /* X'C2' */ OCODE_GMRK:    return "GMRK";
+        case /* X'83' */ OCODE_GCCHST:  return "GCCHST";
+        case /* X'C3' */ OCODE_GCHST:   return "GCHST";
+        case /* X'85' */ OCODE_GCFLT:   return "GCFLT";
+        case /* X'C5' */ OCODE_GFLT:    return "GFLT";
+        case /* X'87' */ OCODE_GCFARC:  return "GCFARC";
+        case /* X'C7' */ OCODE_GFARC:   return "GFARC";
 
-    case /* X'91' */ OCODE_GCBIMG:  return "GCBIMG";
-    case /* X'92' */ OCODE_GIMD:    return "GIMD";
-    case /* X'93' */ OCODE_GEIMG:   return "GEIMG";
-    case /* X'A0' */ OCODE_GSPRP:   return "GSPRP";
-    case /* X'A1' */ OCODE_GCRLINE: return "GCRLINE";
-    case /* X'A3' */ OCODE_GCPARC:  return "GCPARC";
-    case /* X'A5' */ OCODE_GCBEZ:   return "GCBEZ"; //?? name differs
-//    case /* X'B2' */ OCODE_GSPCOL:  return "GSPCOL"; AFP GOCA
-    case /* X'D1' */ OCODE_GBIMG:   return "GBIMG";
-//    case /* X'DE' */ OCODE_GBCP:   return "GBCP"; AFP GOCA
-//    case /* X'DF' */ OCODE_GDPT:   return "GDPT"; AFP GOCA
-    case /* X'E1' */ OCODE_GRLINE:  return "GRLINE";
-    case /* X'E3' */ OCODE_GPARC:   return "GPARC";
-    case /* X'E5' */ OCODE_GBEZ:   return "GBEZ"; //??? name differs
+        case /* X'91' */ OCODE_GCBIMG:  return "GCBIMG";
+        case /* X'92' */ OCODE_GIMD:    return "GIMD";
+        case /* X'93' */ OCODE_GEIMG:   return "GEIMG";
+        case /* X'A0' */ OCODE_GSPRP:   return "GSPRP";
+        case /* X'A1' */ OCODE_GCRLINE: return "GCRLINE";
+        case /* X'A3' */ OCODE_GCPARC:  return "GCPARC";
+        case /* X'A5' */ OCODE_GCBEZ:   return "GCBEZ"; //?? name differs
+//        case /* X'B2' */ OCODE_GSPCOL:  return "GSPCOL"; AFP GOCA
+        case /* X'D1' */ OCODE_GBIMG:   return "GBIMG";
+//        case /* X'DE' */ OCODE_GBCP:   return "GBCP"; AFP GOCA
+//        case /* X'DF' */ OCODE_GDPT:   return "GDPT"; AFP GOCA
+        case /* X'E1' */ OCODE_GRLINE:  return "GRLINE";
+        case /* X'E3' */ OCODE_GPARC:   return "GPARC";
+        case /* X'E5' */ OCODE_GBEZ:   return "GBEZ"; //??? name differs
 
-    case OCODE_GESD:    return "GESD";
-    case OCODE_VLONG:   return "VLONG";
-    case OCODE_GBSEG:   return "GBSEG";
-    case OCODE_GBEL:    return "GBEL";
-    case OCODE_GEEL:    return "GEEL";
-    case OCODE_GLABL:   return "GLABL";
-    case OCODE_GBPTH:   return "GBPTH";
-    case OCODE_GEPTH:   return "GEPTH";
-    case OCODE_GCFIG:   return "GCFIG";
-    case OCODE_GFPTH:   return "GFPTH";
-    case OCODE_GOPTH:   return "GOPTH";
-    case OCODE_GMPTH:   return "GMPTH";
-    case OCODE_GSCPTH:  return "GSCPTH";
+        case OCODE_GESD:    return "GESD";
+        case OCODE_VLONG:   return "VLONG";
+        case OCODE_GBSEG:   return "GBSEG";
+        case OCODE_GBEL:    return "GBEL";
+        case OCODE_GEEL:    return "GEEL";
+        case OCODE_GLABL:   return "GLABL";
+        case OCODE_GBPTH:   return "GBPTH";
+        case OCODE_GEPTH:   return "GEPTH";
+        case OCODE_GCFIG:   return "GCFIG";
+        case OCODE_GFPTH:   return "GFPTH";
+        case OCODE_GOPTH:   return "GOPTH";
+        case OCODE_GMPTH:   return "GMPTH";
+        case OCODE_GSCPTH:  return "GSCPTH";
         case OCODE_GPOP:     return "GPOP";
         case OCODE_GPSCOL:   return "GPSCOL";
         case OCODE_GPSECOL:  return "GPSECOL";
