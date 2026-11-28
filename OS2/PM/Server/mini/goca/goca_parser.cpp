@@ -538,70 +538,71 @@ static LONG DoMark(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @brief GRLINE (0xE1) / GCRLINE (0xA1) relative line with SBIN offsets.
  *
  * GCRLINE operands are 2 * count signed byte offsets from the current
- * position. GRLINE operands are a start point followed by 2 * count
- * offsets. Current position ends at the final computed endpoint.
+ * position. A GCRLINE with zero offsets is a No-Op; the current position
+ * is unchanged. GRLINE operands are a start point followed by 2 * count
+ * offsets. A GRLINE with only a start point is a Move Type order that
+ * sets the current position without drawing. In both non-degenerate
+ * cases the current position ends at the final computed endpoint.
  *
- * @param [in] c    GOCA context.
- * @param [in] p    Pointer to the order.
- * @param [in] cb   Bytes available from p to the end of the stream.
- * @param [in] bCur TRUE for GCRLINE (start at current position).
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GRLINE (given position).
  * @return GOCA_OK or an exception code.
- * @retval GOCA_OK                Order processed.
+ * @retval GOCA_OK                Order processed (No-Op and Move included).
  * @retval GOCA_EC_INVALID_LENGTH Operand length inconsistent with offsets.
+ *
+ * @see AFP GOCA Reference, "Relative Line (GRLINE, GCRLINE) Orders", p. 127.
  */
-static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
+static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 {
-    ULONG  len, nPts, nTotal, i, off;
+    ULONG  len, nPts, i;
     POINTL aptl[GOCA_MAX_POINTS];
-    SHORT  x, y;
+    LONG  x, y;
     ULONG  pointSize = 2u * (ULONG)c->coordSize;
 
-    GocaCallEnter("p=%p, cb=%u, bCur=%d", p, (unsigned)cb, (int)bCur);
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
 
     len = p[1];
 
-    off = 0;
-    if (bCur) {
-        /* GCRLINE: length is 2 * count. */
-        if (len == 0 || (len & 1)) {
-            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
-        }
-        GreGetCurrentPosition(c->hdc, &aptl[0]);
-        x = (SHORT)aptl[0].x;
-        y = (SHORT)aptl[0].y;
-        off = 0;
-    } else {
+    if (bGiven) {
         /* GRLINE: pointSize-byte start point, then 2 * count. */
-        if (len < pointSize || ((len - pointSize) & 1)) {
+        if (len < pointSize) {
             GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
-        x = (SHORT)GocaGetCoord(c, p + 2);
-        y = (SHORT)GocaGetCoord(c, p + 2 + c->coordSize);
-        off = pointSize;
+        FillPtlArray(c, p + 2, 1, aptl);
+        GreSetCurrentPosition(c->hdc, &aptl[0]);
+        len = len - pointSize;
     }
 
-    nPts   = (len - off) / 2;
-    nTotal = nPts + 1;
+    /* GCRLINE: length is 2 * count.
+       AFPC p. 128: a GCRLINE with zero offsets is a No-Op. */
+    if (len & 1) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
 
-    aptl[0].x = x;
-    aptl[0].y = y;
+    GreGetCurrentPosition(c->hdc, &aptl[0]);
+    x=aptl[0].x;
+    y=aptl[0].y;
+
+    nPts   = len / 2;
 
     for (i = 0; i < nPts; i++) {
-        CHAR dx = (CHAR)p[2 + off + i * 2];
-        CHAR dy = (CHAR)p[2 + off + i * 2 + 1];
-        x = (SHORT)(x + dx);
-        y = (SHORT)(y + dy);
-        aptl[i + 1].x = x;
-        aptl[i + 1].y = y;
+        CHAR dx = (CHAR)p[2 + bGiven * pointSize + i * 2];
+        CHAR dy = (CHAR)p[2 + bGiven * pointSize + i * 2 + 1];
+        x = (LONG)(x + dx);
+        y = (LONG)(y + dy);
+        aptl[i].x = x;
+        aptl[i].y = y;
     }
 
     GocaTrace(c, "[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
-              bCur ? "GCRLINE" : "GRLINE", (unsigned)nTotal,
-              (long)aptl[nTotal-1].x, (long)aptl[nTotal-1].y);
+              bGiven ? "GRLINE" : "GCRLINE", (unsigned)nPts,
+              (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
+              (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
 
-    GrePolyLine(c->hdc, aptl, (LONG)nTotal);
+    GrePolyLine(c->hdc, aptl, (LONG)nPts);
 
-    GocaCallResult("GOCA_OK (%u pts)", (unsigned)nTotal);
+    GocaCallResult("GOCA_OK (%u pts)", (unsigned)nPts);
     return GOCA_OK;
 }
 
@@ -1849,11 +1850,9 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GCBOX:   rc = DoBox(c, p, FALSE);  break;
             case OCODE_GCHST:   rc = DoCharString(c, p, TRUE); break;
             case OCODE_GCCHST:  rc = DoCharString(c, p, FALSE);  break;
+            case OCODE_GRLINE:  rc = DoRelativeLine(c, p, TRUE); break;
+            case OCODE_GCRLINE: rc = DoRelativeLine(c, p, FALSE);  break;
 
-
-
-            case OCODE_GRLINE:  rc = DoRelativeLine(c, p, cbOrder, FALSE); break;
-            case OCODE_GCRLINE: rc = DoRelativeLine(c, p, cbOrder, TRUE);  break;
             case OCODE_GBEZ:    rc = DoBezier(c, p, cbOrder, FALSE); break;
             case OCODE_GCBEZ:   rc = DoBezier(c, p, cbOrder, TRUE);  break;
             case OCODE_GFLT:    rc = DoFillet(c, p, cbOrder, FALSE); break;
