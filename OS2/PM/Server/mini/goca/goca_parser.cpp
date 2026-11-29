@@ -1669,9 +1669,17 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSLT: {
                 LINEBUNDLE lb;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = LBB_TYPE;
                 GocaCallEnter("GSLT type=%u", (unsigned)p[1]);
-                lb.usType = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_LINE, 0UL, LBB_TYPE, (PBUNDLE)&lb);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = LBB_TYPE;
+                    lb.usType = 0;
+                } else {
+                    lb.usType = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_LINE, flDefs, flAttrs, (PBUNDLE)&lb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -1727,9 +1735,17 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSLE: {
                 LINEBUNDLE lb;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = LBB_END;
                 GocaCallEnter("GSLE end=%u", (unsigned)p[1]);
-                lb.usEnd = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_LINE, 0UL, LBB_END, (PBUNDLE)&lb);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = LBB_END;
+                    lb.usEnd = 0;
+                } else {
+                    lb.usEnd = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_LINE, flDefs, flAttrs, (PBUNDLE)&lb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -1740,9 +1756,17 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSLJ: {
                 LINEBUNDLE lb;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = LBB_JOIN;
                 GocaCallEnter("GSLJ join=%u", (unsigned)p[1]);
-                lb.usJoin = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_LINE, 0UL, LBB_JOIN, (PBUNDLE)&lb);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = LBB_JOIN;
+                    lb.usJoin = 0;
+                } else {
+                    lb.usJoin = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_LINE, flDefs, flAttrs, (PBUNDLE)&lb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -1754,22 +1778,38 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSMS: {
                 MARKERBUNDLE mb;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = MBB_SET;
                 GocaCallEnter("GSMS set=%u", (unsigned)p[1]);
-                mb.usSet = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_SET, (PBUNDLE)&mb);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = MBB_SET;
+                    mb.usSet = 0;
+                } else {
+                    mb.usSet = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_MARKER, flDefs, flAttrs, (PBUNDLE)&mb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
 
-            case OCODE_GPSMT:
+           case OCODE_GPSMT:
                 rc = GocaPushAttr(c, 0, 0, MBB_SYMBOL, 0, 0);
                 if (rc != GOCA_OK) break;
                 /* fall through */
            case OCODE_GSMT: {
                MARKERBUNDLE mb;
+               ULONG flDefs = 0UL;
+               ULONG flAttrs = MBB_SYMBOL;
                GocaCallEnter("GSMT symbol=%u", (unsigned)p[1]);
-               mb.usSymbol = (USHORT)p[1];
-               GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_SYMBOL, (PBUNDLE)&mb);
+               if (p[1] == 0) {
+                   /* X'00' = drawing default: bit must be in both masks */
+                   flDefs = MBB_SYMBOL;
+                   mb.usSymbol = 0;
+               } else {
+                   mb.usSymbol = (USHORT)p[1];
+               }
+               GreSetAttributes(c->hdc, PRIM_MARKER, flDefs, flAttrs, (PBUNDLE)&mb);
                GocaCallResult("GOCA_OK");
                break;
            }
@@ -1781,22 +1821,38 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSPS: {
                 AREABUNDLE ab;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = ABB_SET;
                 GocaCallEnter("GSPS set=%u", (unsigned)p[1]);
-                ab.usSet = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_AREA, 0UL, ABB_SET, (PBUNDLE)&ab);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = ABB_SET;
+                    ab.usSet = 0;
+                } else {
+                    ab.usSet = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_AREA, flDefs, flAttrs, (PBUNDLE)&ab);
                 GocaCallResult("GOCA_OK");
                 break;
             }
 
-            case OCODE_GPSPT:
+           case OCODE_GPSPT:
                 rc = GocaPushAttr(c, 0, 0, 0, ABB_SYMBOL, 0);
                 if (rc != GOCA_OK) break;
                 /* fall through */
            case OCODE_GSPT: {
                AREABUNDLE ab;
+               ULONG flDefs = 0UL;
+               ULONG flAttrs = ABB_SYMBOL;
                GocaCallEnter("GSPT symbol=%u", (unsigned)p[1]);
-               ab.usSymbol = (USHORT)p[1];
-               GreSetAttributes(c->hdc, PRIM_AREA, 0UL, ABB_SYMBOL, (PBUNDLE)&ab);
+               if (p[1] == 0) {
+                   /* X'00' = drawing default: bit must be in both masks */
+                   flDefs = ABB_SYMBOL;
+                   ab.usSymbol = 0;
+               } else {
+                   ab.usSymbol = (USHORT)p[1];
+               }
+               GreSetAttributes(c->hdc, PRIM_AREA, flDefs, flAttrs, (PBUNDLE)&ab);
                GocaCallResult("GOCA_OK");
                break;
            }
@@ -1808,9 +1864,17 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSCS: {
                 CHARBUNDLE cb;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = CBB_SET;
                 GocaCallEnter("GSCS lcid=%u", (unsigned)p[1]);
-                cb.usSet = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_CHAR, 0UL, CBB_SET, (PBUNDLE)&cb);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = CBB_SET;
+                    cb.usSet = 0;
+                } else {
+                    cb.usSet = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&cb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -1821,9 +1885,17 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSCD: {
                 CHARBUNDLE cb;
+                ULONG flDefs = 0UL;
+                ULONG flAttrs = CBB_DIRECTION;
                 GocaCallEnter("GSCD dir=%u", (unsigned)p[1]);
-                cb.usDirection = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_CHAR, 0UL, CBB_DIRECTION, (PBUNDLE)&cb);
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = CBB_DIRECTION;
+                    cb.usDirection = 0;
+                } else {
+                    cb.usDirection = (USHORT)p[1];
+                }
+                GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&cb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
