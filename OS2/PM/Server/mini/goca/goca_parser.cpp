@@ -1385,6 +1385,59 @@ static LONG DoSetStrokeLineWidth(GOCA_CTX *c, const BYTE *p)
 }
 
 /*!
+ * @brief GSCA (0x34) / GPSCA (0x74) Set Character Angle.
+ *
+ * Layout per AFP GOCA: (len, AX, AY)
+ * AX and AY are geometric parameters (GROSOL) defining a vector
+ * parallel to the character baseline. If both are zero, the
+ * character angle is set to the drawing default.
+ *
+ * @param [in] c   GOCA context.
+ * @param [in] p   Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                   Order processed and CBB_ANGLE applied.
+ * @retval GOCA_EC_INVALID_LENGTH    Operand length not equal to two geometric parameters.
+ *
+ * @see AFP GOCA Reference, "Set Character Angle (GSCA) Order", p. 133.
+ */
+static LONG DoSetCharAngle(GOCA_CTX *c, const BYTE *p)
+{
+    CHARBUNDLE cb;
+    ULONG flDefs = 0UL;
+    ULONG flAttrs = CBB_ANGLE;
+    LONG ax, ay;
+    ULONG paramSize = (ULONG)c->coordSize;
+
+    GocaCallEnter("p=%p", p);
+
+    if (p[1] != 2u * paramSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    ax = GocaGetCoord(c, p + 2);
+    ay = GocaGetCoord(c, p + 2 + paramSize);
+
+    if (ax == 0 && ay == 0) {
+        /* Drawing default: bit must be in both masks */
+        flDefs = CBB_ANGLE;
+        cb.ptlAngle.x = 0;
+        cb.ptlAngle.y = 0;
+    } else {
+        cb.ptlAngle.x = ax;
+        cb.ptlAngle.y = ay;
+    }
+
+    GocaTrace(c, "[GOCA]   GSCA: angle=(%ld,%ld) default=%u flDefs=%04X\n",
+              (long)cb.ptlAngle.x, (long)cb.ptlAngle.y,
+              (unsigned)(flDefs != 0),
+              (unsigned)flDefs);
+    GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&cb);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
  * @brief GCCHSTE (0xFEB0) / GCHSTE (0xFEF0): extended character string.
  *
  * Extended-format order: (0xFE, qualifier, SWPUSHORT len, data).
@@ -1971,6 +2024,14 @@ LONG GocaParseStream(GOCA_CTX *c)
                 break;
             }
 
+            case OCODE_GPSCA:
+                rc = GocaPushAttr(c, 0, CBB_ANGLE, 0, 0, 0);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSCA:
+                rc = DoSetCharAngle(c, p);
+                break;
+
             /* ============ areas ============ */
             case OCODE_GBAR: {
                 ULONG fl = 0;
@@ -2153,7 +2214,7 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'28' */ OCODE_GSPT:    return "GSPT";
         case /* X'29' */ OCODE_GSMT:    return "GSMT";
         case /* X'33' */ OCODE_GSCC:    return "GSCC";
-//        case /* X'34' */ OCODE_GSCA:    return "GSCA";
+        case /* X'34' */ OCODE_GSCA:    return "GSCA";
 //        case /* X'35' */ OCODE_GSCH:    return "GSCH";
         case /* X'37' */ OCODE_GSMC:    return "GSMC";
         case /* X'38' */ OCODE_GSCS:    return "GSCS";
@@ -2228,6 +2289,7 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GPSCC:    return "GPSCC";
         case OCODE_GPSMC:    return "GPSMC";
         case OCODE_GPSPRP:   return "GPSPRP";
+        case OCODE_GPSCA:   return "GPSCA";
     default:            return "?";
     }
 }
