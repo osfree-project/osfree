@@ -1327,6 +1327,64 @@ static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p)
 }
 
 /*!
+ * @brief GSSLW (0x15) / GPSSLW (0x55) Set Stroke Line Width.
+ *
+ * Layout per pmord.h (ORDERS_GSSLW / ORDERL_GSSLW):
+ *   (len, flags, res, width)
+ * flags: GSSLW_DEFAULT (0x80) - stroke line width is set to the
+ * drawing default, width ignored; GSSLW_SPECIFY (0x00) - use the
+ * specified width.  Reserved flag bits and res must be zero.
+ * The drawing default is selected by placing LBB_GEOM_WIDTH in both
+ * flDefsMask and flAttrsMask; the bundle field is then not read by the
+ * engine.  A specified width is passed as a geometric parameter.
+ *
+ * @param [in] c   GOCA context.
+ * @param [in] p   Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                   Order processed and LBB_GEOM_WIDTH applied.
+ * @retval GOCA_EC_INVALID_LENGTH    Operand too short for flags, res and width.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
+ *
+ */
+static LONG DoSetStrokeLineWidth(GOCA_CTX *c, const BYTE *p)
+{
+    LINEBUNDLE lb;
+    ULONG flDefs = 0UL;
+    ULONG flAttrs = LBB_GEOM_WIDTH;
+    UCHAR fbFlags, uchRes;
+    LONG lWidth =0;
+    ULONG len = p[1];
+
+    GocaCallEnter("p=%p", p);
+
+    if (len != 2u + (ULONG)c->coordSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    fbFlags = p[2];
+    uchRes  = p[3];
+    if ((fbFlags & (UCHAR)~(UCHAR)GSSLW_DEFAULT) != 0 || uchRes != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    if (fbFlags & GSSLW_DEFAULT) {
+        flDefs = LBB_GEOM_WIDTH;
+    } else {
+        lWidth = GocaGetCoord(c, p + 4);
+        lb.lGeomWidth = lWidth;
+    }
+
+    GocaTrace(c, "[GOCA]   GSSLW: width=%ld default=%u flDefs=%04X\n",
+              (long)lWidth,
+              (unsigned)((fbFlags & GSSLW_DEFAULT) != 0),
+              (unsigned)flDefs);
+    GreSetAttributes(c->hdc, PRIM_LINE, flDefs, flAttrs, (PBUNDLE)&lb);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
  * @brief GCCHSTE (0xFEB0) / GCHSTE (0xFEF0): extended character string.
  *
  * Extended-format order: (0xFE, qualifier, SWPUSHORT len, data).
@@ -1995,6 +2053,16 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GBSEG:   /* segment marker; content is replayed by the
                        server's DrawSegment/DrawChain, no Gre action */
                 break;
+
+            case OCODE_GPSSLW:
+                rc = GocaPushAttr(c, LBB_GEOM_WIDTH, 0, 0, 0, 0);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSSLW:
+                rc = DoSetStrokeLineWidth(c, p);
+                break;
+
+
             /* ============ very long ============ */
             case OCODE_VLONG:
                 switch (p[1]) {
