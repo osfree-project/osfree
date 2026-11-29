@@ -627,7 +627,7 @@ static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 static LONG DoCharString(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 {
     ULONG       len, cch;
-    POINTL      ptStart;
+    POINTL      ptStart ={0, 0};
     const BYTE *pStr;
     ULONG       pointSize = 2u * (ULONG)c->coordSize;
     ULONG       fl;
@@ -908,104 +908,133 @@ static LONG DoFullArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 /*!
  * @brief GBEZ (0xE5) / GCBEZ (0xA5).
  *
- * Cubic Bezier splines; the point count including the start point
- * must be 3m+1. GCBEZ prepends the current position.
+ * Cubic Bezier curves. GBEZ operands are a start point followed by
+ * 3 * m points; the start point becomes the current position, and a
+ * GBEZ carrying only that point is a Move Type order. GCBEZ operands
+ * are 3 * m points, the start point being the current position; a
+ * GCBEZ with no operand points is a No-Op. Each curve consumes three
+ * operand points (two control points and an end point), so the total
+ * point count including the start is 3m+1. The current position ends
+ * at the end point of the last curve.
  *
- * @param [in] c    GOCA context.
- * @param [in] p    Pointer to the order.
- * @param [in] cb   Bytes available from p to the end of the stream.
- * @param [in] bCur TRUE for GCBEZ (start at current position).
+ * GrePolySpline takes the start point from the current position, so
+ * the array holds only the control and end points and cPoints is 3m.
+ *
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GBEZ (start point given).
  * @return GOCA_OK or an exception code.
- * @retval GOCA_OK                Order processed.
- * @retval GOCA_EC_INVALID_LENGTH Operand length inconsistent with point size.
+ * @retval GOCA_OK                Order processed (No-Op and Move included).
+ * @retval GOCA_EC_INVALID_LENGTH Operand length not a whole number of
+ *                                points, or not a multiple of three
+ *                                points per curve, or GBEZ without a
+ *                                start point.
+ *
+ * @see AFP GOCA Reference, "Cubic Bezier Curve (GCBEZ, GCCBEZ) Orders", p. 96.
+ * @see EDM2, "GrePolySpline".
  */
-static LONG DoBezier(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
+static LONG DoBezier(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 {
-    ULONG  len, nPts, i;
+    ULONG  len, nPts;
     POINTL aptl[GOCA_MAX_POINTS];
     ULONG  pointSize = 2u * (ULONG)c->coordSize;
 
-    GocaCallEnter("p=%p, cb=%u, bCur=%d", p, (unsigned)cb, (int)bCur);
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
 
     len = p[1];
 
-    if (bCur) {
-        if (len == 0 || (len % pointSize)) {
+    if (bGiven) {
+        /* GBEZ: pointSize-byte start point, then 3 * m points. */
+        if (len < pointSize) {
             GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
-        nPts = len / pointSize + 1;
-        GreGetCurrentPosition(c->hdc, &aptl[0]);
-        for (i = 0; i < nPts - 1; i++) {
-            const BYTE *pPt = p + 2 + i * pointSize;
-            aptl[i+1].x = GocaGetCoord(c, pPt);
-            aptl[i+1].y = GocaGetCoord(c, pPt + c->coordSize);
-        }
-    } else {
-        if (len < 2u * pointSize || (len % pointSize)) {
-            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
-        }
-        nPts = len / pointSize;
-        FillPtlArray(c, p + 2, nPts, aptl);
+        FillPtlArray(c, p + 2, 1, aptl);
+        GreSetCurrentPosition(c->hdc, &aptl[0]);
+        len = len - pointSize;
     }
 
+    /* AFPC p. 98: the point count including the start point must be
+       3m+1, so the operand point count must be a multiple of three.
+       A zero count is a No-Op (GCBEZ) or a Move (GBEZ). */
+    if (len % pointSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+    nPts = len / pointSize;
+    if (nPts % 3u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    FillPtlArray(c, p + 2 + (bGiven ? pointSize : 0u), nPts, aptl);
+
     GocaTrace(c, "[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
-              bCur ? "GCBEZ" : "GBEZ", (unsigned)nPts,
-              (long)aptl[nPts-1].x, (long)aptl[nPts-1].y);
+              bGiven ? "GBEZ" : "GCBEZ", (unsigned)nPts,
+              (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
+              (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
 
     GrePolySpline(c->hdc, aptl, (LONG)nPts);
 
-    GocaCallResult("GOCA_OK");
+    GocaCallResult("GOCA_OK (%u pts)", (unsigned)nPts);
     return GOCA_OK;
 }
 
 /*!
  * @brief GFLT (0xC5) / GCFLT (0x85).
  *
- * Curve tangential to a set of straight lines. GCFLT prepends the
- * current position; GFLT requires at least two explicit points.
+ * Fillet: a curve tangential to a series of connected straight lines.
+ * GFLT operands are a start point followed by the line end points; the
+ * start point becomes the current position, and a GFLT carrying only
+ * that point is a Move Type order. GCFLT operands are the line end
+ * points, the start point being the current position; a GCFLT with no
+ * operand points is a No-Op. A single end point yields a straight line.
+ * The current position ends at the last point of the series.
  *
- * @param [in] c    GOCA context.
- * @param [in] p    Pointer to the order.
- * @param [in] cb   Bytes available from p to the end of the stream.
- * @param [in] bCur TRUE for GCFLT (start at current position).
+ * GrePolyFillet takes the first line start from the current position,
+ * so the array holds only the line end points.
+ *
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GFLT (start point given).
  * @return GOCA_OK or an exception code.
- * @retval GOCA_OK                Order processed.
- * @retval GOCA_EC_INVALID_LENGTH Fewer than two points supplied.
+ * @retval GOCA_OK                Order processed (No-Op and Move included).
+ * @retval GOCA_EC_INVALID_LENGTH Operand length not a whole number of
+ *                                points, or GFLT without a start point.
+ *
+ * @see AFP GOCA Reference, "Fillet (GFLT, GCFLT) Orders", p. 105.
+ * @see EDM2, "GrePolyFillet".
  */
-static LONG DoFillet(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bCur)
+static LONG DoFillet(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 {
-    ULONG  len, nPts, i;
+    ULONG  len, nPts;
     POINTL aptl[GOCA_MAX_POINTS];
     ULONG  pointSize = 2u * (ULONG)c->coordSize;
 
-    GocaCallEnter("p=%p, cb=%u, bCur=%d", p, (unsigned)cb, (int)bCur);
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
 
     len = p[1];
 
-    if (bCur) {
-        /* GCFLT: points after current position; need at least 1 point. */
-        if (len == 0 || (len % pointSize)) {
+    if (bGiven) {
+        /* GFLT: pointSize-byte start point, then the line end points. */
+        if (len < pointSize) {
             GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
-        nPts = len / pointSize + 1;
-        GreGetCurrentPosition(c->hdc, &aptl[0]);
-        for (i = 0; i < nPts - 1; i++) {
-            const BYTE *pPt = p + 2 + i * pointSize;
-            aptl[i+1].x = GocaGetCoord(c, pPt);
-            aptl[i+1].y = GocaGetCoord(c, pPt + c->coordSize);
-        }
-    } else {
-        /* GFLT: explicit points; need at least 2 points for fillet. */
-        if (len < 2u * pointSize || (len % pointSize)) {
-            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
-        }
-        nPts = len / pointSize;
-        FillPtlArray(c, p + 2, nPts, aptl);
+        FillPtlArray(c, p + 2, 1, aptl);
+        GreSetCurrentPosition(c->hdc, &aptl[0]);
+        len = len - pointSize;
     }
 
+    /* AFPC p. 106: a GFLT with only an initial position moves the current
+       position; a GCFLT with only the current position is a No-Op. */
+    if (len % pointSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+    nPts = len / pointSize;
+
+    FillPtlArray(c, p + 2 + (bGiven ? pointSize : 0u), nPts, aptl);
+
     GocaTrace(c, "[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
-              bCur ? "GCFLT" : "GFLT", (unsigned)nPts,
-              (long)aptl[nPts-1].x, (long)aptl[nPts-1].y);
+              bGiven ? "GFLT" : "GCFLT", (unsigned)nPts,
+              (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
+              (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
 
     GrePolyFillet(c->hdc, aptl, (LONG)nPts);
 
@@ -1591,33 +1620,42 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GSMX: {
                 LINEBUNDLE   lb;
                 CHARBUNDLE   cb;
+                IMAGEBUNDLE  ib;
                 MARKERBUNDLE mb;
                 AREABUNDLE   ab;
                 GocaCallEnter("GSMX mix=%u", (unsigned)p[1]);
-                lb.usMixMode = cb.usMixMode = mb.usMixMode = ab.usMixMode = (USHORT)p[1];
+                /* Five foreground mix attributes: line, character, image,
+                   marker, pattern (AFPC, "Set Mix"). */
+                lb.usMixMode = cb.usMixMode = ib.usMixMode =
+                mb.usMixMode = ab.usMixMode = (USHORT)p[1];
                 GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_MIX_MODE, (PBUNDLE)&lb);
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_MIX_MODE, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_MIX_MODE, (PBUNDLE)&ib);
                 GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_MIX_MODE, (PBUNDLE)&mb);
                 GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_MIX_MODE, (PBUNDLE)&ab);
                 GocaCallResult("GOCA_OK");
                 break;
             }
+
             case OCODE_GPSBMX:
-                rc = GocaPushAttr(c, LBB_BACK_MIX_MODE, CBB_BACK_MIX_MODE,
+                rc = GocaPushAttr(c, 0, CBB_BACK_MIX_MODE,
                                   MBB_BACK_MIX_MODE, ABB_BACK_MIX_MODE,
                                   IBB_BACK_MIX_MODE);
                 if (rc != GOCA_OK) break;
                 /* fall through */
             case OCODE_GSBMX: {
-                LINEBUNDLE   lb;
                 CHARBUNDLE   cb;
+                IMAGEBUNDLE  ib;
                 MARKERBUNDLE mb;
                 AREABUNDLE   ab;
                 GocaCallEnter("GSBMX backmix=%u", (unsigned)p[1]);
-                lb.usBackMixMode = cb.usBackMixMode =
+                /* Four background mix attributes: character, image, marker,
+                   pattern. The line primitive has no background, so the line
+                   bundle is not affected (AFPC p. 132). */
+                cb.usBackMixMode = ib.usBackMixMode =
                 mb.usBackMixMode = ab.usBackMixMode = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_BACK_MIX_MODE, (PBUNDLE)&lb);
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_BACK_MIX_MODE, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_BACK_MIX_MODE, (PBUNDLE)&ib);
                 GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_BACK_MIX_MODE, (PBUNDLE)&mb);
                 GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_BACK_MIX_MODE, (PBUNDLE)&ab);
                 GocaCallResult("GOCA_OK");
@@ -1852,11 +1890,10 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GCCHST:  rc = DoCharString(c, p, FALSE);  break;
             case OCODE_GRLINE:  rc = DoRelativeLine(c, p, TRUE); break;
             case OCODE_GCRLINE: rc = DoRelativeLine(c, p, FALSE);  break;
-
-            case OCODE_GBEZ:    rc = DoBezier(c, p, cbOrder, FALSE); break;
-            case OCODE_GCBEZ:   rc = DoBezier(c, p, cbOrder, TRUE);  break;
-            case OCODE_GFLT:    rc = DoFillet(c, p, cbOrder, FALSE); break;
-            case OCODE_GCFLT:   rc = DoFillet(c, p, cbOrder, TRUE);  break;
+            case OCODE_GBEZ:    rc = DoBezier(c, p, TRUE); break;
+            case OCODE_GCBEZ:   rc = DoBezier(c, p, FALSE);  break;
+            case OCODE_GFLT:    rc = DoFillet(c, p, TRUE); break;
+            case OCODE_GCFLT:   rc = DoFillet(c, p, FALSE);  break;
 
             /* ============ long: attributes ============ */
             case OCODE_GPSAP:
