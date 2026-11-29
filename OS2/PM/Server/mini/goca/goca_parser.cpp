@@ -1438,6 +1438,63 @@ static LONG DoSetCharAngle(GOCA_CTX *c, const BYTE *p)
 }
 
 /*!
+ * @brief GSCH (0x35) / GPSCH (0x75) Set Character Shear.
+ *
+ * Sets the shear of character upright strokes relative to the baseline.
+ * The shear is specified as a vector (HX, HY) from the lower-left corner
+ * of the character cell. If both HX and HY are zero, the character shear
+ * attribute is set to the drawing default.
+ *
+ * @note In AFP GOCA this order is processed as a No-Op (character shear
+ * is not supported). In FULL GOCA (PM) it is fully functional.
+ *
+ * @param [in] c   GOCA context.
+ * @param [in] p   Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH Operand length incorrect.
+ *
+ * @see AFP GOCA Reference, "Set Character Shear (GSCH) Order", page 141.
+ * @see GDDM Base Application Programming Reference, "Character shear".
+ */
+static LONG DoSetCharShear(GOCA_CTX *c, const BYTE *p)
+{
+    CHARBUNDLE cb;
+    ULONG flDefs = 0UL;
+    ULONG flAttrs = CBB_SHEAR;
+    LONG hx, hy;
+    ULONG paramSize = (ULONG)c->coordSize;
+
+    GocaCallEnter("p=%p", p);
+
+    if (p[1] != 2u * paramSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    hx = GocaGetCoord(c, p + 2);
+    hy = GocaGetCoord(c, p + 2 + paramSize);
+
+    if (hx == 0 && hy == 0) {
+        /* Drawing default: bit must be in both masks */
+        flDefs = CBB_SHEAR;
+        cb.ptlShear.x = 0;
+        cb.ptlShear.y = 0;
+    } else {
+        cb.ptlShear.x = hx;
+        cb.ptlShear.y = hy;
+    }
+
+    GocaTrace(c, "[GOCA]   GSCH: shear=(%ld,%ld) default=%u flDefs=%04X\n",
+              (long)cb.ptlShear.x, (long)cb.ptlShear.y,
+              (unsigned)(flDefs != 0),
+              (unsigned)flDefs);
+    GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&cb);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
  * @brief GCCHSTE (0xFEB0) / GCHSTE (0xFEF0): extended character string.
  *
  * Extended-format order: (0xFE, qualifier, SWPUSHORT len, data).
@@ -2032,6 +2089,14 @@ LONG GocaParseStream(GOCA_CTX *c)
                 rc = DoSetCharAngle(c, p);
                 break;
 
+            case OCODE_GPSCH:
+                rc = GocaPushAttr(c, 0, CBB_SHEAR, 0, 0, 0);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSCH:
+                rc = DoSetCharShear(c, p);
+                break;
+
             /* ============ areas ============ */
             case OCODE_GBAR: {
                 ULONG fl = 0;
@@ -2215,7 +2280,7 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'29' */ OCODE_GSMT:    return "GSMT";
         case /* X'33' */ OCODE_GSCC:    return "GSCC";
         case /* X'34' */ OCODE_GSCA:    return "GSCA";
-//        case /* X'35' */ OCODE_GSCH:    return "GSCH";
+        case /* X'35' */ OCODE_GSCH:    return "GSCH";
         case /* X'37' */ OCODE_GSMC:    return "GSMC";
         case /* X'38' */ OCODE_GSCS:    return "GSCS";
         case /* X'39' */ OCODE_GSCR:    return "GSCR";
@@ -2289,7 +2354,8 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GPSCC:    return "GPSCC";
         case OCODE_GPSMC:    return "GPSMC";
         case OCODE_GPSPRP:   return "GPSPRP";
-        case OCODE_GPSCA:   return "GPSCA";
+        case OCODE_GPSCA:    return "GPSCA";
+        case OCODE_GPSCH:    return "GPSCH";
     default:            return "?";
     }
 }
