@@ -22,6 +22,7 @@ IMPORTS = F_DbgPrint       PMDEBUG.5, &
           Gre32Entry5      PMGRE, &
           Gre32Entry6      PMGRE, &
           Gre32Entry7      PMGRE, &
+          Gre32Entry9      PMGRE, &
           Gre32Entry10     PMGRE
 
 EXPORTS = GocaInit, GocaParseStream

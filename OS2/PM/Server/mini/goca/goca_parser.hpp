@@ -17,6 +17,7 @@
 
 /* GRE feature set must precede pmddim.h */
 #define INCL_GREALL
+#define INCL_DDIMISC
 #include "pmddi.h"
 
 #ifdef __cplusplus
@@ -36,7 +37,7 @@ const char *GocaOrderName(UCHAR uCode);
  * bundles plus the current position from the device. Must be called
  * with a valid Gre* @c hdc.
  */
-void APIENTRY GocaInit(GOCA_CTX *pCtx, HDC hdc, PBYTE pb, ULONG cb);
+void APIENTRY GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb);
 
 /*!
  * @brief Parse the stream in @c pCtx->pbStream of @c pCtx->cbStream bytes.

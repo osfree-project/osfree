@@ -240,6 +240,13 @@ typedef ULONG (DDI_CALLCONV *PFN_OS2_PM_DRV_ENABLE)(ULONG subfunc,
 
 #ifdef INCL_DDIMISC
 
+/* Bitblt Style */
+   
+#define BLTMODE_SRC_BITMAP              0x00010000L
+#define BLTMODE_ATTRS_PRES              0x00020000L
+#define BBO_TARGWORLD                   0x00000100L
+
+
 typedef struct _SHORTLINEHEADER
 {
    ULONG  ulStyle;

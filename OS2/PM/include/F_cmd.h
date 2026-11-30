@@ -30,9 +30,11 @@
 
 /* Classes */
 #define F_CMD_CLASS_CORE   0x0000  /* Session / window / HPS / debug */
-#define F_CMD_CLASS_GPI    0x0001  /* Direct GPI calls (opcode = NGpi*) */
-#define F_CMD_CLASS_GORDER 0x0002  /* GOCA orders   (opcode = OCODE_*) */
-#define F_CMD_CLASS_WIN    0x0003  /* Win* calls    (opcode = NWin*) */
+#define F_CMD_CLASS_GPI    0x0100  /* Direct GPI calls (opcode = NGpi*) */
+/* @todo GORDES aims to be handled as a stream, so 0x02 is a GOCA stream start.
+   OCODE_GESD - is a marker of stream end */
+#define F_CMD_CLASS_GORDER 0x0200  /* GOCA orders stream (opcode = OCODE_*) */
+#define F_CMD_CLASS_WIN    0x0300  /* Win* calls    (opcode = NWin*) */
 #define F_CMD_CLASS_GL     0x0010
 #define F_CMD_CLASS_WGL    0x0011
 #define F_CMD_CLASS_GLUT   0x0012

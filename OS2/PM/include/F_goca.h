@@ -38,6 +38,7 @@ Exceeding the limit raises GOCA_EC_STACK_OVERFLOW.
 #define GOCA_STACK_ATTR       0   /*!< Primitive attributes, selected by masks. */
 #define GOCA_STACK_CURPOS     1   /*!< Current position.                        */
 #define GOCA_STACK_ARCPARAMS  2   /*!< Arc parameters.                          */
+#define GOCA_STACK_PICKID  4
 
 /*!
  * @brief One attribute-stack entry.
@@ -71,7 +72,10 @@ typedef struct _GOCA_STACK_ENTRY {
         } bundles;
         POINTL    ptlCurPos;   /*!< Saved current position.     */
         ARCPARAMS ap;          /*!< Saved arc parameters.       */
+        LONG lPickId;
     } u;
+
+
 } GOCA_STACK_ENTRY;
 
 
@@ -83,13 +87,11 @@ typedef struct _GOCA_STACK_ENTRY {
  * only touch the fields they set.
  */
 struct _GOCA_CTX {
+    HAB      hab;         /*!< Anchor block handle for WinGetLastError */
     HDC      hdc;         /*!< Target DC (Gre* handle).               */
     PBYTE    pbStream;    /*!< Order stream.                          */
     ULONG    cbStream;    /*!< Stream size.                           */
     ULONG    uPos;        /*!< Current offset.                        */
-
-    BOOL     bInArea;     /*!< Inside GBAR..GEAR.                     */
-    UCHAR    uAreaFlags;  /*!< GBAR flags byte.                       */
 
     ULONG            uStackDepth;              /*!< Attribute stack depth. */
     GOCA_STACK_ENTRY aStack[GOCA_STACK_DEPTH]; /*!< Attribute stack.       */
@@ -98,6 +100,19 @@ struct _GOCA_CTX {
     GOCA_COORD_ENDIAN coordEndian;  /*!< LE or BE.                    */
 
     void    *pUserData;
+
+    LONG      lPickId;            /* Current pick/correlation identifier */
+
+    /* Image state (GBIMG/GCBIMG -> GIMD -> GEIMG) */
+    BOOL      bInImage;           /* TRUE between Begin Image and End Image */
+    POINTL    ptlImageOrigin;     /* Top-left origin in GPS coordinates */
+    USHORT    usImageWidth;       /* Width in pels */
+    USHORT    usImageHeight;      /* Height in rows */
+    USHORT    usImageCurrentRow;  /* Current GIMD row index */
+    PBYTE     pbImageData;        /* Accumulated bottom-up padded bitmap buffer */
+    ULONG     cbImageRowBytes;    /* Bytes per row in GOCA stream: (WIDTH+7)/8 */
+    ULONG     cbImageStride;      /* Bytes per row in PM bitmap: ((WIDTH+31)/32)*4 */
+    HBITMAP   hbmImage;           /* Temporary bitmap handle (optional) */
 
     LONG     lError;
     ULONG    uErrOffset;

@@ -145,6 +145,35 @@ static void GocaTrace(GOCA_CTX *c, const char *fmt, ...)
 /* ======================================================================== */
 
 /*!
+ * @brief Retrieve the error code posted by the last failed Gre* call.
+ * A Gre* action function signals failure by returning FALSE and posting
+ * the condition through WinSetErrorInfo. The code is read back with
+ * WinGetLastError and extracted from the ERRORID by ERRORIDERROR.
+ * Parser exception codes are numerically equal to the PMERR_* values,
+ * so the result is used directly as a GOCA return code without mapping.
+ * PMERR_BASE_ERROR is substituted when the engine reported failure but
+ * left no code pending.
+ * @param [in] c  GOCA context (hab).
+ * @return The posted error code, never GOCA_OK.
+ */
+static LONG GocaGreError(GOCA_CTX *c)
+{
+    ERRORID errid;
+    USHORT  usErr;
+
+    errid = WinGetLastError(c->hab);
+    usErr = ERRORIDERROR(errid);
+
+    GocaTrace(c, "[GOCA]   GRE failure: PMERR=%04X severity=%u\n",
+              (unsigned)usErr, (unsigned)ERRORIDSEVERITY(errid));
+
+    if (usErr == PMERR_OK) {
+        usErr = PMERR_BASE_ERROR;
+    }
+    return (LONG)usErr;
+}
+
+/*!
  * @brief GOCA point -> POINTL.
  *
  * Reads two consecutive geometric parameters (x, y) using the
@@ -370,6 +399,9 @@ static LONG GocaPop(GOCA_CTX *c)
     e = &c->aStack[--c->uStackDepth];
 
     switch (e->uchKind) {
+    case GOCA_STACK_PICKID:
+        c->lPickId = e->u.lPickId;
+        break;
     case GOCA_STACK_ATTR:
         if (e->usLine) {
             GreSetAttributes(c->hdc, PRIM_LINE,
@@ -1495,6 +1527,269 @@ static LONG DoSetCharShear(GOCA_CTX *c, const BYTE *p)
 }
 
 /*!
+ * @brief GBIMG (0xD1) / GCBIMG (0x91) Begin Image.
+ *
+ * Starts an image definition at a given position (GBIMG) or at the
+ * current position (GCBIMG). The image is defined by subsequent
+ * Image Data orders (GIMD) and terminated by an End Image order (GEIMG).
+ *
+ * GBIMG format: (LEN, XPOS, YPOS, FORMAT, RES, WIDTH, HEIGHT)
+ * GCBIMG format: (LEN, FORMAT, RES, WIDTH, HEIGHT)
+ *
+ * Only FORMAT=X'00' (one bit per pel) is supported in AFP GOCA.
+ * Between Begin Image and End Image, only GIMD, GCOMT, GNOP1, and
+ * GEIMG orders are permitted.
+ *
+ * @param [in] c       GOCA context.
+ * @param [in] p       Pointer to the order.
+ * @param [in] bGiven  TRUE for GBIMG (given position), FALSE for GCBIMG.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                        Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH         Incorrect length.
+ * @retval GOCA_EC_IMAGE_FORMAT_UNSUPPORTED FORMAT not X'00'.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO      Reserved byte not zero.
+ * @retval GOCA_ERR_NOMEM                 Cannot allocate image buffer.
+ *
+ * @see AFP GOCA Reference, "Begin Image (GBIMG, GCBIMG) Orders", page 87.
+ * @see pmord.h, ORDER_GCBIMG structure.
+ */
+static LONG DoBeginImage(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+{
+    ULONG len = p[1];
+    ULONG off = 2;
+    UCHAR uchFormat, uchRes;
+    USHORT usWidth, usHeight;
+    POINTL ptlOrigin;
+    
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
+    
+    /* Check nested Begin Image */
+    if (c->bInImage) {
+        GOCA_RETURN_ERROR(GOCA_EC_GBIMG_UNCLOSED);
+    }
+    
+    /* Read origin for GBIMG */
+    if (bGiven) {
+        /* GBIMG: LENGTH=10, (XPOS, YPOS, FORMAT, RES, WIDTH, HEIGHT) */
+        if (len != 10) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+        ptlOrigin = PtsToPtl(c, p + off);
+        off += 2u * (ULONG)c->coordSize;
+    } else {
+        /* GCBIMG: LENGTH=6, (FORMAT, RES, WIDTH, HEIGHT) */
+        if (len != 6) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+        GreGetCurrentPosition(c->hdc, &ptlOrigin);
+    }
+    
+    /* Read FORMAT, RES, WIDTH, HEIGHT */
+    uchFormat = p[off++];
+    uchRes    = p[off++];
+    
+    /* WIDTH and HEIGHT are SWPUSHORT (big-endian) */
+    usWidth  = ((USHORT)p[off] << 8) | p[off + 1];
+    off += 2;
+    usHeight = ((USHORT)p[off] << 8) | p[off + 1];
+    off += 2;
+    
+    /* Validate FORMAT */
+    if (uchFormat != 0x00) {
+        GOCA_RETURN_ERROR(GOCA_EC_IMAGE_FORMAT_UNSUPPORTED);
+    }
+    
+    /* Validate RES */
+    if (uchRes != 0x00) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+    
+    /* Calculate buffer sizes */
+    c->cbImageRowBytes = (usWidth + 7u) / 8u;
+    c->cbImageStride = ((usWidth + 31u) / 32u) * 4u;  /* ULONG-aligned */
+    
+    ULONG cbTotal = c->cbImageStride * usHeight;
+    c->pbImageData = NULL;
+    
+    if (cbTotal > 0) {
+        APIRET rcAlloc = DosAllocMem((PPVOID)&c->pbImageData, cbTotal,
+                                     PAG_COMMIT | PAG_READ | PAG_WRITE);
+        if (rcAlloc != 0) {
+            GOCA_RETURN_ERROR(GOCA_ERR_NOMEM);
+        }
+        memset(c->pbImageData, 0, cbTotal);
+    }
+    
+    /* Save state */
+    c->bInImage          = TRUE;
+    c->ptlImageOrigin    = ptlOrigin;
+    c->usImageWidth      = usWidth;
+    c->usImageHeight     = usHeight;
+    c->usImageCurrentRow = 0;
+    c->hbmImage          = NULL;
+    
+    GocaTrace(c, "[GOCA]   %s: origin=(%ld,%ld) size=%ux%u rowBytes=%lu stride=%lu\n",
+              bGiven ? "GBIMG" : "GCBIMG",
+              (long)ptlOrigin.x, (long)ptlOrigin.y,
+              (unsigned)usWidth, (unsigned)usHeight,
+              c->cbImageRowBytes, c->cbImageStride);
+    
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
+ * @brief GIMD (0x92) Image Data.
+ *
+ * Provides the raster data for one scan line of an image. The data is
+ * copied into a bottom-up, ULONG-aligned buffer for later rendering
+ * by GreDrawBits at GEIMG.
+ *
+ * @param [in] c   GOCA context.
+ * @param [in] p   Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                        Order processed.
+ * @retval GOCA_EC_GIMD_WITHOUT_GBIMG     No preceding Begin Image.
+ * @retval GOCA_EC_GIMD_BAD_BYTE_COUNT    Incorrect length for scan line.
+ * @retval GOCA_EC_IMAGE_ROW_COUNT_MISMATCH Too many GIMD orders for HEIGHT.
+ *
+ * @see AFP GOCA Reference, "Image Data (GIMD) Order", page 109.
+ */
+static LONG DoImageData(GOCA_CTX *c, const BYTE *p)
+{
+    ULONG len = p[1];
+    
+    GocaCallEnter("p=%p, len=%u", p, (unsigned)len);
+    
+    if (!c->bInImage) {
+        GOCA_RETURN_ERROR(GOCA_EC_GIMD_WITHOUT_GBIMG);
+    }
+    
+    if (len != c->cbImageRowBytes) {
+        GOCA_RETURN_ERROR(GOCA_EC_GIMD_BAD_BYTE_COUNT);
+    }
+    
+    if (c->usImageCurrentRow >= c->usImageHeight) {
+        GOCA_RETURN_ERROR(GOCA_EC_IMAGE_ROW_COUNT_MISMATCH);
+    }
+    
+    /* PM bitmaps are bottom-up. Map GOCA top-down row to PM bottom-up row. */
+    ULONG pmRow = c->usImageHeight - 1 - c->usImageCurrentRow;
+    PBYTE pDest = c->pbImageData + (pmRow * c->cbImageStride);
+    
+    /* Copy the exact GOCA row bytes; padding bytes remain zero from memset */
+    memcpy(pDest, p + 2, len);
+    
+    c->usImageCurrentRow++;
+    
+    GocaCallResult("GOCA_OK (row %u/%u)", 
+                   (unsigned)c->usImageCurrentRow, (unsigned)c->usImageHeight);
+    return GOCA_OK;
+}
+
+/*!
+ * @brief GEIMG (0x93) End Image.
+ *
+ * Terminates the image definition, validates the row count, and renders
+ * the accumulated bitmap into the GPS using GreDrawBits. The image is
+ * positioned with its top-left corner at the origin specified in GBIMG.
+ *
+ * @param [in] c   GOCA context.
+ * @param [in] p   Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                          Order processed and image rendered.
+ * @retval GOCA_EC_GEIMG_WITHOUT_GBIMG      No preceding Begin Image.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO        Data bytes are not X'00'.
+ * @retval GOCA_EC_IMAGE_ROW_COUNT_MISMATCH GIMD count does not match HEIGHT.
+ *
+ * @see AFP GOCA Reference, "End Image (GEIMG) Order", page 103.
+ * @see EDM2, "GreDrawBits".
+ */
+static LONG DoEndImage(GOCA_CTX *c, const BYTE *p)
+{
+    ULONG len = p[1];
+    
+    GocaCallEnter("p=%p, len=%u", p, (unsigned)len);
+    
+    if (!c->bInImage) {
+        GOCA_RETURN_ERROR(GOCA_EC_GEIMG_WITHOUT_GBIMG);
+    }
+    
+    /* Validate reserved data bytes (must be X'00') */
+    for (ULONG i = 0; i < len; i++) {
+        if (p[2 + i] != 0x00) {
+            /* Cleanup before returning error */
+            if (c->pbImageData) {
+                DosFreeMem(c->pbImageData);
+                c->pbImageData = NULL;
+            }
+            c->bInImage = FALSE;
+            GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+        }
+    }
+    
+    /* Validate row count */
+    if (c->usImageCurrentRow != c->usImageHeight) {
+        if (c->pbImageData) {
+            DosFreeMem(c->pbImageData);
+            c->pbImageData = NULL;
+        }
+        c->bInImage = FALSE;
+        GOCA_RETURN_ERROR(GOCA_EC_IMAGE_ROW_COUNT_MISMATCH);
+    }
+    
+    /* Render the image if it has non-zero dimensions */
+    if (c->usImageWidth > 0 && c->usImageHeight > 0 && c->pbImageData) {
+        BITMAPINFO2 bmi2;
+        memset(&bmi2, 0, sizeof(bmi2));
+        bmi2.cbFix = 16;  /* Size of BITMAPINFOHEADER2 core */
+        bmi2.cx = c->usImageWidth;
+        bmi2.cy = c->usImageHeight;
+        bmi2.cPlanes = 1;
+        bmi2.cBitCount = 1;
+        
+        POINTL aptl[4];
+        /* Target rect in GPS: GOCA origin is top-left, Y increases upwards.
+           Bottom-left = (X, Y - HEIGHT + 1), Top-right = (X + WIDTH, Y + 1) */
+        aptl[0].x = c->ptlImageOrigin.x;
+        aptl[0].y = c->ptlImageOrigin.y - c->usImageHeight + 1;
+        aptl[1].x = c->ptlImageOrigin.x + c->usImageWidth;
+        aptl[1].y = c->ptlImageOrigin.y + 1;
+        
+        /* Source rect in bitmap pels (bottom-left 0,0 to top-right W,H) */
+        aptl[2].x = 0;
+        aptl[2].y = 0;
+        aptl[3].x = c->usImageWidth;
+        aptl[3].y = c->usImageHeight;
+        
+        /* Fetch current image mix modes to construct the ROP */
+        IMAGEBUNDLE ib;
+        memset(&ib, 0, sizeof(ib));
+        GreGetAttributes(c->hdc, PRIM_IMAGE, IBB_MIX_MODE | IBB_BACK_MIX_MODE, (PBUNDLE)&ib);
+        
+        /* Construct ROP: low byte = fg mix, next byte = bg mix */
+        LONG lRop = (LONG)ib.usMixMode | ((LONG)ib.usBackMixMode << 8);
+        
+        GocaTrace(c, "[GOCA]   GEIMG: rendering %ux%u at (%ld,%ld) rop=%04lX\n",
+                  (unsigned)c->usImageWidth, (unsigned)c->usImageHeight,
+                  (long)c->ptlImageOrigin.x, (long)c->ptlImageOrigin.y,
+                  (unsigned long)lRop);
+        
+        GreDrawBits(c->hdc, c->pbImageData, (PBITMAPINFO)&bmi2, 4, aptl, lRop, BBO_TARGWORLD);
+    }
+    
+    /* Cleanup */
+    if (c->pbImageData) {
+        DosFreeMem(c->pbImageData);
+        c->pbImageData = NULL;
+    }
+    c->bInImage = FALSE;
+    
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
  * @brief GCCHSTE (0xFEB0) / GCHSTE (0xFEF0): extended character string.
  *
  * Extended-format order: (0xFE, qualifier, SWPUSHORT len, data).
@@ -1636,29 +1931,95 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
     return GOCA_OK;
 }
 
+static LONG GocaPushPickId(GOCA_CTX *c)
+{
+    GOCA_STACK_ENTRY *e;
+    
+    GocaCallEnter("depth=%u", (unsigned)c->uStackDepth);
+    
+    e = GocaStackPush(c);
+    if (!e) {
+        GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+    }
+    
+    e->uchKind = GOCA_STACK_PICKID;
+    e->u.lPickId = c->lPickId;
+    
+    GocaCallResult("GOCA_OK (pickId=%ld depth=%u)",
+                   (long)c->lPickId, (unsigned)c->uStackDepth);
+    return GOCA_OK;
+}
+
+/*!
+ * @brief GSPIK (0x43) / GPSPIK (0x23) Set Pick Identifier.
+ *
+ * Sets the pick identifier for subsequent primitives. A value of
+ * X'00000000' is considered "null" and primitives with null pick ID
+ * do not participate in correlation (hit testing).
+ *
+ * In AFP GOCA some printers accept this order as a No-Op.
+ * In FULL GOCA (PM GPI) it is fully functional.
+ *
+ * @param [in] c   GOCA context.
+ * @param [in] p   Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH Operand length not equal to 4.
+ *
+ * @see GDDM Base Application Programming Reference, "Pick (tag) identifier".
+ * @see AFP GOCA Reference, "Summary List of Orders", page 80.
+ */
+static LONG DoSetPickId(GOCA_CTX *c, const BYTE *p)
+{
+    LONG lPickId;
+    
+    GocaCallEnter("p=%p", p);
+    
+    if (p[1] != 4) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+    
+    /* TAG is 4 bytes, big-endian (SWPULONG) */
+    lPickId = (LONG)(((ULONG)p[2] << 24) | ((ULONG)p[3] << 16) |
+                     ((ULONG)p[4] << 8)  |  (ULONG)p[5]);
+    
+    c->lPickId = lPickId;
+    
+    GocaTrace(c, "[GOCA]   GSPIK: pickId=%ld (0x%08lX)\n",
+              (long)lPickId, (unsigned long)lPickId);
+    
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
 /* ======================================================================== */
 /*  Initialisation                                                          */
 /* ======================================================================== */
 
 /*!
- * @brief Initialize the parser context for server-side use.
- *
- * Sets @c hdc, stream pointers, format from defaults, and pulls live
- * bundles from the device. Must be called with a valid Gre* @c hdc.
- *
- * @param [out] c    GOCA context to initialize.
- * @param [in]  hdc  Target DC (Gre* handle); NULL for client-side use.
- * @param [in]  pb   Pointer to the order stream.
- * @param [in]  cb   Size of the order stream in bytes.
- */
-void GocaInit(GOCA_CTX *c, HDC hdc, PBYTE pb, ULONG cb)
+@brief Initialize the parser context for server-side use.
+Sets @c hab, @c hdc, stream pointers, format from defaults.
+Must be called with a valid Gre* @c hdc and a valid anchor block.
+The @c hab is required for WinGetLastError when a Gre* call fails.
+@param [out] c    GOCA context to initialize.
+@param [in]  hab  Anchor block handle for WinGetLastError.
+@param [in]  hdc  Target DC (Gre* handle); NULL for client-side use.
+@param [in]  pb   Pointer to the order stream.
+@param [in]  cb   Size of the order stream in bytes.
+*/
+void GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
 {
-    GocaCallEnter("hdc=%p, pb=%p, cb=%u", hdc, pb, (unsigned)cb);
-
+    GocaCallEnter("hab=%p, hdc=%p, pb=%p, cb=%u", hab, hdc, pb, (unsigned)cb);
     memset(c, 0, sizeof(*c));
+    c->hab      = hab;
     c->hdc      = hdc;
     c->pbStream = pb;
     c->cbStream = cb;
+    /* Initialize image state */
+    c->bInImage = FALSE;
+    c->pbImageData = NULL;
+    c->hbmImage = NULL;
+    c->lPickId = 0;
 
     /* Default format (x86 PC, LONG). Can be overridden by GocaSetFormatFromOptions. */
     GocaSetFormat(c, GOCA_COORD_LONG, GOCA_ENDIAN_LE);
@@ -2100,28 +2461,25 @@ LONG GocaParseStream(GOCA_CTX *c)
             /* ============ areas ============ */
             case OCODE_GBAR: {
                 ULONG fl = 0;
-                GocaCallEnter("GBAR flags=%02X", (unsigned)p[1]);
-		if (c->bInArea)
+		if (p[1] & GBAR_RESERVED)
                 {
-                    rc=GOCA_EC_GBAR_NESTED;
+                    GocaCallEnter("GBAR flags=%02X", (unsigned)p[1]);
+                    if ((p[1] & GBAR_BOUNDARY) == GBAR_BOUNDARY) fl |= BA_BOUNDARY; else fl |= BA_NOBOUNDARY;
+                    if ((p[1] & GBAR_WINDING) == GBAR_WINDING) fl |= BA_WINDING;  else fl |= BA_ALTERNATE;
+                    if (!GreBeginArea(c->hdc, fl)) {
+                        rc = GocaGreError(c);
+                    }
+                    GocaCallResult("rc=%ld", (long)rc);
                     break;
                 }
-                c->uAreaFlags = p[1];
-                c->bInArea    = TRUE;
-                if (p[1] & 0x40) fl |= BA_BOUNDARY; else fl |= BA_NOBOUNDARY;
-                if (p[1] & 0x20) fl |= BA_WINDING;  else fl |= BA_ALTERNATE;
-                GreBeginArea(c->hdc, fl);
-                GocaCallResult("GOCA_OK");
-                break;
+                /* fall through */
             }
-
             case OCODE_GEAR: {
                 GocaCallEnter("GEAR");
-                if (c->bInArea) {
-                    GreEndArea(c->hdc, 0);
-                    c->bInArea = FALSE;
+                if (!GreEndArea(c->hdc, 0)) {
+                    rc = GocaGreError(c);
                 }
-                GocaCallResult("GOCA_OK");
+                GocaCallResult("rc=%ld", (long)rc);
                 break;
             }
 
@@ -2188,6 +2546,29 @@ LONG GocaParseStream(GOCA_CTX *c)
                 rc = DoSetStrokeLineWidth(c, p);
                 break;
 
+            case OCODE_GPSPIK:
+                rc = GocaPushPickId(c);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSPIK:
+                rc = DoSetPickId(c, p);
+                break;
+
+            case OCODE_GBIMG:
+                rc = DoBeginImage(c, p, TRUE);
+                break;
+            
+            case OCODE_GCBIMG:
+                rc = DoBeginImage(c, p, FALSE);
+                break;
+            
+            case OCODE_GIMD:
+                rc = DoImageData(c, p);
+                break;
+            
+            case OCODE_GEIMG:
+                rc = DoEndImage(c, p);
+                break;
 
             /* ============ very long ============ */
             case OCODE_VLONG:
@@ -2303,6 +2684,9 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'C5' */ OCODE_GFLT:    return "GFLT";
         case /* X'87' */ OCODE_GCFARC:  return "GCFARC";
         case /* X'C7' */ OCODE_GFARC:   return "GFARC";
+
+        case /* X'43' */ OCODE_GSPIK:   return "GSPIK";
+        case OCODE_GPSPIK:  return "GPSPIK";
 
         case /* X'91' */ OCODE_GCBIMG:  return "GCBIMG";
         case /* X'92' */ OCODE_GIMD:    return "GIMD";
