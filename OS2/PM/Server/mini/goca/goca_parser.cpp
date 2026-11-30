@@ -1953,7 +1953,7 @@ The @c hab is required for WinGetLastError when a Gre* call fails.
 @param [in]  pb   Pointer to the order stream.
 @param [in]  cb   Size of the order stream in bytes.
 */
-void GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
+void APIENTRY GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
 {
     GocaCallEnter("hab=%p, hdc=%p, pb=%p, cb=%u", hab, hdc, pb, (unsigned)cb);
     memset(c, 0, sizeof(*c));
