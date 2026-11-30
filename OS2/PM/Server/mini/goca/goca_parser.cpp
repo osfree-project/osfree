@@ -2049,12 +2049,14 @@ LONG GocaParseStream(GOCA_CTX *c)
                 CHARBUNDLE   cb;
                 MARKERBUNDLE mb;
                 AREABUNDLE   ab;
+                IMAGEBUNDLE  ib;
                 GocaCallEnter("GSCOL color=%u", (unsigned)clr);
                 lb.lColor = cb.lColor = mb.lColor = ab.lColor = (LONG)clr;
                 GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_COLOR, (PBUNDLE)&lb);
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
                 GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_COLOR, (PBUNDLE)&mb);
                 GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_COLOR, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_COLOR, (PBUNDLE)&ib);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -2071,6 +2073,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 CHARBUNDLE   cb;
                 MARKERBUNDLE mb;
                 AREABUNDLE   ab;
+                IMAGEBUNDLE  ib;
                 if (p[1] != 2) { rc = GOCA_EC_INVALID_LENGTH; break; }
                 raw = GocaGetU16(p + 2);
                 GocaCallEnter("GSECOL color=%04X", (unsigned)raw);
@@ -2082,6 +2085,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
                 GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_COLOR, (PBUNDLE)&mb);
                 GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_COLOR, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_COLOR, (PBUNDLE)&ib);
                 GocaCallResult("GOCA_OK");
                 break;
             }
