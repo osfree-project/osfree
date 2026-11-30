@@ -51,7 +51,7 @@ typedef enum _GOCA_EC_CATEGORY {
              universally enforced (pre-May-2012 implementations may differ).
     @action  Drawing process check: drawing stops.
     @see     AFPC-0008-03, p. 168. */
-#define GOCA_EC_RESERVED_NOT_ZERO       0x0002  /* Drawing check            */
+#define GOCA_EC_RESERVED_NOT_ZERO       PMERR_INV_RESERVED_FIELD /* Drawing check            */
 
 /*! @brief The order length is incorrect: the length in the order is not a
            valid value for that order.
@@ -62,7 +62,7 @@ typedef enum _GOCA_EC_CATEGORY {
              EC-0003.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169; SC31-6804, p. 168. */
-#define GOCA_EC_INVALID_LENGTH          0x0003  /* Drawing check            */
+#define GOCA_EC_INVALID_LENGTH          PMERR_INV_ORDER_LENGTH   /* Drawing check            */
 
 /*! @brief An attribute value specified in the order is not valid.
     @details The attribute value falls outside the allowed range or is
@@ -77,7 +77,7 @@ typedef enum _GOCA_EC_CATEGORY {
              architectural limit.
     @action  Drawing process check.
     @see     SC31-6804, p. 168. */
-#define GOCA_EC_STACK_OVERFLOW          0x0005  /* Drawing check            */
+#define GOCA_EC_STACK_OVERFLOW          PMERR_SEG_CALL_STACK_FULL /* Drawing check            */
 
 /*! @brief Truncated order: the order about to be executed is not complete.
     @details Specific conditions include: a fixed two-byte order whose second
@@ -88,7 +88,7 @@ typedef enum _GOCA_EC_CATEGORY {
              Orders may legitimately be split across an appended segment.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169; SC31-6804, p. 169. */
-#define GOCA_EC_TRUNCATED_ORDER         0x0008  /* Drawing check            */
+#define GOCA_EC_TRUNCATED_ORDER         PMERR_TRUNCATED_ORDER    /* Drawing check            */
 
 /*! @brief Invalid Graphics Data Descriptor (GDD).
     @details The GDD passed in the invocation to the drawing processor
@@ -96,7 +96,7 @@ typedef enum _GOCA_EC_CATEGORY {
              in MO:DCA environments.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_INVALID_DESCRIPTOR      0x000A  /* Drawing check            */
+#define GOCA_EC_INVALID_DESCRIPTOR      PMERR_INV_DRAW_CONTROL   /* Drawing check            */
 
 /*! @brief Invalid bits in the draw control (SC31-6804 designation of EC-000A).
     @details Same exception condition and same code as GOCA_EC_INVALID_DESCRIPTOR:
@@ -114,7 +114,7 @@ typedef enum _GOCA_EC_CATEGORY {
              Prolog order.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_INVALID_IN_PROLOG       0x000C  /* Drawing check            */
+#define GOCA_EC_INVALID_IN_PROLOG       PMERR_PROLOG_ERROR       /* Drawing check            */
 
 /*! @brief Graphic Presentation Space (GPS) overflow: an attempt to draw
            outside the GPS.
@@ -123,7 +123,7 @@ typedef enum _GOCA_EC_CATEGORY {
              position outside the GPS, this exception is optional.
     @action  Standard action: implementation-dependent.
     @see     AFPC-0008-03, p. 171. */
-#define GOCA_EC_GPS_OVERFLOW            0x000D  /* Std: impl-dependent      */
+#define GOCA_EC_GPS_OVERFLOW            PMERR_COORDINATE_OVERFLOW /* Std: impl-dependent      */
 
 /*! @brief An attribute value is not supported.
     @details The attribute value is syntactically valid but not supported by
@@ -131,7 +131,7 @@ typedef enum _GOCA_EC_CATEGORY {
     @action  Standard action: use the standard default value. For color,
              implementation-dependent.
     @see     AFPC-0008-03, p. 171. */
-#define GOCA_EC_UNSUPPORTED_ATTR_VALUE  0x000E  /* Std: default value       */
+#define GOCA_EC_UNSUPPORTED_ATTR_VALUE  PMERR_UNSUPPORTED_ATTR_VALUE /* Std: default value       */
 
 /*! @brief The current Mix mode is XOR, and a line join cannot be correctly
            represented.
@@ -147,14 +147,14 @@ typedef enum _GOCA_EC_CATEGORY {
              operations or retrieval).
     @action  Drawing process check.
     @see     SC31-6804, p. 109. */
-#define GOCA_EC_INVALID_SEGMENT_NAME    0x0009  /* Drawing check            */
+#define GOCA_EC_INVALID_SEGMENT_NAME    PMERR_INV_SEG_NAME       /* Drawing check            */
 
 /*! @brief Dynamic segment sequence violation.
     @details A segment operation violates the required sequence for dynamic
              segments (e.g., begin/end nesting rules).
     @action  Drawing process check.
     @see     SC31-6804, p. 109. */
-#define GOCA_EC_DYNAMIC_SEQ_CHECK       0x0046  /* Drawing check            */
+#define GOCA_EC_DYNAMIC_SEQ_CHECK       PMERR_DYNAMIC_SEG_SEQ_ERROR /* Drawing check            */
 
 /*! @brief The Segment Characteristics order was found outside the segment
            prolog.
@@ -162,7 +162,7 @@ typedef enum _GOCA_EC_CATEGORY {
              is only valid inside the prolog.
     @action  Drawing process check (if generated).
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_SEGCHAR_OUTSIDE_PROLOG  0x0400  /* Drawing check            */
+#define GOCA_EC_SEGCHAR_OUTSIDE_PROLOG  PMERR_PROLOG_SEG_ATTR_NOT_SET /* Drawing check            */
 
 /*! @brief End Prolog (GEPROL) found outside the segment prolog.
     @details An End Prolog order appears when no prolog is active.
@@ -179,35 +179,35 @@ typedef enum _GOCA_EC_CATEGORY {
              Begin Area order having been executed previously.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_GEAR_WITHOUT_GBAR       0x6000  /* Drawing check            */
+#define GOCA_EC_GEAR_WITHOUT_GBAR       PMERR_NOT_IN_AREA        /* Drawing check            */
 
 /*! @brief Begin Area after Begin Area without an intervening End Area.
     @details A Begin Area order is executed while another Begin Area is still
              active (nesting violation).
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_GBAR_NESTED             0x6800  /* Drawing check            */
+#define GOCA_EC_GBAR_NESTED             PMERR_ALREADY_IN_AREA    /* Drawing check            */
 
 /*! @brief End of segment reached without an End Area after a Begin Area.
     @details A Begin Area has been executed in a segment, but the segment
              ends before the matching End Area is executed.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_GBAR_UNCLOSED           0x6801  /* Drawing check            */
+#define GOCA_EC_GBAR_UNCLOSED           PMERR_AREA_INCOMPLETE    /* Drawing check            */
 
 /*! @brief An order that is not valid inside an area has been detected.
     @details A supported order appears inside an area (between GBAR and GEAR)
              where it is architecturally invalid.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_ORDER_INVALID_IN_AREA   0x6802  /* Drawing check            */
+#define GOCA_EC_ORDER_INVALID_IN_AREA   PMERR_INV_IN_AREA        /* Drawing check            */
 
 /*! @brief The current pattern set is not supported.
     @details The pattern set referenced by the current pattern-set attribute
              is unavailable or unsupported.
     @action  Standard action: use the default pattern set.
     @see     AFPC-0008-03, p. 43 (Areas). */
-#define GOCA_EC_PATTSET_UNAVAILABLE     0x6803  /* Std: default pattern set */
+#define GOCA_EC_PATTSET_UNAVAILABLE     PMERR_INV_PATTERN_SET_ATTR /* Std: default pattern set */
 
 /*! @brief The current pattern symbol is not defined in the current pattern
            set.
@@ -216,7 +216,7 @@ typedef enum _GOCA_EC_CATEGORY {
     @action  Standard action: use the special symbol X'FF' (or the default
              symbol if X'FF' is invalid).
     @see     AFPC-0008-03, p. 43. */
-#define GOCA_EC_PATTSYM_UNDEFINED       0x6804  /* Std: special symbol X'FF'*/
+#define GOCA_EC_PATTSYM_UNDEFINED       PMERR_INV_PATTERN_ATTR   /* Std: special symbol X'FF'*/
 
 /*! @brief Temporary storage overflow while drawing an area in an
            immediate segment.
@@ -224,7 +224,7 @@ typedef enum _GOCA_EC_CATEGORY {
              available in the immediate-segment environment.
     @action  Standard action: implementation-dependent completion.
     @see     AFPC-0008-03, p. 172. */
-#define GOCA_EC_AREA_STORAGE_OVERFLOW   0x6805  /* Std: impl-dependent      */
+#define GOCA_EC_AREA_STORAGE_OVERFLOW   PMERR_PATH_LIMIT_EXCEEDED /* Std: impl-dependent      */
 
 /*! @brief A GBAR was encountered inside a custom pattern, but the current
            pattern symbol refers to a custom pattern or gradient.
@@ -251,7 +251,7 @@ typedef enum _GOCA_EC_CATEGORY {
              bytes for the current image row/format.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 169. */
-#define GOCA_EC_GIMD_BAD_BYTE_COUNT     0x9201  /* Drawing check            */
+#define GOCA_EC_GIMD_BAD_BYTE_COUNT     PMERR_INV_IMAGE_DATA_LENGTH /* Drawing check            */
 
 /*! @brief End Image (GEIMG) without a preceding Begin Image.
     @details A GEIMG order is executed without an unmatched Begin Image order
@@ -282,14 +282,14 @@ typedef enum _GOCA_EC_CATEGORY {
              supported order triggers this exception.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 170. */
-#define GOCA_EC_ORDER_INVALID_IN_IMAGE  0xD101  /* Drawing check            */
+#define GOCA_EC_ORDER_INVALID_IN_IMAGE  PMERR_INV_IN_IMAGE       /* Drawing check            */
 
 /*! @brief Unsupported FORMAT value in Begin Image.
     @details The value specified for the FORMAT parameter in a Begin Image
              order is not supported by the receiver.
     @action  Drawing process check.
     @see     AFPC-0008-03, p. 170. */
-#define GOCA_EC_IMAGE_FORMAT_UNSUPPORTED 0xD102 /* Drawing check            */
+#define GOCA_EC_IMAGE_FORMAT_UNSUPPORTED PMERR_INV_IMAGE_FORMAT  /* Drawing check            */
 
 /*! @brief WIDTH in Begin Image is too large to be fully displayed.
     @details The image width exceeds what can be rendered in the available
@@ -334,7 +334,7 @@ typedef enum _GOCA_EC_CATEGORY {
              is not available.
     @action  Standard action: use the default marker set.
     @see     AFPC-0008-03, p. 172. */
-#define GOCA_EC_MARKER_SET_UNAVAILABLE  0xC200  /* Std: default marker set  */
+#define GOCA_EC_MARKER_SET_UNAVAILABLE  PMERR_INV_MARKER_SET_ATTR /* Std: default marker set  */
 
 /*! @brief The GSMT code point is not defined in the current marker set.
     @details The marker-symbol code point does not exist in the active marker
@@ -343,7 +343,7 @@ typedef enum _GOCA_EC_CATEGORY {
              marker set (X'FF'), or the default marker symbol if X'FF' is
              invalid.
     @see     AFPC-0008-03, p. 172. */
-#define GOCA_EC_MARKER_SYMBOL_UNDEFINED 0xC201  /* Std: default symbol X'01'*/
+#define GOCA_EC_MARKER_SYMBOL_UNDEFINED PMERR_INV_MARKER_SYMBOL_ATTR /* Std: default symbol X'01'*/
 
 /*! @brief The current marker set cannot support the functions implied by
            the current marker precision attribute.
@@ -363,7 +363,7 @@ typedef enum _GOCA_EC_CATEGORY {
              is not accessible.
     @action  Standard action: use the default font.
     @see     AFPC-0008-03, p. 172. */
-#define GOCA_EC_FONT_UNAVAILABLE        0xC300  /* Std: default font        */
+#define GOCA_EC_FONT_UNAVAILABLE        PMERR_FONT_NOT_LOADED    /* Std: default font        */
 
 /*! @brief A code point does not correspond to a valid graphic character.
     @details The character code point is not mapped to a graphic character
@@ -396,7 +396,7 @@ typedef enum _GOCA_EC_CATEGORY {
     @details AFP GOCA supports only 0, 90, 180 and 270 degrees.
     @action  Standard action: use the closest character angle supported.
     @see     AFPC-0008-03, p. 133, 171. */
-#define GOCA_EC_CHAR_ANGLE_UNSUPPORTED  0x3400  /* Std: closest angle       */
+#define GOCA_EC_CHAR_ANGLE_UNSUPPORTED  PMERR_INV_CHAR_ANGLE_ATTR /* Std: closest angle       */
 
 /* ======================================================================== */
 /*  Arc (GPARC / GCPARC / GFARC / GCFARC / GARC / GCARC)                    */

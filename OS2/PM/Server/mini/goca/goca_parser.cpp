@@ -7,63 +7,9 @@
  * come from <pmord.h>.
  */
 
-#if 0
-inArea orders
-GPI:
-GpiBeginElement
-GpiBox (with the lControl parameter set to DRO_OUTLINE)
-GpiCallSegmentMatrix
-GpiComment
-GpiElement (containing a valid call)
-GpiEndElement
-GpiFullArc (with the lControl parameter set to DRO_OUTLINE)
-GpiLabel
-GpiLine
-GpiMove
-GpiPartialArc
-GpiPointArc
-GpiPolyFillet
-GpiPolyFilletSharp
-GpiPolyLine
-GpiPolySpline
-GpiPop (that pops a valid call)
-GpiSetArcParams
-GpiSetAttrMode
-GpiSetAttrs (setting valid line attributes only, or foreground color/mix (only) for other primitive types)
-GpiSetColor
-GpiSetCurrentPosition
-GpiSetLineEnd
-GpiSetLineJoin
-GpiSetLineType
-GpiSetLineWidth
-GpiSetMix
-GpiSetModelTransformMatrix
-AFP GOCA:
- Box
- Comment
- Cubic Bezier Curve
- Fillet
- Full Arc
- Line
- No-Operation
- Partial Arc
- Relative Line
- Set Arc Parameters
- Set Background Mix
- Set Color
- Set Current Position
- Set Custom Line Type
- Set Extended Color
- Set Fractional Line Width
- Set Line End
- Set Line Join
- Set Line Type
- Set Line Width
- Set Mix
- Set Process Color
-#endif
 
 #define INCL_PM
+#define INCL_GPIERRORS
 #include <F_platform.h>
 #include <string.h>
 #include <stdio.h>
@@ -165,7 +111,7 @@ static LONG GocaGreError(GOCA_CTX *c)
     usErr = ERRORIDERROR(errid);
 
     GocaTrace(c, "[GOCA]   GRE failure: PMERR=%04X severity=%u\n",
-              (unsigned)usErr, (unsigned)ERRORIDSEVERITY(errid));
+              (unsigned)usErr, (unsigned)ERRORIDSEV(errid));
 
     if (usErr == PMERR_OK) {
         usErr = PMERR_BASE_ERROR;
