@@ -10,6 +10,7 @@
 
 #define INCL_PM
 #define INCL_GPIERRORS
+#define INCL_DDIDEFS
 #include <F_platform.h>
 #include <string.h>
 #include <stdio.h>
@@ -2541,13 +2542,13 @@ LONG GocaParseStream(GOCA_CTX *c)
                     rc = GOCA_EC_INVALID_LENGTH;
                     break;
                 }
-                /* usReserved at p[2..3], idPath at p[4..7] (big-endian UBIN) */
+                /* usReserved at p[2..3], idPath at p[4..7] */
                 idPath = (LONG)GocaGetU32(p + 4);
                 if (idPath == 0) {
                     rc = GOCA_EC_PATH_ID_ZERO;
                     break;
                 }
-                /* PM GPI requires idPath == 1; pass as-is, let GRE validate */
+                /* PM GRE requires idPath == 1; pass as-is, let GRE validate */
                 if (!GreBeginPath(c->hdc, idPath)) {
                     rc = GocaGreError(c);
                 }
@@ -2561,6 +2562,56 @@ LONG GocaParseStream(GOCA_CTX *c)
                     rc = GocaGreError(c);
                 }
                 GocaCallResult("rc=%ld", (long)rc);
+                break;
+            }
+
+            case OCODE_GFPTH: {
+                LONG  idPath;
+                ULONG flOptions;
+                LONG  lRc;
+    
+                GocaCallEnter("GFPTH");
+    
+                if (p[1] != 6) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+    
+                /* p[2] = fbFlags, p[3] = uchReserved, p[4..7] = idPath (BE) */
+                if (p[3] != 0) {
+                    rc = GOCA_EC_RESERVED_NOT_ZERO;
+                    break;
+                }
+    
+                idPath = (LONG)GocaGetU32(p + 4);
+    
+                if (p[2] & GFPTH_WINDING) {
+                    flOptions = FPATH_WINDING;
+                } else {
+                    flOptions = FPATH_ALTERNATE;
+                }
+    
+                lRc = GreFillPath(c->hdc, idPath, flOptions);
+    
+                if (lRc == GPI_ERROR) {
+                    rc = GocaGreError(c);
+                }
+
+                GocaCallResult("rc=%ld id=%ld fl=%lu gre_rc=%ld", 
+                               (long)rc, (long)idPath, (unsigned long)flOptions, (long)lRc);
+                break;
+            }
+
+            case OCODE_GLABL: {
+                LONG lLabelId;
+                GocaCallEnter("GLABL");
+                if (p[1] != 4) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+                lLabelId = (LONG)GocaGetU32(p + 2);
+                /* No-op */
+                GocaCallResult("rc=%ld id=%ld", (long)rc, (long)lLabelId);
                 break;
             }
 
