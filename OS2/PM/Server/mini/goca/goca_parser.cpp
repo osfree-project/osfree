@@ -2570,15 +2570,89 @@ LONG GocaParseStream(GOCA_CTX *c)
 const char *GocaErrorName(LONG lError)
 {
     switch (lError) {
-        case GOCA_OK:                   return "OK";
-        case GOCA_EC_UNALLOCATED_ORDER: return "EC-0001: Unallocated order codes";
-        case GOCA_EC_INVALID_LENGTH:    return "EC-0003: Incorrect length specification";
-        case GOCA_EC_RESERVED_NOT_ZERO: return "EC-0002: Reserved byte or bit not zero";
-        case GOCA_EC_STACK_OVERFLOW:    return "EC-0005: Segment stack overflow";
-        case GOCA_EC_TRUNCATED_ORDER:   return "EC-0008: Truncated order";
-        case GOCA_EC_GBAR_NESTED:       return "EC-6800: A Begin Area order has been executed after another Begin Area order, without an intervening End Area order being executed";
-        case GOCA_ERR_NOMEM:  return "out of memory";
-    default:              return "unknown";
+        case GOCA_OK:
+            return "OK";
+
+        /* ---- GOCA exceptions without a PM counterpart ---- */
+        case GOCA_EC_UNALLOCATED_ORDER:
+            return "EC-0001: Unallocated order code";
+        case GOCA_EC_INVALID_ATTR_VALUE:
+            return "EC-0004: Attribute value not valid";
+        case GOCA_EC_XOR_JOIN:
+            return "EC-0013: Line join not representable in XOR mix";
+        case GOCA_EC_END_PROLOG_OUTSIDE:
+            return "EC-3E00: End Prolog outside the segment prolog";
+        case GOCA_EC_GBAR_IN_CUSTOM_PATTERN:
+            return "EC-6806: Begin Area inside a custom pattern";
+        case GOCA_EC_GIMD_WITHOUT_GBIMG:
+            return "EC-9200: Image Data without Begin Image";
+        case GOCA_EC_GEIMG_WITHOUT_GBIMG:
+            return "EC-9300: End Image without Begin Image";
+        case GOCA_EC_IMAGE_ROW_COUNT_MISMATCH:
+            return "EC-9301: Image Data count does not match HEIGHT";
+        case GOCA_EC_GBIMG_UNCLOSED:
+            return "EC-D100: Begin Image not closed by End Image";
+        case GOCA_EC_PARC_NEGATIVE_SWEEP:
+            return "EC-E302: Negative SWEEP in Partial Arc";
+        case GOCA_EC_PARC_NEGATIVE_START:
+            return "EC-E303: Negative START in Partial Arc";
+
+        /* ---- GOCA exceptions aliased to PMERR values ---- */
+        case GOCA_ERR_NOMEM:
+            return "EC: out of memory";
+        case GOCA_EC_GBAR_NESTED:
+            return "EC-6800: Begin Area after Begin Area without an intervening End Area";
+        case GOCA_EC_GBAR_UNCLOSED:
+            return "EC-6801: segment ends without End Area";
+        case GOCA_EC_GPS_OVERFLOW:
+            return "EC-000D: drawing outside the GPS";
+        case GOCA_EC_INVALID_SEGMENT_NAME:
+            return "EC-0009: segment name not found";
+        case GOCA_EC_DYNAMIC_SEQ_CHECK:
+            return "EC-0046: dynamic segment sequence violation";
+        case GOCA_EC_FONT_UNAVAILABLE:
+            return "EC-C300: character set font unavailable";
+        case GOCA_EC_CHAR_ANGLE_UNSUPPORTED:
+            return "EC-3400: character angle not supported";
+        case GOCA_EC_INVALID_DESCRIPTOR:
+            return "EC-000A: invalid Graphics Data Descriptor";
+        case GOCA_EC_GIMD_BAD_BYTE_COUNT:
+            return "EC-9201: incorrect byte count in Image Data";
+        case GOCA_EC_IMAGE_FORMAT_UNSUPPORTED:
+            return "EC-D102: unsupported FORMAT in Begin Image";
+        case GOCA_EC_ORDER_INVALID_IN_AREA:
+            return "EC-6802: order not valid inside an area";
+        case GOCA_EC_ORDER_INVALID_IN_IMAGE:
+            return "EC-D101: order not valid inside an image";
+        case GOCA_EC_MARKER_SET_UNAVAILABLE:
+            return "EC-C200: marker set unavailable";
+        case GOCA_EC_MARKER_SYMBOL_UNDEFINED:
+            return "EC-C201: marker symbol not defined in the set";
+        case GOCA_EC_INVALID_LENGTH:
+            return "EC-0003: incorrect order length";
+        case GOCA_EC_PATTSYM_UNDEFINED:
+            return "EC-6804: pattern symbol not defined in the set";
+        case GOCA_EC_PATTSET_UNAVAILABLE:
+            return "EC-6803: pattern set unavailable";
+        case GOCA_EC_RESERVED_NOT_ZERO:
+            return "EC-0002: reserved byte or bit not zero";
+        case GOCA_EC_AREA_STORAGE_OVERFLOW:
+            return "EC-6805: temporary storage overflow";
+        case GOCA_EC_GEAR_WITHOUT_GBAR:
+            return "EC-6000: End Area without Begin Area";
+        case GOCA_EC_UNSUPPORTED_ATTR_VALUE:
+            return "EC-000E: attribute value not supported";
+        case GOCA_EC_TRUNCATED_ORDER:
+            return "EC-0008: order is not complete";
+        case GOCA_EC_STACK_OVERFLOW:
+            return "EC-0005: segment stack overflow";
+        case GOCA_EC_INVALID_IN_PROLOG:
+            return "EC-000C: order not valid in the prolog, or prolog not closed";
+        case GOCA_EC_SEGCHAR_OUTSIDE_PROLOG:
+            return "EC-0400: Segment Characteristics outside the prolog";
+
+        default:
+            return "unknown";
     }
 }
 
