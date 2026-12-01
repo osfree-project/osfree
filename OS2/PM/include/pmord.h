@@ -2642,4 +2642,12 @@ typedef struct _ORDERL_GBSEG {
 } ORDERL_GBSEG;
 #pragma pack()
 
+/*!
+@brief End Segment order (X'71').
+Treated as a No-Op in AFP GOCA. The second byte is reserved and
+must be X'00'.
+@note Architecture Note, AFPC-0008-03, p. 81.
+*/
+#define OCODE_GESEG    0x71
+
 #endif

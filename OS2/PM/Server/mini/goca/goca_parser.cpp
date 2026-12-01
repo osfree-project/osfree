@@ -2032,6 +2032,10 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GSMP:
                 break;
 
+            case OCODE_GESEG:   /* End Segment: treated as No-Op in AFP GOCA */
+                if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
+                break;
+
             case OCODE_GPOP:
                 if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
                 rc = GocaPop(c);
@@ -2520,6 +2524,46 @@ LONG GocaParseStream(GOCA_CTX *c)
                 rc = DoEndImage(c, p);
                 break;
 
+            case OCODE_GCFIG: {
+                GocaCallEnter("GCFIG");
+                if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
+                if (!GreCloseFigure(c->hdc)) {
+                    rc = GocaGreError(c);
+                }
+                GocaCallResult("rc=%ld", (long)rc);
+                break;
+            }
+
+            case OCODE_GBPTH: {
+                LONG idPath;
+                GocaCallEnter("GBPTH");
+                if (p[1] != 6) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+                /* usReserved at p[2..3], idPath at p[4..7] (big-endian UBIN) */
+                idPath = (LONG)GocaGetU32(p + 4);
+                if (idPath == 0) {
+                    rc = GOCA_EC_PATH_ID_ZERO;
+                    break;
+                }
+                /* PM GPI requires idPath == 1; pass as-is, let GRE validate */
+                if (!GreBeginPath(c->hdc, idPath)) {
+                    rc = GocaGreError(c);
+                }
+                GocaCallResult("rc=%ld", (long)rc);
+                break;
+            }
+
+            case OCODE_GEPTH: {
+                GocaCallEnter("GEPTH");
+                if (!GreEndPath(c->hdc, EA_DRAW)) {
+                    rc = GocaGreError(c);
+                }
+                GocaCallResult("rc=%ld", (long)rc);
+                break;
+            }
+
             /* ============ very long ============ */
             case OCODE_VLONG:
                 switch (p[1]) {
@@ -2730,12 +2774,13 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GESD:    return "GESD";
         case OCODE_VLONG:   return "VLONG";
         case OCODE_GBSEG:   return "GBSEG";
+        case /* X'71' */ OCODE_GESEG:   return "GESEG";
+        case /* X'7D' */ OCODE_GCFIG:   return "GCFIG";
         case OCODE_GBEL:    return "GBEL";
         case OCODE_GEEL:    return "GEEL";
         case OCODE_GLABL:   return "GLABL";
         case OCODE_GBPTH:   return "GBPTH";
         case OCODE_GEPTH:   return "GEPTH";
-        case OCODE_GCFIG:   return "GCFIG";
         case OCODE_GFPTH:   return "GFPTH";
         case OCODE_GOPTH:   return "GOPTH";
         case OCODE_GMPTH:   return "GMPTH";

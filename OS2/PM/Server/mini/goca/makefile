@@ -18,6 +18,7 @@ ADD_COPT += -bt=nt
 IMPORTS = F_DbgPrint       PMDEBUG.5, &
           F_DbgCtxEnterf   PMDEBUG.15, &
           F_DbgCtxExitf    PMDEBUG.16, &
+          Gre32Entry3      PMGRE, &
           Gre32Entry4      PMGRE, &
           Gre32Entry5      PMGRE, &
           Gre32Entry6      PMGRE, &

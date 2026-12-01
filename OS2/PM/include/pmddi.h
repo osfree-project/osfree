@@ -240,6 +240,11 @@ typedef ULONG (DDI_CALLCONV *PFN_OS2_PM_DRV_ENABLE)(ULONG subfunc,
 
 #ifdef INCL_DDIMISC
 
+/* EndArea Cancel Option */
+   
+#define EA_DRAW                         0x00000000L
+#define EA_CANCEL                       0x00000001L
+
 /* Bitblt Style */
    
 #define BLTMODE_SRC_BITMAP              0x00010000L
