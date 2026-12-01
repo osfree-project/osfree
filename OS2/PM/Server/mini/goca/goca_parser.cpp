@@ -2100,9 +2100,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 if (p[1] != 2) { rc = GOCA_EC_INVALID_LENGTH; break; }
                 raw = GocaGetU16(p + 2);
                 GocaCallEnter("GSECOL color=%04X", (unsigned)raw);
-                clr = ((raw & 0xFF00) == 0xFF00)
-                      ? (COLOR)(raw & 0x00FF)
-                      : (COLOR)raw;
+                clr = (COLOR)raw;
                 lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = (LONG)clr;
                 GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_COLOR, (PBUNDLE)&lb);
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
