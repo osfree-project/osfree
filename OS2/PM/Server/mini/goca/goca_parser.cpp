@@ -1878,6 +1878,17 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
     return GOCA_OK;
 }
 
+/*!
+ * @brief Save the current pick identifier before a Push-and-Set order changes it.
+ * The pick identifier is not a primitive bundle attribute but is maintained
+ * in the parser context for correlation (hit testing). It shares the
+ * attribute stack so that one GPOP order restores it together with the
+ * other saved state.
+ * @param [in] c  GOCA context.
+ * @return GOCA_OK, or GOCA_EC_STACK_OVERFLOW when the stack is full.
+ * @retval GOCA_OK                 Pick ID saved.
+ * @retval GOCA_EC_STACK_OVERFLOW  Stack depth limit reached.
+ */
 static LONG GocaPushPickId(GOCA_CTX *c)
 {
     GOCA_STACK_ENTRY *e;
@@ -2602,6 +2613,32 @@ LONG GocaParseStream(GOCA_CTX *c)
                 break;
             }
 
+            case OCODE_GOPTH: {
+                LONG  idPath;
+                ULONG flOptions;
+                LONG  lRc;
+                GocaCallEnter("GOPTH");
+                if (p[1] != 6) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+                /* p[2] = fbFlags, p[3] = uchReserved, p[4..7] = idPath (BE) */
+                if (p[3] != 0) {
+                    rc = GOCA_EC_RESERVED_NOT_ZERO;
+                    break;
+                }
+                idPath = (LONG)GocaGetU32(p + 4);
+                flOptions = (ULONG)p[2]; /* fbFlags maps to flOptions (e.g. OPTH_NO_CLIPPING_REQD) */
+
+                lRc = GreOutlinePath(c->hdc, idPath, flOptions);
+                if (lRc == GPI_ERROR) {
+                    rc = GocaGreError(c);
+                }
+                GocaCallResult("rc=%ld id=%ld fl=%lu gre_rc=%ld", 
+                               (long)rc, (long)idPath, (unsigned long)flOptions, (long)lRc);
+                break;
+            }
+
             case OCODE_GLABL: {
                 LONG lLabelId;
                 GocaCallEnter("GLABL");
@@ -2612,6 +2649,29 @@ LONG GocaParseStream(GOCA_CTX *c)
                 lLabelId = (LONG)GocaGetU32(p + 2);
                 /* No-op */
                 GocaCallResult("rc=%ld id=%ld", (long)rc, (long)lLabelId);
+                break;
+            }
+
+            case OCODE_GBEL: {
+                LONG lElementType;
+                GocaCallEnter("GBEL");
+                if (p[1] < 4) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+                lElementType = (LONG)GocaGetU32(p + 2);
+                /* Element type and description are ignored at the GRE level;
+                   correlation is handled by the server's segment replay. */
+                GocaCallResult("GOCA_OK (type=%ld, no-op)", (long)lElementType);
+                break;
+            }
+
+            case OCODE_GEEL:
+            {
+                GocaCallEnter("GEEL");
+                if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
+                /* No-op at GRE level */
+                GocaCallResult("GOCA_OK (no-op)");
                 break;
             }
 
