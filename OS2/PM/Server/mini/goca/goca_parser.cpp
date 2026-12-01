@@ -2639,6 +2639,35 @@ LONG GocaParseStream(GOCA_CTX *c)
                 break;
             }
 
+            case OCODE_GMPTH: {
+                LONG  idPath;
+                UCHAR uchMode;
+                LONG  cmdMode;
+                GocaCallEnter("GMPTH");
+                if (p[1] != 6) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+                if (p[3] != 0) {
+                    rc = GOCA_EC_RESERVED_NOT_ZERO;
+                    break;
+                }
+                uchMode = p[2];
+                idPath  = (LONG)GocaGetU32(p + 4);
+                /* GMPTH_STROKE (0x06) -> MPATH_STROKE */
+                if (uchMode == GMPTH_STROKE) {
+                    cmdMode = MPATH_STROKE;
+                } else {
+                    rc = GOCA_EC_INVALID_ATTR_VALUE;
+                    break;
+                }
+                if (!GreModifyPath(c->hdc, idPath, cmdMode)) {
+                    rc = GocaGreError(c);
+                }
+                GocaCallResult("rc=%ld id=%ld mode=%02X", (long)rc, (long)idPath, (unsigned)uchMode);
+                break;
+            }
+
             case OCODE_GLABL: {
                 LONG lLabelId;
                 GocaCallEnter("GLABL");
