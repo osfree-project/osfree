@@ -2041,6 +2041,13 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GESD:
             case OCODE_GEPROL:
             case OCODE_GSGCH:
+
+            case OCODE_GPSMP:
+                /* Marker precision is obsolete, so the paired Set order is a No-Op.
+                   The Push still reserves a stack entry with empty masks, so one
+                   GPOP restores nothing and the stack depth stays consistent. */
+                rc = GocaPushAttr(c, 0, 0, 0, 0, 0);
+                break;
             case OCODE_GSMP:
                 break;
 
@@ -2067,7 +2074,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 AREABUNDLE   ab;
                 IMAGEBUNDLE  ib;
                 GocaCallEnter("GSCOL color=%u", (unsigned)clr);
-                lb.lColor = cb.lColor = mb.lColor = ab.lColor = (LONG)clr;
+                lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = (LONG)clr;
                 GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_COLOR, (PBUNDLE)&lb);
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
                 GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_COLOR, (PBUNDLE)&mb);
@@ -2096,7 +2103,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 clr = ((raw & 0xFF00) == 0xFF00)
                       ? (COLOR)(raw & 0x00FF)
                       : (COLOR)raw;
-                lb.lColor = cb.lColor = mb.lColor = ab.lColor = (LONG)clr;
+                lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = (LONG)clr;
                 GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_COLOR, (PBUNDLE)&lb);
                 GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
                 GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_COLOR, (PBUNDLE)&mb);
@@ -2668,6 +2675,31 @@ LONG GocaParseStream(GOCA_CTX *c)
                 break;
             }
 
+            case OCODE_GSCPTH: {
+                LONG  idPath;
+                ULONG flOptions;
+                GocaCallEnter("GSCPTH");
+                if (p[1] != 6) {
+                    rc = GOCA_EC_INVALID_LENGTH;
+                    break;
+                }
+                /* p[2] = fbFlags, p[3] = uchReserved, p[4..7] = idPath */
+                if (p[3] != 0) {
+                    rc = GOCA_EC_RESERVED_NOT_ZERO;
+                    break;
+                }
+                idPath = (LONG)GocaGetU32(p + 4);
+                /* idPath 0 selects "no clipping" and is valid for this order */
+                flOptions  = (p[2] & GSCPTH_WINDING)   ? SCP_WINDING : SCP_ALTERNATE;
+                flOptions |= (p[2] & GSCPTH_INTERSECT) ? SCP_AND     : SCP_RESET;
+                if (!GreSelectClipPath(c->hdc, idPath, flOptions)) {
+                    rc = GocaGreError(c);
+                }
+                GocaCallResult("rc=%ld id=%ld fl=%lu",
+                               (long)rc, (long)idPath, (unsigned long)flOptions);
+                break;
+            }
+
             case OCODE_GLABL: {
                 LONG lLabelId;
                 GocaCallEnter("GLABL");
@@ -2875,6 +2907,7 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'39' */ OCODE_GSCR:    return "GSCR";
         case /* X'3A' */ OCODE_GSCD:    return "GSCD";
         case /* X'3B' */ OCODE_GSMP:    return "GSMP";  // Obsolete in AFP
+        case OCODE_GPSMP:   return "GPSMP";
         case /* X'3C' */ OCODE_GSMS:    return "GSMS";
         case /* X'3E' */ OCODE_GEPROL:  return "GEPROL";
 //        case /* X'5E' */ OCODE_GECP:    return "GECP"; AFP COCA
