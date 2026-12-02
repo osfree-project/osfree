@@ -50,7 +50,7 @@ defs = $(%WATCOM)$(SEP)h$(SEP)dos
 defs = $(%WATCOM)$(SEP)lh
 !endif
 
-ADD_COPT += -i=. -i=$(%ROOT)include -i$(defs) $(DEFINES)
+ADD_COPT += -i=. -i=$(%ROOT)include -i=$(defs) $(DEFINES)
 
 # Building tools for Linux
 # -dUNIX
