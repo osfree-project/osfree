@@ -207,12 +207,10 @@ char * mktmpdir(char *tmpdir)
     if (tmpdir[cbBase - 1] != '/' && tmpdir[cbBase - 1] != '\\')
         addpathsep(tmpdir);
 
+    if (tmpnam(tmpdir) == NULL) return NULL;
 #if defined(_WIN32) || defined(__OS2__) || defined(__DOS__)
-    strncat(tmpdir, "bndXXXXXX", _MAX_PATH - strlen(tmpdir) - 1);
-    if (_mktemp(tmpdir) == NULL) return NULL;
     if (_mkdir(tmpdir) != 0) return NULL;
 #else
-    if (tmpnam(tmpdir) == NULL) return NULL;
     if (mkdir(tmpdir, 0700) != 0) return NULL;
 #endif
 
