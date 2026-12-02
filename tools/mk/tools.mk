@@ -37,7 +37,20 @@ DEST    = $(PLATFORM)bin
 # system os2v2   
 # -bt=os2v2 -d__OS2__
 
-ADD_COPT += -i=. -i=$(%ROOT)include $(DEFINES)
+!ifeq %OS OS2
+defs = $(%WATCOM)$(SEP)h$(SEP)os2
+!endif
+!ifeq %OS WIN32
+defs = $(%WATCOM)$(SEP)h$(SEP)nt
+!endif
+!ifeq %OS DOS
+defs = $(%WATCOM)$(SEP)h$(SEP)dos
+!endif
+!ifeq %OS LINUX
+defs = $(%WATCOM)$(SEP)lh
+!endif
+
+ADD_COPT += -i=. -i=$(%ROOT)include -i$(defs) $(DEFINES)
 
 # Building tools for Linux
 # -dUNIX
