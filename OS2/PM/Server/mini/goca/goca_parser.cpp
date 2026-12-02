@@ -18,6 +18,20 @@
 #include "goca_parser.hpp"
 #include "F_debug.h"
 
+/* Full-bundle masks for GreGetAttributes / GreSetAttributes.
+   Verify completeness against pmgpi.h. */
+#define LINE_ATTRIBUTES   (LBB_TYPE | LBB_WIDTH | LBB_END | LBB_JOIN | \
+                           LBB_COLOR | LBB_MIX_MODE | LBB_BACK_MIX_MODE | \
+                           LBB_GEOM_WIDTH)
+#define CHAR_ATTRIBUTES   (CBB_BOX | CBB_ANGLE | CBB_SHEAR | CBB_SET | \
+                           CBB_DIRECTION | CBB_MODE | CBB_COLOR | \
+                           CBB_MIX_MODE | CBB_BACK_MIX_MODE)
+#define MARKER_ATTRIBUTES (MBB_SET | MBB_SYMBOL | MBB_BOX | MBB_COLOR | \
+                           MBB_MIX_MODE | MBB_BACK_MIX_MODE)
+#define AREA_ATTRIBUTES   (ABB_SET | ABB_SYMBOL | ABB_REF_POINT | ABB_COLOR | \
+                           ABB_MIX_MODE | ABB_BACK_MIX_MODE)
+#define IMAGE_ATTRIBUTES  (IBB_COLOR | IBB_MIX_MODE | IBB_BACK_MIX_MODE)
+
 /* ======================================================================== */
 /*  Debug trace                                                             */
 /* ======================================================================== */
@@ -1950,6 +1964,327 @@ static LONG DoSetPickId(GOCA_CTX *c, const BYTE *p)
     return GOCA_OK;
 }
 
+/*!
+ * @brief Find a segment by SEGID.
+ * @param [in] c   Parser context.
+ * @param [in] id  Segment identifier.
+ * @return Pointer to GOCA_SEGMENT, or NULL if not found.
+ * @retval NULL  Segment with the given identifier is not registered.
+ */
+static GOCA_SEGMENT *GocaFindSegment(GOCA_CTX *c, ULONG id)
+{
+    ULONG i;
+    for (i = 0; i < c->cSegments; i++) {
+        if (c->aSegments[i].id == id) {
+            return &c->aSegments[i];
+        }
+    }
+    return NULL;
+}
+
+/*!
+ * @brief Save current DC state into a call-frame entry.
+ *
+ * Reads current position, arc parameters, pick ID and all attribute
+ * bundles via GreGetAttributes/GreGetCurrentPosition/GreGetArcParameters.
+ *
+ * @param [in]  c      Parser context.
+ * @param [out] pFrame Call-frame to fill.
+ * @return GOCA_OK or an error code.
+ */
+static LONG GocaSaveCallFrame(GOCA_CTX *c, GOCA_CALL_FRAME *pFrame)
+{
+    LONG lDefs;
+
+    memset(pFrame, 0, sizeof(*pFrame));
+
+    /* Save current position */
+    if (!GreGetCurrentPosition(c->hdc, &pFrame->ptlSavedPosition)) {
+        return GocaGreError(c);
+    }
+
+    /* Save arc parameters */
+    if (!GreGetArcParameters(c->hdc, &pFrame->apSavedArcParams)) {
+        return GocaGreError(c);
+    }
+
+    /* Save pick identifier (kept in the parser context, not in the DC) */
+    pFrame->lSavedPickId = c->lPickId;
+
+    /* Save attribute bundles and default-attribute masks */
+    lDefs = GreGetAttributes(c->hdc, PRIM_LINE, LINE_ATTRIBUTES,
+                             (PBUNDLE)&pFrame->lbSaved);
+    if (lDefs == GPI_ALTERROR) return GocaGreError(c);
+    pFrame->usLineDefs = (USHORT)(lDefs & LINE_ATTRIBUTES);
+
+    lDefs = GreGetAttributes(c->hdc, PRIM_CHAR, CHAR_ATTRIBUTES,
+                             (PBUNDLE)&pFrame->cbSaved);
+    if (lDefs == GPI_ALTERROR) return GocaGreError(c);
+    pFrame->usCharDefs = (USHORT)(lDefs & CHAR_ATTRIBUTES);
+
+    lDefs = GreGetAttributes(c->hdc, PRIM_MARKER, MARKER_ATTRIBUTES,
+                             (PBUNDLE)&pFrame->mbSaved);
+    if (lDefs == GPI_ALTERROR) return GocaGreError(c);
+    pFrame->usMarkerDefs = (USHORT)(lDefs & MARKER_ATTRIBUTES);
+
+    lDefs = GreGetAttributes(c->hdc, PRIM_AREA, AREA_ATTRIBUTES,
+                             (PBUNDLE)&pFrame->abSaved);
+    if (lDefs == GPI_ALTERROR) return GocaGreError(c);
+    pFrame->usAreaDefs = (USHORT)(lDefs & AREA_ATTRIBUTES);
+
+    lDefs = GreGetAttributes(c->hdc, PRIM_IMAGE, IMAGE_ATTRIBUTES,
+                             (PBUNDLE)&pFrame->ibSaved);
+    if (lDefs == GPI_ALTERROR) return GocaGreError(c);
+    pFrame->usImageDefs = (USHORT)(lDefs & IMAGE_ATTRIBUTES);
+
+    return GOCA_OK;
+}
+
+/*!
+ * @brief Restore DC state from a call-frame entry.
+ *
+ * Restores position, arc parameters, pick ID and all attribute bundles.
+ * For attributes that were in the default state the corresponding bit
+ * is passed in flDefsMask.
+ *
+ * @param [in] c      Parser context.
+ * @param [in] pFrame Call-frame with the saved state.
+ * @return GOCA_OK or an error code.
+ */
+static LONG GocaRestoreCallFrame(GOCA_CTX *c, const GOCA_CALL_FRAME *pFrame)
+{
+    /* Restore position */
+    if (!GreSetCurrentPosition(c->hdc, &pFrame->ptlSavedPosition)) {
+        return GocaGreError(c);
+    }
+
+    /* Restore arc parameters */
+    if (!GreSetArcParameters(c->hdc, &pFrame->apSavedArcParams)) {
+        return GocaGreError(c);
+    }
+
+    /* Restore pick identifier */
+    c->lPickId = pFrame->lSavedPickId;
+
+    /* Restore attribute bundles */
+    if (!GreSetAttributes(c->hdc, PRIM_LINE,
+                          (ULONG)pFrame->usLineDefs, (ULONG)LINE_ATTRIBUTES,
+                          (PBUNDLE)&pFrame->lbSaved)) {
+        return GocaGreError(c);
+    }
+    if (!GreSetAttributes(c->hdc, PRIM_CHAR,
+                          (ULONG)pFrame->usCharDefs, (ULONG)CHAR_ATTRIBUTES,
+                          (PBUNDLE)&pFrame->cbSaved)) {
+        return GocaGreError(c);
+    }
+    if (!GreSetAttributes(c->hdc, PRIM_MARKER,
+                          (ULONG)pFrame->usMarkerDefs, (ULONG)MARKER_ATTRIBUTES,
+                          (PBUNDLE)&pFrame->mbSaved)) {
+        return GocaGreError(c);
+    }
+    if (!GreSetAttributes(c->hdc, PRIM_AREA,
+                          (ULONG)pFrame->usAreaDefs, (ULONG)AREA_ATTRIBUTES,
+                          (PBUNDLE)&pFrame->abSaved)) {
+        return GocaGreError(c);
+    }
+    if (!GreSetAttributes(c->hdc, PRIM_IMAGE,
+                          (ULONG)pFrame->usImageDefs, (ULONG)IMAGE_ATTRIBUTES,
+                          (PBUNDLE)&pFrame->ibSaved)) {
+        return GocaGreError(c);
+    }
+
+    return GOCA_OK;
+}
+
+/*!
+ * @brief Handle Begin Segment (X'70').
+ *
+ * Reads SEGID and the CHAIN flag, determines the segment boundaries in
+ * the stream and registers the segment in the segment table.
+ *
+ * @param [in] c Parser context.
+ * @param [in] p Pointer to the order (code X'70', length, operands).
+ * @return GOCA_OK or an error code.
+ * @retval GOCA_EC_INVALID_LENGTH       Order length is incorrect.
+ * @retval GOCA_EC_STACK_OVERFLOW       Segment table or call stack is full.
+ * @retval GOCA_EC_INVALID_SEGMENT_NAME Called segment is not registered.
+ */
+static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
+{
+    ULONG   len = p[1];
+    ULONG   segId;
+    BOOL    bChained;
+    ULONG   offset;
+    const BYTE *pStart;
+    const BYTE *pEnd;
+    ULONG   cbSegment;
+    GOCA_SEGMENT *pSeg;
+
+    GocaCallEnter("p=%p, len=%u", p, (unsigned)len);
+
+    /* Minimum length: SEGID (4) + CHAIN (1) + reserved (1) = 6 */
+    if (len < 6) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    offset = 2; /* Skip code and length */
+
+    /* Read SEGID (4 bytes, big-endian per AFP GOCA) */
+    segId = ((ULONG)p[offset] << 24) | ((ULONG)p[offset + 1] << 16) |
+            ((ULONG)p[offset + 2] << 8) | (ULONG)p[offset + 3];
+    offset += 4;
+
+    /* Read CHAIN flag (1 byte) */
+    bChained = (p[offset] & 0x01) ? TRUE : FALSE;
+    offset += 1;
+
+    /* Skip the reserved byte */
+    offset += 1;
+
+    /* Segment data starts right after the order header */
+    pStart = p + 2 + len;
+
+    /* Search for End Segment (X'71') or end of stream */
+    pEnd = pStart;
+    while (pEnd < c->pbStream + c->cbStream) {
+        if (pEnd[0] == 0x71) { /* End Segment */
+            break;
+        }
+        /* Advance to the next order (via GocaOrderLength) */
+        ULONG cbOrder = GocaOrderLength(pEnd, c->cbStream - (pEnd - c->pbStream));
+        if (cbOrder == 0) {
+            break;
+        }
+        pEnd += cbOrder;
+    }
+
+    cbSegment = (ULONG)(pEnd - pStart);
+
+    /* Check for segment-table overflow */
+    if (c->cSegments >= GOCA_MAX_SEGMENTS) {
+        GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+    }
+
+    /* Register the segment */
+    pSeg = &c->aSegments[c->cSegments];
+    pSeg->id        = segId;
+    pSeg->pbOrders  = (PBYTE)pStart;
+    pSeg->cbOrders  = cbSegment;
+    pSeg->bChained  = bChained;
+    pSeg->bDefined  = TRUE;
+
+    c->cSegments++;
+
+    /* If the segment is chained, execute it immediately */
+    if (bChained) {
+        LONG rc;
+        GOCA_CTX segCtx = *c;
+        segCtx.pbStream = pSeg->pbOrders;
+        segCtx.cbStream = pSeg->cbOrders;
+        segCtx.uCallDepth = c->uCallDepth + 1;
+
+        if (segCtx.uCallDepth >= GOCA_MAX_SEGMENT_DEPTH) {
+            GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+        }
+
+        /* Save state before executing the chained segment */
+        rc = GocaSaveCallFrame(c, &c->aCallStack[c->uCallDepth]);
+        if (rc != GOCA_OK) {
+            GOCA_RETURN_ERROR(rc);
+        }
+        c->uCallDepth++;
+
+        rc = GocaParseStream(&segCtx);
+        if (rc != GOCA_OK) {
+            c->uCallDepth--;
+            GOCA_RETURN_ERROR(rc);
+        }
+
+        /* Restore state after execution */
+        c->uCallDepth--;
+        rc = GocaRestoreCallFrame(c, &c->aCallStack[c->uCallDepth]);
+        if (rc != GOCA_OK) {
+            GOCA_RETURN_ERROR(rc);
+        }
+    }
+
+    GocaCallResult("GOCA_OK (segId=%lu, chained=%d, cb=%lu)",
+                   (unsigned long)segId, (int)bChained, (unsigned long)cbSegment);
+    return GOCA_OK;
+}
+
+/*!
+ * @brief Handle Call Segment (X'07').
+ *
+ * Looks up the segment by SEGID, saves the current state, executes the
+ * segment orders (recursively) and restores the state.
+ *
+ * @param [in] c Parser context.
+ * @param [in] p Pointer to the order (code X'07', length X'06', operands).
+ * @return GOCA_OK or an error code.
+ */
+static LONG DoCallSegment(GOCA_CTX *c, const BYTE *p)
+{
+    ULONG   len = p[1];
+    ULONG   segId;
+    GOCA_SEGMENT *pSeg;
+    LONG    rc;
+    GOCA_CTX segCtx;
+
+    GocaCallEnter("p=%p, len=%u", p, (unsigned)len);
+
+    if (len != 6) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    /* Read SEGID (4 bytes, big-endian) */
+    segId = ((ULONG)p[2] << 24) | ((ULONG)p[3] << 16) |
+            ((ULONG)p[4] << 8) | (ULONG)p[5];
+
+    /* Look up the segment */
+    pSeg = GocaFindSegment(c, segId);
+    if (pSeg == NULL) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_SEGMENT_NAME);
+    }
+
+    /* Check recursion depth */
+    if (c->uCallDepth >= GOCA_MAX_SEGMENT_DEPTH) {
+        GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+    }
+
+    /* Save current state into the call stack */
+    rc = GocaSaveCallFrame(c, &c->aCallStack[c->uCallDepth]);
+    if (rc != GOCA_OK) {
+        GOCA_RETURN_ERROR(rc);
+    }
+    c->uCallDepth++;
+
+    /* Create a temporary context for the called segment */
+    segCtx = *c;
+    segCtx.pbStream = pSeg->pbOrders;
+    segCtx.cbStream = pSeg->cbOrders;
+    segCtx.uCallDepth = c->uCallDepth;
+    segCtx.bInSegmentDefinition = FALSE;
+
+    /* Execute the segment */
+    rc = GocaParseStream(&segCtx);
+    if (rc != GOCA_OK) {
+        c->uCallDepth--;
+        GOCA_RETURN_ERROR(rc);
+    }
+
+    /* Restore state after return */
+    c->uCallDepth--;
+    rc = GocaRestoreCallFrame(c, &c->aCallStack[c->uCallDepth]);
+    if (rc != GOCA_OK) {
+        GOCA_RETURN_ERROR(rc);
+    }
+
+    GocaCallResult("GOCA_OK (segId=%lu)", (unsigned long)segId);
+    return GOCA_OK;
+}
+
+
 /* ======================================================================== */
 /*  Initialisation                                                          */
 /* ======================================================================== */
@@ -2041,6 +2376,19 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GESD:
             case OCODE_GEPROL:
             case OCODE_GSGCH:
+                break;
+
+            case OCODE_GBSEG:
+                rc = DoBeginSegment(c, p);
+                break;
+
+            case OCODE_GCALLS:   /* Call Segment */
+                rc = DoCallSegment(c, p);
+                break;
+
+            case OCODE_GESEG:   /* End Segment: treated as No-Op in AFP GOCA */
+                if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
+                break;
 
             case OCODE_GPSMP:
                 /* Marker precision is obsolete, so the paired Set order is a No-Op.
@@ -2051,9 +2399,6 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GSMP:
                 break;
 
-            case OCODE_GESEG:   /* End Segment: treated as No-Op in AFP GOCA */
-                if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
-                break;
 
             case OCODE_GPOP:
                 if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
@@ -2504,10 +2849,6 @@ LONG GocaParseStream(GOCA_CTX *c)
                 if (rc != GOCA_OK) break;
                 /* fall through */
             case OCODE_GSPRP:   rc = DoSetPatternRefPoint(c, p); break;
-
-            case OCODE_GBSEG:   /* segment marker; content is replayed by the
-                       server's DrawSegment/DrawChain, no Gre action */
-                break;
 
             case OCODE_GPSSLW:
                 rc = GocaPushAttr(c, LBB_GEOM_WIDTH, 0, 0, 0, 0);

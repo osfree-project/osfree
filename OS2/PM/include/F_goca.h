@@ -79,6 +79,49 @@ typedef struct _GOCA_STACK_ENTRY {
 } GOCA_STACK_ENTRY;
 
 
+/* ----------------------------------------------------------------------- */
+/*  Segment management                                                      */
+/* ----------------------------------------------------------------------- */
+
+#define GOCA_MAX_SEGMENTS       256   /* Maximum number of definable segments   */
+#define GOCA_MAX_SEGMENT_DEPTH  16    /* Maximum nesting depth of segment calls */
+
+/*!
+ * @brief Description of a single segment.
+ */
+typedef struct _GOCA_SEGMENT {
+    ULONG   id;             /* SEGID (segment identifier)                    */
+    PBYTE   pbOrders;       /* Pointer to the segment data in the stream     */
+    ULONG   cbOrders;       /* Length of the segment data in bytes           */
+    BOOL    bChained;       /* TRUE if the segment was declared as chained   */
+    BOOL    bDefined;       /* TRUE if the segment is fully defined          */
+} GOCA_SEGMENT;
+
+/*!
+ * @brief Call-stack entry for a segment invocation.
+ *
+ * On segment call the current state (position and all attributes) is
+ * saved so that it can be restored after return.
+ */
+typedef struct _GOCA_CALL_FRAME {
+    ULONG       ulSegmentId;        /* Identifier of the called segment      */
+    POINTL      ptlSavedPosition;   /* Saved current position                */
+    ARCPARAMS   apSavedArcParams;   /* Saved arc parameters                  */
+    LONG        lSavedPickId;       /* Saved pick identifier                 */
+    /* Saved attribute bundles */
+    LINEBUNDLE  lbSaved;
+    CHARBUNDLE  cbSaved;
+    MARKERBUNDLE mbSaved;
+    AREABUNDLE  abSaved;
+    IMAGEBUNDLE ibSaved;
+    /* Default-attribute masks obtained via GreGetAttributes */
+    USHORT      usLineDefs;
+    USHORT      usCharDefs;
+    USHORT      usMarkerDefs;
+    USHORT      usAreaDefs;
+    USHORT      usImageDefs;
+} GOCA_CALL_FRAME;
+
 /*!
  * @brief Parser context.
  *
@@ -113,6 +156,13 @@ struct _GOCA_CTX {
     ULONG     cbImageRowBytes;    /* Bytes per row in GOCA stream: (WIDTH+7)/8 */
     ULONG     cbImageStride;      /* Bytes per row in PM bitmap: ((WIDTH+31)/32)*4 */
     HBITMAP   hbmImage;           /* Temporary bitmap handle (optional) */
+
+    GOCA_SEGMENT    aSegments[GOCA_MAX_SEGMENTS];
+    ULONG           cSegments;                      /* Number of defined segments */
+    GOCA_CALL_FRAME aCallStack[GOCA_MAX_SEGMENT_DEPTH];
+    ULONG           uCallDepth;                     /* Current call nesting depth */
+    BOOL            bInSegmentDefinition;           /* TRUE during definition     */
+    ULONG           ulCurrentSegmentIndex;          /* Index of current segment   */
 
     LONG     lError;
     ULONG    uErrOffset;
