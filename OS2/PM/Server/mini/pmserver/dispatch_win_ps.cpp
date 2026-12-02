@@ -132,12 +132,11 @@ ULONG Fs_Server::DispatchWinPs(void *pRecvobj, ULONG fnCode, ULONG data,
          *
          * No update-region tracking yet: the whole window is treated
          * as invalid, and rcl = {0, 0, cx, cy}. */
-        ps = GpiPsCreate(NULL, hdc, PU_PELS | GPIF_LONG | GPIA_ASSOC);
+        ps = GpiPsCreate(pThread->GetIHab(), NULL, hdc, PU_PELS | GPIF_LONG | GPIA_ASSOC);
         if (!ps) {
             F_DbgCtxExitf(ctx, "NULLHANDLE (GpiPsCreate failed)");
             return 0;
         }
-        ps->m_hHab = pThread->GetIHab();
 
         a->hps          = (HPS)ps;
         a->rcl.xLeft    = 0;

@@ -949,13 +949,12 @@ ULONG Fs_Server::DispatchGpi(void *pRecvobj, ULONG ulFnCode, ULONG ulHandle,
             DISPATCH_RETURN(GPI_ERROR);
         }
 
-        ps = GpiPsCreate(NULL, (HDC)a->hdc, a->flOptions);
+        ps = GpiPsCreate((ULONG)a->hab, NULL, (HDC)a->hdc, a->flOptions);
         if (!ps) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (PS table full)");
             DISPATCH_RETURN(GPI_ERROR);
         }
 
-        ps->m_hHab = (ULONG)a->hab;
         ps->szlPS  = a->psizlSize;
 
         F_DbgCtxExitf(ctx, "size={%ld,%ld}, flOptions=0x%lx -> %p",

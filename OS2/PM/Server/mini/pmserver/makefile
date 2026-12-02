@@ -29,7 +29,13 @@ IMPORTS = _InitServerConnection PMTCP.1,       &
                 F_DbgCtxEnterf   PMDEBUG.15, &
                 F_DbgCtxExitf    PMDEBUG.16, &
                 GocaInit         GOCA, &
-                GocaParseStream  GOCA
+                GocaParseStream  GOCA, &
+                Gre32Entry3 GRE, &
+                Gre32Entry4 GRE, &
+                Gre32Entry5 GRE, &
+                Gre32Entry6 GRE, &
+                Gre32Entry7 GRE, &
+                Gre32Entry8 GRE
 
 
 !ifndef TARGETBLD
