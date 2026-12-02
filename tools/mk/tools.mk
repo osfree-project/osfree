@@ -13,15 +13,11 @@
 #-------------------------------------------------------------
 
 !ifdef PLATFORM
-#!message build.mk: PLATFORM is [$(PLATFORM)], undefining
 !ifeq PLATFORM
-#!message Undefining PLATFORM
 !undef PLATFORM
 !endif
 !ifndef PLATFORM
-#!message build.mk: PLATFORM not defined now
 !else
-#!message build.mk: PLATFORM still defined
 !endif
 !endif
 
@@ -33,9 +29,6 @@ DEST    = $(PLATFORM)bin
 !endif
 
 !include $(%ROOT)/tools/mk/all.mk
-# Building tools for OS/2 on Linux
-# system os2v2   
-# -bt=os2v2 -d__OS2__
 
 !ifeq %OS OS2
 defs = $(%WATCOM)$(SEP)h$(SEP)os2
@@ -52,9 +45,7 @@ defs = $(%WATCOM)$(SEP)lh
 
 ADD_COPT += -i=. -i=$(%ROOT)include -i=$(defs) $(DEFINES)
 
-# Building tools for Linux
-# -dUNIX
-!ifeq UNIX TRUE
+ifeq UNIX TRUE
 OS       = UNIX
 NO_DESCRIPTION = # option description "str" is not valid when build target is Linux.
 ADD_LINKOPT    += system linux
@@ -95,9 +86,6 @@ $(PATH)$(PROJ).lnk: $(OBJS) $(ADDLIBS) $(MYDIR)makefile
 !else
  @%append $^@ NAME $^*.exe
 !endif
-#!ifeq UNIX TRUE
-# @%append $^@ debug dwarf all
-#!endif
 !ifdef STACKSIZE
  @%append $^@ OPTION ST=$(STACKSIZE)
 !endif
