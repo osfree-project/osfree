@@ -3405,6 +3405,7 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GPSPRP:   return "GPSPRP";
         case OCODE_GPSCA:    return "GPSCA";
         case OCODE_GPSCH:    return "GPSCH";
+        case OCODE_GCALLS:   return "GCALLS";
     default:            return "?";
     }
 }
