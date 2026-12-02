@@ -90,36 +90,60 @@ typedef struct _GOCA_STACK_ENTRY {
  * @brief Description of a single segment.
  */
 typedef struct _GOCA_SEGMENT {
-    ULONG   id;             /* SEGID (segment identifier)                    */
-    PBYTE   pbOrders;       /* Pointer to the segment data in the stream     */
-    ULONG   cbOrders;       /* Length of the segment data in bytes           */
-    BOOL    bChained;       /* TRUE if the segment was declared as chained   */
-    BOOL    bDefined;       /* TRUE if the segment is fully defined          */
+    ULONG   id;             /*!< SEGID (segment identifier).                  */
+    PBYTE   pbOrders;       /*!< Pointer to the segment data in the stream.   */
+    ULONG   cbOrders;       /*!< Length of the segment data in bytes.         */
+    BOOL    bChained;       /*!< TRUE if the segment is chained.              */
+    BOOL    bDefined;       /*!< TRUE if the segment is fully defined.        */
+    UCHAR   fbFlag1;        /*!< Segment Properties 1 as encoded.             */
+    UCHAR   fbFlag2;        /*!< Segment Properties 2 as encoded.             */
+    BOOL    bVisible;       /*!< INVISIBLE cleared: drawn as part of chain.   */
+    BOOL    bPropVisible;   /*!< PROPINV: propagate visibility.               */
+    BOOL    bDetectable;    /*!< PICK: participates in correlation.           */
+    BOOL    bPropDetect;    /*!< PROPICK: propagate detectability.            */
+    BOOL    bHighlight;     /*!< HILITE: highlighted.                         */
+    BOOL    bPropHighlight; /*!< PROPHI: propagate highlighting.              */
+    BOOL    bDynamic;       /*!< DYNAMIC: dynamic segment.                    */
+    BOOL    bFastChain;     /*!< FASTCH: fast chaining.                       */
+    UCHAR   uchChPos;       /*!< CHPOS: chain position, 0-3.                  */
+    BOOL    bProlog;        /*!< PROLOG: a segment prolog follows.            */
+    BOOL    bTransformable; /*!< TRANSFORMABLE: segment accepts a transform.  */
+    UCHAR   uchApp;         /*!< APP: 0 = new, 3 = append.                    */
+    BOOL    bDataFlag;      /*!< DATAFL as encoded.                           */
 } GOCA_SEGMENT;
 
 /*!
- * @brief Call-stack entry for a segment invocation.
- *
- * On segment call the current state (position and all attributes) is
- * saved so that it can be restored after return.
- */
+@brief Call-stack entry for a segment invocation.
+On segment call the current state (position, arc parameters, pick
+identifier, all primitive attribute bundles, the geometric parameter
+format, the attribute stack depth and the image bracket state) is saved
+so that it can be restored after return.
+*/
 typedef struct _GOCA_CALL_FRAME {
-    ULONG       ulSegmentId;        /* Identifier of the called segment      */
-    POINTL      ptlSavedPosition;   /* Saved current position                */
-    ARCPARAMS   apSavedArcParams;   /* Saved arc parameters                  */
-    LONG        lSavedPickId;       /* Saved pick identifier                 */
+    ULONG       ulSegmentId;        /*!< Identifier of the called segment.     */
+    POINTL      ptlSavedPosition;   /*!< Saved current position.               */
+    ARCPARAMS   apSavedArcParams;   /*!< Saved arc parameters.                 */
+    LONG        lSavedPickId;       /*!< Saved pick identifier.                */
+
     /* Saved attribute bundles */
     LINEBUNDLE  lbSaved;
     CHARBUNDLE  cbSaved;
     MARKERBUNDLE mbSaved;
     AREABUNDLE  abSaved;
     IMAGEBUNDLE ibSaved;
+
     /* Default-attribute masks obtained via GreGetAttributes */
     USHORT      usLineDefs;
     USHORT      usCharDefs;
     USHORT      usMarkerDefs;
     USHORT      usAreaDefs;
     USHORT      usImageDefs;
+
+    /* Drawing process controls and parser state preserved across the call */
+    GOCA_COORD_SIZE   coordSizeSaved;    /*!< Geometric parameter width.       */
+    GOCA_COORD_ENDIAN coordEndianSaved;  /*!< Geometric parameter byte order.  */
+    ULONG             uStackDepthSaved;  /*!< Attribute stack depth.           */
+    BOOL              bInImageSaved;     /*!< Image bracket state.             */
 } GOCA_CALL_FRAME;
 
 /*!

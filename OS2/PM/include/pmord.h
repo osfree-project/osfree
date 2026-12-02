@@ -1273,6 +1273,7 @@ typedef struct _ORDER_GCALLS
    LONG   idSegment;
 } ORDER_GCALLS;
 
+
 /* Fill Path */
 
 /*!
@@ -2615,20 +2616,33 @@ typedef struct _ORDER_GEESCP
 
 #define OCODE_GBSEG       0x70
 #define GBSEG_LENGTH      0x0C     /* fixed in AFP; X'0E' also valid per SC31-6804 */
+#define GBSEG_LENGTH_SHORT 0x04    /* SEGID only; properties from initial attributes */
 
-/* FLAG1 masks (SC31-6804, p. 102) */
-#define GBSEG_INVISIBLE   0x01     /* bit 0: B'0'=visible             */
-#define GBSEG_PROPINV     0x02     /* bit 1: B'0'=do not propagate    */
-#define GBSEG_PICK        0x04     /* bit 2: B'1'=pickable            */
-#define GBSEG_PROPICK     0x08     /* bit 3: B'1'=propagate pickable  */
-#define GBSEG_HILITE      0x10     /* bit 4: B'1'=highlight           */
-#define GBSEG_PROPHI      0x20     /* bit 5: B'1'=propagate highlight */
-#define GBSEG_DYNAMIC     0x40     /* bit 6: B'1'=dynamic             */
-#define GBSEG_FASTCH      0x80     /* bit 7: B'1'=fast chaining set   */
+/*!
+   @brief FLAG1 masks (SC31-6804, p. 102).
+   Bit numbering is MSB-first: bit 0 is 0x80.
+*/
+#define GBSEG_INVISIBLE   0x80     /* bit 0: B'1'=invisible            */
+#define GBSEG_PROPINV     0x40     /* bit 1: B'1'=propagate invisible  */
+#define GBSEG_PICK        0x20     /* bit 2: B'1'=pickable             */
+#define GBSEG_PROPICK     0x10     /* bit 3: B'1'=propagate pickable   */
+#define GBSEG_HILITE      0x08     /* bit 4: B'1'=highlight            */
+#define GBSEG_PROPHI      0x04     /* bit 5: B'1'=propagate highlight  */
+#define GBSEG_DYNAMIC     0x02     /* bit 6: B'1'=dynamic              */
+#define GBSEG_FASTCH      0x01     /* bit 7: B'1'=fast chaining set    */
 
-/* FLAG2 masks (AFPC-0008-03, p. 75) */
-#define GBSEG_CHAIN       0x01     /* bit 0: B'1'=unchained           */
-#define GBSEG_APP_NEW     0x00     /* APP=B'00': new segment          */
+/*!
+   @brief FLAG2 masks (AFPC-0008-03, p. 75; SC33-0868-02, "Segment start").
+   Bit numbering is MSB-first: bit 0 is 0x80.
+*/
+#define GBSEG_CHAIN       0x80     /* bit 0:   B'1'=unchained          */
+#define GBSEG_CHPOS       0x60     /* bits 1-2: chain position         */
+#define GBSEG_PROLOG      0x10     /* bit 3:   B'1'=prolog present     */
+#define GBSEG_TRANSFORMABLE 0x08   /* bit 4:   B'1'=transformable      */
+#define GBSEG_APP         0x06     /* bits 5-6: new/append field       */
+#define GBSEG_DATAFL      0x01     /* bit 7:   data flag               */
+#define GBSEG_APP_NEW     0x00     /* APP=B'00': new segment           */
+#define GBSEG_APP_APPEND  0x06     /* APP=B'11': append to segment     */
 
 #pragma pack(1)
 typedef struct _ORDERL_GBSEG {

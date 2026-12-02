@@ -18,19 +18,30 @@
 #include "goca_parser.hpp"
 #include "F_debug.h"
 
-/* Full-bundle masks for GreGetAttributes / GreSetAttributes.
-   Verify completeness against pmgpi.h. */
-#define LINE_ATTRIBUTES   (LBB_TYPE | LBB_WIDTH | LBB_END | LBB_JOIN | \
-                           LBB_COLOR | LBB_MIX_MODE | LBB_BACK_MIX_MODE | \
-                           LBB_GEOM_WIDTH)
-#define CHAR_ATTRIBUTES   (CBB_BOX | CBB_ANGLE | CBB_SHEAR | CBB_SET | \
-                           CBB_DIRECTION | CBB_MODE | CBB_COLOR | \
-                           CBB_MIX_MODE | CBB_BACK_MIX_MODE)
-#define MARKER_ATTRIBUTES (MBB_SET | MBB_SYMBOL | MBB_BOX | MBB_COLOR | \
-                           MBB_MIX_MODE | MBB_BACK_MIX_MODE)
-#define AREA_ATTRIBUTES   (ABB_SET | ABB_SYMBOL | ABB_REF_POINT | ABB_COLOR | \
-                           ABB_MIX_MODE | ABB_BACK_MIX_MODE)
-#define IMAGE_ATTRIBUTES  (IBB_COLOR | IBB_MIX_MODE | IBB_BACK_MIX_MODE)
+/*!
+ * @brief Full-bundle attribute masks for GreGetAttributes / GreSetAttributes.
+ * Each mask covers every attribute bit of the corresponding primitive bundle
+ * as defined in <pmgpi.h>, so a segment call saves and restores the complete
+ * bundle, including the background colour, text alignment and the character
+ * extra and break-extra increments.
+ */
+#define LINE_ATTRIBUTES   (LBB_COLOR | LBB_BACK_COLOR | \
+                           LBB_MIX_MODE | LBB_BACK_MIX_MODE | \
+                           LBB_WIDTH | LBB_GEOM_WIDTH | \
+                           LBB_TYPE | LBB_END | LBB_JOIN)
+#define CHAR_ATTRIBUTES   (CBB_COLOR | CBB_BACK_COLOR | \
+                           CBB_MIX_MODE | CBB_BACK_MIX_MODE | \
+                           CBB_SET | CBB_MODE | CBB_BOX | \
+                           CBB_ANGLE | CBB_SHEAR | CBB_DIRECTION | \
+                           CBB_TEXT_ALIGN | CBB_EXTRA | CBB_BREAK_EXTRA)
+#define MARKER_ATTRIBUTES (MBB_COLOR | MBB_BACK_COLOR | \
+                           MBB_MIX_MODE | MBB_BACK_MIX_MODE | \
+                           MBB_SET | MBB_SYMBOL | MBB_BOX)
+#define AREA_ATTRIBUTES   (ABB_COLOR | ABB_BACK_COLOR | \
+                           ABB_MIX_MODE | ABB_BACK_MIX_MODE | \
+                           ABB_SET | ABB_SYMBOL | ABB_REF_POINT)
+#define IMAGE_ATTRIBUTES  (IBB_COLOR | IBB_BACK_COLOR | \
+                           IBB_MIX_MODE | IBB_BACK_MIX_MODE)
 
 /* ======================================================================== */
 /*  Debug trace                                                             */
@@ -1986,11 +1997,14 @@ static GOCA_SEGMENT *GocaFindSegment(GOCA_CTX *c, ULONG id)
  * @brief Save current DC state into a call-frame entry.
  *
  * Reads current position, arc parameters, pick ID and all attribute
- * bundles via GreGetAttributes/GreGetCurrentPosition/GreGetArcParameters.
+ * bundles via GreGetAttributes/GreGetCurrentPosition/GreGetArcParameters,
+ * and records the geometric parameter format, the attribute stack depth
+ * and the image bracket state from the parser context.
  *
  * @param [in]  c      Parser context.
  * @param [out] pFrame Call-frame to fill.
  * @return GOCA_OK or an error code.
+ * @retval GOCA_OK  State saved.
  */
 static LONG GocaSaveCallFrame(GOCA_CTX *c, GOCA_CALL_FRAME *pFrame)
 {
@@ -2010,6 +2024,12 @@ static LONG GocaSaveCallFrame(GOCA_CTX *c, GOCA_CALL_FRAME *pFrame)
 
     /* Save pick identifier (kept in the parser context, not in the DC) */
     pFrame->lSavedPickId = c->lPickId;
+
+    /* Save drawing process controls and parser state */
+    pFrame->coordSizeSaved   = c->coordSize;
+    pFrame->coordEndianSaved = c->coordEndian;
+    pFrame->uStackDepthSaved = c->uStackDepth;
+    pFrame->bInImageSaved    = c->bInImage;
 
     /* Save attribute bundles and default-attribute masks */
     lDefs = GreGetAttributes(c->hdc, PRIM_LINE, LINE_ATTRIBUTES,
@@ -2045,11 +2065,13 @@ static LONG GocaSaveCallFrame(GOCA_CTX *c, GOCA_CALL_FRAME *pFrame)
  *
  * Restores position, arc parameters, pick ID and all attribute bundles.
  * For attributes that were in the default state the corresponding bit
- * is passed in flDefsMask.
+ * is passed in flDefsMask. The geometric parameter format, the attribute
+ * stack depth and the image bracket state are restored from the frame.
  *
  * @param [in] c      Parser context.
  * @param [in] pFrame Call-frame with the saved state.
  * @return GOCA_OK or an error code.
+ * @retval GOCA_OK  State restored.
  */
 static LONG GocaRestoreCallFrame(GOCA_CTX *c, const GOCA_CALL_FRAME *pFrame)
 {
@@ -2093,123 +2115,160 @@ static LONG GocaRestoreCallFrame(GOCA_CTX *c, const GOCA_CALL_FRAME *pFrame)
         return GocaGreError(c);
     }
 
+    /* Restore drawing process controls and parser state */
+    c->coordSize   = pFrame->coordSizeSaved;
+    c->coordEndian = pFrame->coordEndianSaved;
+    c->uStackDepth = pFrame->uStackDepthSaved;
+    c->bInImage    = pFrame->bInImageSaved;
+
     return GOCA_OK;
 }
 
 /*!
  * @brief Handle Begin Segment (X'70').
  *
- * Reads SEGID and the CHAIN flag, determines the segment boundaries in
- * the stream and registers the segment in the segment table.
+ * Parses the Begin Segment introducer and registers the segment. Two
+ * operand lengths are architected: X'04' carries SEGID only, X'0C' adds
+ * FLAG1, FLAG2, SEGL and P/SNAME. In the short form the segment
+ * properties come from the current initial segment attributes.
  *
- * @param [in] c Parser context.
- * @param [in] p Pointer to the order (code X'70', length, operands).
- * @return GOCA_OK or an error code.
- * @retval GOCA_EC_INVALID_LENGTH       Order length is incorrect.
- * @retval GOCA_EC_STACK_OVERFLOW       Segment table or call stack is full.
- * @retval GOCA_EC_INVALID_SEGMENT_NAME Called segment is not registered.
+ * FLAG1 carries visibility, detectability, highlighting, their
+ * propagation, DYNAMIC and FASTCH. FLAG2 carries CHAIN, CHPOS, PROLOG,
+ * TRANSFORMABLE, APP and DATAFL. Bit numbering is MSB-first, so bit 0 is
+ * 0x80. CHAIN is B'0' for a chained segment and B'1' for an unchained one.
+ * NAME and SEGL are native-width fields and follow coordEndian.
+ *
+ * SEGL gives the length of the segment data. A zero SEGL means the data
+ * ends at an explicit End Segment order, which is how GDDM delimits a
+ * segment on GSPUT. The orders of a chained segment follow the
+ * introducer in the stream and are processed by the main loop; the data
+ * of an unchained segment is skipped by advancing the stream position.
+ * A repeated NAME redefines the segment, APP=B'11' continues it.
+ *
+ * @param [in,out] c Parser context.
+ * @param [in]     p Pointer to the order (code X'70', length, operands).
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                 Segment registered.
+ * @retval GOCA_EC_INVALID_LENGTH  LENGTH is neither X'04' nor X'0C'.
+ * @retval GOCA_EC_TRUNCATED_ORDER SEGL exceeds the remaining stream.
+ * @retval GOCA_EC_STACK_OVERFLOW  Segment table is full.
  */
 static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
 {
     ULONG   len = p[1];
     ULONG   segId;
-    BOOL    bChained;
-    ULONG   offset;
+    ULONG   cbSegData;
+    UCHAR   fbFlag1, fbFlag2;
+    BOOL    bChained, bAppend;
     const BYTE *pStart;
     const BYTE *pEnd;
-    ULONG   cbSegment;
+    ULONG   cbAvail, cbWalk, i;
     GOCA_SEGMENT *pSeg;
 
     GocaCallEnter("p=%p, len=%u", p, (unsigned)len);
 
-    /* Minimum length: SEGID (4) + CHAIN (1) + reserved (1) = 6 */
-    if (len < 6) {
+    if (len != GBSEG_LENGTH_SHORT && len != GBSEG_LENGTH) {
         GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
 
-    offset = 2; /* Skip code and length */
-
-    /* Read SEGID (4 bytes, big-endian per AFP GOCA) */
-    segId = ((ULONG)p[offset] << 24) | ((ULONG)p[offset + 1] << 16) |
-            ((ULONG)p[offset + 2] << 8) | (ULONG)p[offset + 3];
-    offset += 4;
-
-    /* Read CHAIN flag (1 byte) */
-    bChained = (p[offset] & 0x01) ? TRUE : FALSE;
-    offset += 1;
-
-    /* Skip the reserved byte */
-    offset += 1;
-
-    /* Segment data starts right after the order header */
-    pStart = p + 2 + len;
-
-    /* Search for End Segment (X'71') or end of stream */
-    pEnd = pStart;
-    while (pEnd < c->pbStream + c->cbStream) {
-        if (pEnd[0] == 0x71) { /* End Segment */
-            break;
-        }
-        /* Advance to the next order (via GocaOrderLength) */
-        ULONG cbOrder = GocaOrderLength(pEnd, c->cbStream - (pEnd - c->pbStream));
-        if (cbOrder == 0) {
-            break;
-        }
-        pEnd += cbOrder;
+    if (c->coordEndian == GOCA_ENDIAN_LE) {
+        segId = ((ULONG)p[5] << 24) | ((ULONG)p[4] << 16) |
+                ((ULONG)p[3] << 8)  |  (ULONG)p[2];
+    } else {
+        segId = GocaGetU32(p + 2);
     }
 
-    cbSegment = (ULONG)(pEnd - pStart);
-
-    /* Check for segment-table overflow */
-    if (c->cSegments >= GOCA_MAX_SEGMENTS) {
-        GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+    fbFlag1   = 0;
+    fbFlag2   = 0;
+    cbSegData = 0;
+    if (len == GBSEG_LENGTH) {
+        fbFlag1 = p[6];
+        fbFlag2 = p[7];
+        if (c->coordEndian == GOCA_ENDIAN_LE) {
+            cbSegData = ((ULONG)p[9] << 8) | (ULONG)p[8];
+        } else {
+            cbSegData = GocaGetU16(p + 8);
+        }
     }
 
-    /* Register the segment */
-    pSeg = &c->aSegments[c->cSegments];
-    pSeg->id        = segId;
-    pSeg->pbOrders  = (PBYTE)pStart;
-    pSeg->cbOrders  = cbSegment;
-    pSeg->bChained  = bChained;
-    pSeg->bDefined  = TRUE;
+    bChained = (fbFlag2 & GBSEG_CHAIN) == 0;
+    bAppend  = (fbFlag2 & GBSEG_APP) == GBSEG_APP_APPEND;
 
-    c->cSegments++;
+    pStart  = p + 2u + len;
+    cbAvail = c->cbStream - (c->uPos + 2u + len);
 
-    /* If the segment is chained, execute it immediately */
-    if (bChained) {
-        LONG rc;
-        GOCA_CTX segCtx = *c;
-        segCtx.pbStream = pSeg->pbOrders;
-        segCtx.cbStream = pSeg->cbOrders;
-        segCtx.uCallDepth = c->uCallDepth + 1;
+    if (cbSegData > cbAvail) {
+        GOCA_RETURN_ERROR(GOCA_EC_TRUNCATED_ORDER);
+    }
 
-        if (segCtx.uCallDepth >= GOCA_MAX_SEGMENT_DEPTH) {
+    if (cbSegData == 0) {
+        pEnd = pStart;
+        while (pEnd < c->pbStream + c->cbStream) {
+            if (pEnd[0] == OCODE_GESEG) {
+                break;
+            }
+            cbWalk = GocaOrderLength(pEnd,
+                       c->cbStream - (ULONG)(pEnd - c->pbStream));
+            if (cbWalk == 0) {
+                break;
+            }
+            pEnd += cbWalk;
+        }
+        cbSegData = (ULONG)(pEnd - pStart);
+    }
+
+    pSeg = NULL;
+    if (!bAppend) {
+        for (i = 0; i < c->cSegments; i++) {
+            if (c->aSegments[i].id == segId) {
+                pSeg = &c->aSegments[i];
+                break;
+            }
+        }
+    }
+    if (pSeg == NULL) {
+        if (c->cSegments >= GOCA_MAX_SEGMENTS) {
             GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
         }
-
-        /* Save state before executing the chained segment */
-        rc = GocaSaveCallFrame(c, &c->aCallStack[c->uCallDepth]);
-        if (rc != GOCA_OK) {
-            GOCA_RETURN_ERROR(rc);
-        }
-        c->uCallDepth++;
-
-        rc = GocaParseStream(&segCtx);
-        if (rc != GOCA_OK) {
-            c->uCallDepth--;
-            GOCA_RETURN_ERROR(rc);
-        }
-
-        /* Restore state after execution */
-        c->uCallDepth--;
-        rc = GocaRestoreCallFrame(c, &c->aCallStack[c->uCallDepth]);
-        if (rc != GOCA_OK) {
-            GOCA_RETURN_ERROR(rc);
-        }
+        pSeg = &c->aSegments[c->cSegments];
+        c->cSegments++;
     }
 
+    pSeg->id             = segId;
+    pSeg->pbOrders       = (PBYTE)pStart;
+    pSeg->cbOrders       = cbSegData;
+    pSeg->bChained       = bChained;
+    pSeg->bDefined       = TRUE;
+    pSeg->fbFlag1        = fbFlag1;
+    pSeg->fbFlag2        = fbFlag2;
+    pSeg->bVisible       = (fbFlag1 & GBSEG_INVISIBLE) == 0;
+    pSeg->bPropVisible   = (fbFlag1 & GBSEG_PROPINV) != 0;
+    pSeg->bDetectable    = (fbFlag1 & GBSEG_PICK) != 0;
+    pSeg->bPropDetect    = (fbFlag1 & GBSEG_PROPICK) != 0;
+    pSeg->bHighlight     = (fbFlag1 & GBSEG_HILITE) != 0;
+    pSeg->bPropHighlight = (fbFlag1 & GBSEG_PROPHI) != 0;
+    pSeg->bDynamic       = (fbFlag1 & GBSEG_DYNAMIC) != 0;
+    pSeg->bFastChain     = (fbFlag1 & GBSEG_FASTCH) != 0;
+    pSeg->uchChPos       = (UCHAR)((fbFlag2 & GBSEG_CHPOS) >> 5);
+    pSeg->bProlog        = (fbFlag2 & GBSEG_PROLOG) != 0;
+    pSeg->bTransformable = (fbFlag2 & GBSEG_TRANSFORMABLE) != 0;
+    pSeg->uchApp         = (UCHAR)((fbFlag2 & GBSEG_APP) >> 1);
+    pSeg->bDataFlag      = (fbFlag2 & GBSEG_DATAFL) != 0;
+
+    /* An unchained segment is not part of the chain: step over its data
+       so the main loop does not execute it. */
+    if (!bChained) {
+        c->uPos += cbSegData;
+    }
+
+    GocaTrace(c, "[GOCA]   GBSEG: id=%lu flag1=%02X flag2=%02X chained=%d prolog=%d app=%u segl=%lu\n",
+              (unsigned long)segId, (unsigned)fbFlag1, (unsigned)fbFlag2,
+              (int)bChained, (int)pSeg->bProlog, (unsigned)pSeg->uchApp,
+              (unsigned long)cbSegData);
+
     GocaCallResult("GOCA_OK (segId=%lu, chained=%d, cb=%lu)",
-                   (unsigned long)segId, (int)bChained, (unsigned long)cbSegment);
+                   (unsigned long)segId, (int)bChained,
+                   (unsigned long)cbSegData);
     return GOCA_OK;
 }
 
@@ -2217,11 +2276,18 @@ static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
  * @brief Handle Call Segment (X'07').
  *
  * Looks up the segment by SEGID, saves the current state, executes the
- * segment orders (recursively) and restores the state.
+ * segment orders (recursively) and restores the state. An image
+ * definition cannot span segments, so the called segment starts with no
+ * image bracket and allocates its own raster buffer; a buffer left open
+ * on return is released.
  *
  * @param [in] c Parser context.
  * @param [in] p Pointer to the order (code X'07', length X'06', operands).
  * @return GOCA_OK or an error code.
+ * @retval GOCA_OK                      Segment executed and state restored.
+ * @retval GOCA_EC_INVALID_LENGTH       LENGTH is not 6.
+ * @retval GOCA_EC_INVALID_SEGMENT_NAME Segment identifier is not registered.
+ * @retval GOCA_EC_STACK_OVERFLOW       Call depth limit reached.
  */
 static LONG DoCallSegment(GOCA_CTX *c, const BYTE *p)
 {
@@ -2266,8 +2332,26 @@ static LONG DoCallSegment(GOCA_CTX *c, const BYTE *p)
     segCtx.uCallDepth = c->uCallDepth;
     segCtx.bInSegmentDefinition = FALSE;
 
+    /* An image definition cannot span segments: the called segment starts
+       with no image bracket and allocates its own buffer. */
+    segCtx.bInImage          = FALSE;
+    segCtx.pbImageData       = NULL;
+    segCtx.usImageWidth      = 0;
+    segCtx.usImageHeight     = 0;
+    segCtx.usImageCurrentRow = 0;
+    segCtx.cbImageRowBytes   = 0;
+    segCtx.cbImageStride     = 0;
+    segCtx.hbmImage          = NULL;
+
     /* Execute the segment */
     rc = GocaParseStream(&segCtx);
+
+    /* Release an image buffer left open by the called segment */
+    if (segCtx.pbImageData) {
+        DosFreeMem(segCtx.pbImageData);
+        segCtx.pbImageData = NULL;
+    }
+
     if (rc != GOCA_OK) {
         c->uCallDepth--;
         GOCA_RETURN_ERROR(rc);
