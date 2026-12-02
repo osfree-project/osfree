@@ -122,7 +122,7 @@ static inline PGPI_PS GpiPsFind(HPS hps)
 }
 
 /*! @brief Register or update a PS entry. */
-static inline PGPI_PS GpiPsCreate(HPS hps, HDC hdc, ULONG flOptions)
+static inline PGPI_PS GpiPsCreate(HAB hab, HPS hps, HDC hdc, ULONG flOptions)
 {
     int i;
 
@@ -148,8 +148,7 @@ static inline PGPI_PS GpiPsCreate(HPS hps, HDC hdc, ULONG flOptions)
             ps->flOptions = flOptions;
 
 #ifdef GPI_SERVER
-            ps->m_hHab = 0;
-            GocaInit(&ps->goca, hdc, NULL, 0);
+            GocaInit(&ps->goca, hab, hdc, NULL, 0);
             ps->pbGoca          = NULL;
             ps->cbGoca          = 0;
             ps->cbGocaAlloc     = 0;

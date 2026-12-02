@@ -3,6 +3,7 @@
  * @brief Hand-written client-side PMGPI proxies.
  */
 #define INCL_PM
+#define INCL_GPIERRORS
 #include <string.h>
 #include "F_platform.h"
 #include "F_cmd.h"
@@ -103,7 +104,7 @@ HPS APIENTRY GpiCreatePS(HAB hab, HDC hdc, PSIZEL psizlSize, ULONG flOptions)
 
     rc = GpiDispatch((HPS)0, NGpiCreatePS, &args, sizeof(args), &result);
     if (rc == 0 && (ULONG)result != (ULONG)GPI_ERROR && result != 0)
-        GpiPsCreate((HPS)result, hdc, flOptions);
+        GpiPsCreate(hab, (HPS)result, hdc, flOptions);
     GPI_RESULT_HANDLE(HPS);
 }
 

@@ -6,6 +6,7 @@
 #define F_GOCA_H
 
 #define INCL_BASE
+#define INCL_GPIERRORS
 #define INCL_PM
 #include "F_platform.h"
 #include "pmord.h"
