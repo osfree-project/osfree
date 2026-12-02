@@ -212,8 +212,7 @@ char * mktmpdir(char *tmpdir)
     if (_mktemp(tmpdir) == NULL) return NULL;
     if (_mkdir(tmpdir) != 0) return NULL;
 #else
-    strncat(tmpdir, "bndXXXXXX", PATH_MAX - strlen(tmpdir) - 1);
-    if (_mktemp(tmpdir) == NULL) return NULL;
+    if (tmpnam(tmpdir) == NULL) return NULL;
     if (mkdir(tmpdir, 0700) != 0) return NULL;
 #endif
 
