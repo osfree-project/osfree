@@ -45,7 +45,7 @@ defs = $(%WATCOM)$(SEP)lh
 
 ADD_COPT += -i=. -i=$(%ROOT)include -i=$(defs) $(DEFINES)
 
-ifeq UNIX TRUE
+!ifeq UNIX TRUE
 OS       = UNIX
 NO_DESCRIPTION = # option description "str" is not valid when build target is Linux.
 ADD_LINKOPT    += system linux
