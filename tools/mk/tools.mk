@@ -30,20 +30,7 @@ DEST    = $(PLATFORM)bin
 
 !include $(%ROOT)/tools/mk/all.mk
 
-!ifeq %OS OS2
-defs = $(%WATCOM)$(SEP)h$(SEP)os2
-!endif
-!ifeq %OS WIN32
-defs = $(%WATCOM)$(SEP)h$(SEP)nt
-!endif
-!ifeq %OS DOS
-defs = $(%WATCOM)$(SEP)h$(SEP)dos
-!endif
-!ifeq %OS LINUX
-defs = $(%WATCOM)$(SEP)lh
-!endif
-
-ADD_COPT += -i=. -i=$(%ROOT)include -i=$(defs) $(DEFINES)
+ADD_COPT += -i=. -i=$(%ROOT)include $(DEFINES)
 
 !ifeq UNIX TRUE
 OS       = UNIX
