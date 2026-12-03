@@ -2276,16 +2276,19 @@ static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
  * @brief Handle Call Segment (X'07').
  *
  * Looks up the segment by SEGID, saves the current state, executes the
- * segment orders (recursively) and restores the state. An image
- * definition cannot span segments, so the called segment starts with no
- * image bracket and allocates its own raster buffer; a buffer left open
- * on return is released.
+ * segment orders (recursively) and restores the state. The operand is a
+ * reserved halfword followed by the segment identifier; the identifier
+ * is a native-width field and follows coordEndian. An image definition
+ * cannot span segments, so the called segment starts with no image
+ * bracket and allocates its own raster buffer; a buffer left open on
+ * return is released.
  *
  * @param [in] c Parser context.
  * @param [in] p Pointer to the order (code X'07', length X'06', operands).
  * @return GOCA_OK or an error code.
  * @retval GOCA_OK                      Segment executed and state restored.
  * @retval GOCA_EC_INVALID_LENGTH       LENGTH is not 6.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO    Reserved halfword is not zero.
  * @retval GOCA_EC_INVALID_SEGMENT_NAME Segment identifier is not registered.
  * @retval GOCA_EC_STACK_OVERFLOW       Call depth limit reached.
  */
@@ -2303,9 +2306,17 @@ static LONG DoCallSegment(GOCA_CTX *c, const BYTE *p)
         GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
 
-    /* Read SEGID (4 bytes, big-endian) */
-    segId = ((ULONG)p[2] << 24) | ((ULONG)p[3] << 16) |
-            ((ULONG)p[4] << 8) | (ULONG)p[5];
+    /* sReserved at p[2..3], idSegment at p[4..7] */
+    if (p[2] != 0 || p[3] != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    if (c->coordEndian == GOCA_ENDIAN_LE) {
+        segId = ((ULONG)p[7] << 24) | ((ULONG)p[6] << 16) |
+                ((ULONG)p[5] << 8)  |  (ULONG)p[4];
+    } else {
+        segId = GocaGetU32(p + 4);
+    }
 
     /* Look up the segment */
     pSeg = GocaFindSegment(c, segId);
