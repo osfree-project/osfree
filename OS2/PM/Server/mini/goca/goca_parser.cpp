@@ -2191,6 +2191,7 @@ static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
         }
     }
 
+    /* FLAG2: CHAIN bit 0 = 0x80 (B'1' = unchained) */
     bChained = (fbFlag2 & GBSEG_CHAIN) == 0;
     bAppend  = (fbFlag2 & GBSEG_APP) == GBSEG_APP_APPEND;
 
@@ -2201,6 +2202,7 @@ static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
         GOCA_RETURN_ERROR(GOCA_EC_TRUNCATED_ORDER);
     }
 
+    /* A zero SEGL means the data ends at an explicit End Segment order */
     if (cbSegData == 0) {
         pEnd = pStart;
         while (pEnd < c->pbStream + c->cbStream) {
