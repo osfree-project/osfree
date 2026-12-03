@@ -3,7 +3,8 @@
 ```text
 # Аудит и план работ GOCA-парсера
 
-Диалект: **FULL GOCA (PM)**. Поддерживаются все варианты coordSize (BYTE, SHORT, LONG), BE/LE.
+Диалект: **FULL GOCA**. Поддерживаются все варианты coordSize (BYTE, SHORT, LONG), BE/LE.
+PM - подмножество FULL GOCA, только SHORT/LONG LE, LONG BE
 AFPC-0008-03 — подмножество FULL GOCA, только BE/SHORT.
 GDDM SC33-0868 — подмножество FULL GOCA, только BYTE/SHORT, BE.
 

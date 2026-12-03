@@ -1,0 +1,1444 @@
+﻿# GOCA DRAWING PROCESSOR
+## Архитектурная спецификация
+
+---
+
+## 0. Нормативные ссылки
+
+| Обозн. | Документ |
+|---|---|
+| **[A]** | AFPC-0008-03, 4th ed., April 2017 — AFP GOCA |
+| **[I]** | IBM SC31-6804 — Graphics Object Content Architecture Reference |
+| **[G]** | GDDM SC33-0868; 64F0277 Vol.2 — GDF orders |
+| **[P]** | OS/2 PM Programming Reference Vol.2, ch.27 — Graphics Orders |
+| **[E]** | EDM2 — Gre* interface |
+| **[D]** | OS/2 DDK: `EDDAATTS.C`, `EDDDATA.C`, `EDDASETG.C`, `EDDASETB.C`, `EDDTYPET.H`, `EDDESAVE.C`, `EDDERSTR.C` |
+| **[H1]** | `pmord.h` — опкоды, структуры, флаги, предикаты формата |
+| **[H2]** | `pmddi.h`, `pmddim.h` — типы и макросы GRE |
+| **[H3]** | `pmgpi.h` — маски бандлов, `PRIM_*`, `MARKSYM_*` |
+| **[H4]** | `F_gocaerr.h` — `GOCA_EC_*`, категории |
+| **[H5]** | `F_goca.h` — `GOCA_CTX`, `GOCA_STACK_ENTRY`, кодек |
+
+---
+
+## 1. Определение и границы
+
+**GOCA Drawing Processor** — интерпретатор потока GOCA drawing orders, транслирующий их в вызовы PM GRE. Реализует модель Graphics Processor [A] §3 в объёме **FULL GOCA**, включающем диалекты OS/2 PM GPI, IBM GOCA, AFP GOCA (DR/2V0, GRS3), GDDM GDF.
+
+### 1.1. Декомпозиция модели GOCA
+
+| Компонент GOCA GP | Реализация |
+|---|---|
+| Environment Interface | `GocaInit()`, `GocaParseStream()`, в дальнейшем MO/DCA (.met) и PM GPI |
+| Drawing Processor | Диспетчер `switch(oc)` + обработчики `Do*` |
+| Graphics Presentation Space | `GOCA_CTX` |
+| GP Storage / Segments | Вне парсера (сервер: `DrawSegment`, `DrawChain`) |
+| GP Storage / Resources | DC (шрифты, цветовые таблицы, LCID) |
+
+### 1.2. Позиция в стеке
+
+| Ур. | Модуль | Ответственность | Адресация |
+|---|---|---|---|
+| L4 | Приложение / MO:DCA / IPDS / GDDM | Формирование потока | — |
+| L3 | `PMGPI.DLL` | PS, ассоциация, сегментное хранилище | `HPS` |
+| **L2** | **`goca_parser`** | **Декодирование GOCA, GPS, трансляция** | **`GOCA_CTX`, `HDC`** |
+| L1 | `PMGRE.DLL` | Исполнение примитивов, DC, клип, XFORM, скобки area/path | `HDC` |
+| L0 | `EDD*.C` | Device bundles, растеризация | `DC` |
+
+Парсер не создаёт PS, не вызывает `GpiAssociate`, не адресует `HPS`. Единственный канал вывода — `Gre*` через `c->hdc`.
+
+### 1.3. Диалектный охват
+
+| Диалект | coordSize | coordEndian | Множество ордеров |
+|---|---|---|---|
+| FULL GOCA (PM) | BYTE, SHORT, LONG | LE, BE | Полное [H1] |
+| IBM GOCA [I] | BYTE, SHORT, LONG | BE | Full без PM-расширений |
+| AFP GOCA [A] | SHORT | BE | DR/2V0 ⊂ GRS3 |
+| GDDM [G] | BYTE, SHORT | BE | GDF |
+
+Профиль задаётся `GocaSetFormat(c, size, endian)` либо `GocaSetFormatFromOptions(c, flOptions)` (маска `0x0000FF00`, `GPIF_SHORT` → SHORT). Хостовый порядок определяется `GocaHostEndian()`.
+
+---
+
+## 2. GPS: `GOCA_CTX`
+
+**GPS ≡ `GOCA_CTX`.** Единственный носитель состояния графического процессора.
+
+### 2.1. Состав
+
+| Поле | Тип | Класс | Семантика |
+|---|---|---|---|
+| `hab` | `HAB` | Среда | Anchor block для `WinGetLastError` |
+| `hdc` | `HDC` | Канал | Целевой DC движка |
+| `pbStream` | `PBYTE` | Поток | База потока ордеров |
+| `cbStream` | `ULONG` | Поток | Длина потока |
+| `uPos` | `ULONG` | Поток | Смещение текущего ордера |
+| `coordSize` | `GOCA_COORD_SIZE` | Формат | 1 / 2 / 4 |
+| `coordEndian` | `GOCA_COORD_ENDIAN` | Формат | LE=0 / BE=1 |
+| `bInImage` | `BOOL` | Скобка | Активность GBIMG…GEIMG |
+| `ptlImageOrigin` | `POINTL` | Image | Origin (top-left) в GPS |
+| `usImageWidth` | `USHORT` | Image | WIDTH, image points |
+| `usImageHeight` | `USHORT` | Image | HEIGHT, rows |
+| `usImageCurrentRow` | `USHORT` | Image | Счётчик принятых GIMD |
+| `pbImageData` | `PBYTE` | Image | Буфер, bottom-up, ULONG-aligned |
+| `cbImageRowBytes` | `ULONG` | Image | ⌈WIDTH/8⌉ |
+| `cbImageStride` | `ULONG` | Image | ⌈WIDTH/32⌉·4 |
+| `hbmImage` | `HBITMAP` | Image | Резерв |
+| `lPickId` | `LONG` | Атрибут | Текущий Pick ID |
+| `uStackDepth` | `ULONG` | Стек | 0…`GOCA_STACK_DEPTH` |
+| `aStack[]` | `GOCA_STACK_ENTRY[64]` | Стек | Записи Push |
+| `lError` | `LONG` | Диагностика | Код последней ошибки |
+| `uErrOffset` | `ULONG` | Диагностика | `uPos` отказавшего ордера |
+| `uErrOrder` | `UCHAR` | Диагностика | Опкод отказавшего ордера |
+
+### 2.2. Разделение владения
+
+| Состояние | Владелец | Доступ |
+|---|---|---|
+| Line / Char / Marker / Area / Image attributes | DC | `GreGetAttributes` / `GreSetAttributes` |
+| Current position | DC | `GreGetCurrentPosition` / `GreSetCurrentPosition` |
+| Arc parameters | DC | `GreGetArcParameters` / `GreSetArcParameters` |
+| Model / viewing transform, clip, viewport, palette | DC | Не адресуется парсером |
+| Скобка area | DC (GRE) | `GreBeginArea` / `GreEndArea` |
+| Скобка path | DC (GRE) | `GreBeginPath` / `GreEndPath` |
+| Drawing defaults | Драйвер (`EDDDATA.C`) | Через `flDefsMask` |
+| Стек Push/Pop | GPS | `aStack[]` |
+| Скобка image + буфер | GPS | `bInImage`, `pbImageData` |
+| Pick ID | GPS | `lPickId` |
+| Формат потока | GPS | `coordSize`, `coordEndian` |
+
+Признаки `bInArea`, `uAreaFlags`, `bInPath` в GPS отсутствуют: скобки area и path ведёт движок.
+
+### 2.3. Инициализация
+
+```
+GocaInit(c, hab, hdc, pb, cb):
+    memset(c, 0, sizeof(*c))
+    c->hab = hab; c->hdc = hdc
+    c->pbStream = pb; c->cbStream = cb
+    c->bInImage = FALSE; c->pbImageData = NULL; c->hbmImage = NULL
+    c->lPickId = 0
+    GocaSetFormat(c, GOCA_COORD_LONG, GOCA_ENDIAN_LE)
+```
+
+`GocaInit` не обращается к DC. Дефолтный профиль LONG/LE переопределяется вызывающим для AFP/GDDM.
+
+Начало сегмента: CP = (0,0) [A] p.19; устанавливается вызывающей стороной.
+
+---
+
+## 3. Формат потока
+
+### 3.1. Форматы ордеров [A] p.77–78
+
+| Формат | Предикат | Раскладка | Длина |
+|---|---|---|---|
+| Fixed 1-byte | `oc ∈ {0x00, 0xFF}` | `oc` | 1 |
+| Fixed 2-byte | `((oc ^ 0x80) & 0x88) == 0x88` | `oc, data` | 2 |
+| Extended | `oc == 0xFE` | `0xFE, qual, LEN_BE16, data[LEN]` | 4 + LEN |
+| Long | иначе | `oc, LEN8, data[LEN]` | 2 + LEN |
+
+Эквивалентная формулировка 2-byte: старший ниббл < 8, младший ниббл ≥ 8.
+
+### 3.2. `GocaOrderLength(p, cbAvail)`
+
+```
+cbAvail < 1              → 0
+BYTE_ORDER(p[0])         → 1
+p[0] == 0xFE:
+    cbAvail < 4          → 0
+                         → 4 + GocaGetU16(p+2)
+SHORT_ORDER(p[0])        → 2
+cbAvail < 2              → 0
+                         → 2 + p[1]
+```
+
+Порядок проверки предикатов фиксирован: 1-byte → extended → 2-byte → long.
+
+Возврат 0 либо значение > `cbAvail` → **EC-0008**.
+
+### 3.3. Кодек параметров
+
+| Функция | Ширина | Endian | Применение |
+|---|---|---|---|
+| `GocaGetCoord(c,p)` | `coordSize` | `coordEndian` | Координаты, оси, P/Q/R/S, cell, adx, width |
+| `GocaGetMult(c,p)` | LONG→4, иначе 2 | `coordEndian` | Множитель дуги: FIXED 16.16 либо FIXED88 8.8 → <<8 |
+| `GocaGetU16(p)` | 2 | **BE** | LEN extended, WIDTH/HEIGHT, cchString, GSECOL COLOR |
+| `GocaGetU32(p)` | 4 | **BE** | idPath, TAG, lLabelId, lElementType |
+| `GocaPutCoord` / `GocaPutU16` / `GocaPutU32` | — | — | Запись (клиентская сторона) |
+
+Поля LENGTH (extended), WIDTH/HEIGHT (image), cchString, COLOR (GSECOL), TAG (GSPIK), idPath — **всегда BE** независимо от `coordEndian`.
+
+START/SWEEP в Partial Arc — всегда 4 байта, знаковые, по `coordEndian`.
+
+### 3.4. Выравнивание
+
+Ордера выравниваются любым числом GNOP1 / GCOMT [A] p.79. Ордер может быть разрезан границей сегмента только при APP=B'11'; конкатенация appended-сегментов — ответственность вызывающего.
+
+---
+
+## 4. Диспетчер
+
+```
+c->uPos = 0; c->lError = GOCA_OK
+while c->uPos < c->cbStream:
+    p       = pbStream + uPos
+    cbAvail = cbStream - uPos
+    cbOrder = GocaOrderLength(p, cbAvail)
+    if cbOrder == 0 or cbOrder > cbAvail:
+        lError = EC-0008; uErrOffset = uPos; uErrOrder = p[0]; return
+    oc = p[0]; rc = GOCA_OK
+    switch oc → обработчик
+    if rc != GOCA_OK:
+        lError = rc; uErrOffset = uPos; uErrOrder = oc; return
+    uPos += cbOrder
+return GOCA_OK
+```
+
+Single-pass, без откатов. Lookahead ≤ 4 байта (`GocaOrderLength`). Буферизация только image. Рекурсия отсутствует.
+
+### 4.1. Push-and-Set
+
+Реализуется fall-through: `case OCODE_GPSxxx` вызывает `GocaPush*`; при успехе управление переходит в `case OCODE_GSxxx`. Push-форма и Set-форма разделяют тело обработчика. Один Push создаёт одну запись стека; один GPOP восстанавливает одну запись.
+
+### 4.2. Extended-диспетчер
+
+```
+case 0xFE:
+    switch p[1]:
+        0xF0 → DoVLongCharString(c, p, cbOrder, TRUE)   /* GCHSTE  */
+        0xB0 → DoVLongCharString(c, p, cbOrder, FALSE)  /* GCCHSTE */
+        0xF4 → GTCHSPA
+        0xD5 → GEESCP
+        0xDC → GLGD
+        0xDD → GRGD
+        else → EC-0001
+```
+
+---
+
+## 5. Контракт GRE
+
+### 5.1. Атрибуты
+
+```c
+GreSetAttributes(hdc, primType, flDefsMask, flAttrsMask, (PBUNDLE)&bun);
+LONG lDefs = GreGetAttributes(hdc, primType, flAttrsMask, (PBUNDLE)&bun);
+```
+
+`primType` ∈ {`PRIM_LINE`, `PRIM_CHAR`, `PRIM_MARKER`, `PRIM_AREA`, `PRIM_IMAGE`}.
+
+Бандлы — голые: `LINEBUNDLE`, `CHARBUNDLE`, `MARKERBUNDLE`, `AREABUNDLE`, `IMAGEBUNDLE`. Device-бандлы (`D*BUNDLE`) строит движок; драйвер кастует аргумент к `PDLINEBUNDLE`/… [D].
+
+**Правило масок** [D]:
+```c
+if (!ArgAttrsMask) { Result = OK; goto SETATTRS_OK_EXIT; }
+```
+Проверяется только `flAttrsMask`. Бит только в `flDefsMask` атрибут не изменяет. Для drawing default бит ставится в **обе** маски.
+
+`GreGetAttributes` возвращает маску полей в состоянии default; `GPI_ALTERROR` при отказе. Значение default-поля не определено [E].
+
+`GreSaveDC` / `GreRestoreDC` не применяются: копируют весь DC [D], тогда как GOCA Push сохраняет только маскированные атрибуты.
+
+### 5.2. Примитивы
+
+| Вызов | Контракт CP | Массив |
+|---|---|---|
+| `GrePolyLine(hdc, pptl, cPoints)` | Старт из CP; CP → последняя точка | Точки-концы |
+| `GrePolyMarker(hdc, pptl, cPoints)` | Первый маркер в CP; CP → последний | `cPoints` = полное число маркеров; массив — `cPoints−1` |
+| `GrePolySpline(hdc, pptl, cPoints)` | Старт из CP; CP → конец последней кривой | Control+end, `3m` точек |
+| `GrePolyFillet(hdc, pptl, cPoints)` | Старт из CP; CP → последняя точка | Только end points |
+| `GrePartialArc(hdc, pptlCenter, fxMult, fxStart, fxSweep)` | Линия из CP к старту дуги; CP → конец дуги | — |
+| `GreFullArcBoundary(hdc, fxMult)` | Центр = CP | — |
+| `GreBoxBoundary` / `GreBoxInterior` / `GreBoxBoth(hdc, pbp)` | Первый угол = CP | `BOXPARAMS{ptl, sizl}` |
+| `GreCharStringPos(hdc, pptlStart, prcl, fl, cch, pch, padx, pcsp)` | По `CHS_*` | `padx[cch]` опционален |
+| `GreDrawBits(hdc, pBits, pbmi, cPoints, aptl, lRop, fl)` | Не меняется | `aptl[4]`: tgt BL/TR, src BL/TR |
+| `GreSetCurrentPosition(hdc, pptl)` | Установка | — |
+| `GreGetCurrentPosition(hdc, pptl)` | Чтение | — |
+| `GreSetArcParameters(hdc, pap)` | Не меняется | `ARCPARAMS{lP,lQ,lR,lS}` |
+| `GreGetArcParameters(hdc, pap)` | Не меняется | — |
+
+Флаги `GreCharStringPos`: `CHS_START_XY` (0x20), `CHS_LEAVEPOS`, `CHS_CLIP`, `CHS_VECTOR`, `CHS_UNDERSCORE`, `CHS_STRIKEOUT`, `CHS_OPAQUE`, `CHS_ATTR_INFO` (0x40).
+
+### 5.3. Скобки
+
+| Вызов | Возврат | Семантика |
+|---|---|---|
+| `GreBeginArea(hdc, fl)` | `BOOL` | `BA_BOUNDARY`/`BA_NOBOUNDARY`, `BA_WINDING`/`BA_ALTERNATE`; ведёт состояние area в DC |
+| `GreEndArea(hdc, fl)` | `BOOL` | Заполнение и обводка по флагам Begin |
+| `GreCloseFigure(hdc)` | `BOOL` | Замыкание фигуры |
+| `GreBeginPath(hdc, idPath)` | `BOOL` | PM требует `idPath == 1` |
+| `GreEndPath(hdc, fl)` | `BOOL` | `EA_DRAW` |
+| `GreFillPath(hdc, idPath, fl)` | `LONG` | `FPATH_ALTERNATE` / `FPATH_WINDING` |
+| `GreOutlinePath(hdc, idPath, fl)` | `LONG` | `OPTH_*` |
+
+Драйвер проверяет состояние area/path перед примитивами и возвращает `PMERR_INV_IN_AREA` / `PMERR_INV_IN_PATH` [D].
+
+### 5.4. Обработка возврата
+
+| Класс возврата | Проверка |
+|---|---|
+| `BOOL` | `if (!Gre*(...)) rc = GocaGreError(c)` |
+| `LONG` | `if (rc == GPI_ERROR) rc = GocaGreError(c)` |
+
+```c
+GocaGreError(c):
+    errid = WinGetLastError(c->hab)
+    usErr = ERRORIDERROR(errid)
+    if (usErr == PMERR_OK) usErr = PMERR_BASE_ERROR
+    return (LONG)usErr
+```
+
+Требуется `INCL_PM` + `INCL_GPIERRORS`; `hab` обязателен.
+
+---
+
+## 6. Drawing defaults
+
+### 6.1. Топология [D]
+
+| Сущность | Расположение |
+|---|---|
+| Текущие атрибуты | DC: `DCICurLinAts`, `DCICurTxtAts`, `DCICurMrkAts`, `DCICurPtnAts`, `DCICurImgAts` |
+| Стандартные дефолты | Глобальные драйвера: `DefaultLineAttrs`, `DefaultTextAttrs`, `DefaultMarkerAttrs`, `DefaultPatternAttrs`, `DefaultImageAttrs` |
+| Признак изменения бандла | `DCIChanged` (`NOTDEFAULT_*`), бит на бандл |
+| Per-attribute маска дефолтов | В DC отсутствует |
+
+### 6.2. Материализация
+
+```c
+CurrentAttrs->lbnd.lColor = (DefMask & LBB_COLOR)
+    ? DefaultLineAttrs.lbnd.lColor
+    : Attributes->lbnd.lColor;
+```
+
+Тернарник по биту → присваивание. Индирекция не сохраняется. Значение атрибута в состоянии default получить нельзя — сохраняется только маска. При Pop маска передаётся в `flDefsMask`, движок подставляет дефолт заново.
+
+Drawing defaults неизменны на всём протяжении drawing process [A] p.79.
+
+### 6.3. Стандартные значения
+
+| Атрибут | PM [D] | AFP [A] |
+|---|---|---|
+| LINE TYPE | `0x07` solid | X'07' |
+| LINE WIDTH | `0x00010000` | X'0100' |
+| LINE END | `0x1` flat | X'03' round |
+| LINE JOIN | `0x1` bevel | X'02' round |
+| CHAR PRECISION | `0x1` string | X'02' character |
+| CHAR DIRECTION | `0x1` L→R | X'01' |
+| CHAR ANGLE | `{1,0}` | no rotation |
+| CHAR SHEAR | `{0,1}` | no shear |
+| CHAR CELL | `{0,0}` | device dependent |
+| PATTERN SET / SYMBOL / REF PT | `0x00` / `0x10` / `{0,0}` | X'00' / X'10' / (0,0) |
+| MARKER SET / SYMBOL / CELL | `0` / `1` / 9×9 | device dep. / X'01' / device dep. |
+| FG / BG COLOR | `SYSCLR_WINDOWTEXT` / `SYSCLR_WINDOW` | device dependent |
+| FG / BG MIX | `2` / `5` | X'02' / X'05' |
+| GEOM WIDTH | `0xFFFFFFFF` (−1) | — |
+
+Расхождения LINE END / LINE JOIN / CHAR PRECISION — платформенная характеристика GRE.
+
+### 6.4. Обработка нуля драйвером
+
+| Атрибут | Поведение |
+|---|---|
+| Foreground mix = 0 | → 2 во всех пяти бандлах; mix=3 отвергается; допустимо `0 < mix < 18` |
+| Background mix = 0 | не-8514 → 5; 8514 → пропускает 0 |
+| Marker cell = 0 / Char cell = 0 | Обычный тернарник |
+| GEOM WIDTH < 0 | Проверка после тернарника → `LBB_GEOM_WIDTH` отвергается и по явному пути, и по `flDefsMask`; дефолт достижим через `ResetDC` |
+
+Правило GSMC «either or both = 0» [A] p.152 реализуется парсером.
+
+### 6.5. Матрица `flDefsMask`
+
+| Ордер | Бит | Условие |
+|---|---|---|
+| GSLT | `LBB_TYPE` | `p[1] == 0` |
+| GSLW | `LBB_WIDTH` | `p[1] == 0` |
+| GSFLW | `LBB_WIDTH` | `MH == 0 && MFR == 0` |
+| GSLE | `LBB_END` | `p[1] == 0` |
+| GSLJ | `LBB_JOIN` | `p[1] == 0` |
+| GSSLW | `LBB_GEOM_WIDTH` | `flags & GSSLW_DEFAULT` |
+| GSMT | `MBB_SYMBOL` | `p[1] == 0` |
+| GSMC | `MBB_BOX` | `(cx == 0 \|\| cy == 0) && !(flags & GSMC_ZEROZERO)` |
+| GSCC | `CBB_BOX` | все 4 компонента == 0 && `!(flags & GSCC_ZEROZERO)` |
+| GSPT | `ABB_SYMBOL` | `p[1] == 0` |
+| GSPRP | `ABB_REF_POINT` | `flags & GSPRP_DEFAULT` |
+| GSCS | `CBB_SET` | `p[1] == 0` |
+| GSCD | `CBB_DIRECTION` | `p[1] == 0` |
+| GSCR | `CBB_MODE` | `p[1] == 0` |
+| GSCA | `CBB_ANGLE` | `AX == 0 && AY == 0` |
+| GSCH | `CBB_SHEAR` | `HX == 0 && HY == 0` |
+| GSMX | `{L,C,I,M,A}BB_MIX_MODE` | `p[1] == 0` |
+| GSBMX | `{C,I,M,A}BB_BACK_MIX_MODE` | `p[1] == 0` |
+| GSCOL | `{L,C,M,A,I}BB_COLOR` | `p[1] == 0` |
+| GSECOL | `{L,C,M,A,I}BB_COLOR` | `COLOR ∈ {0x0000, 0xFF00}` |
+
+GSMS X'00' и GSPS X'00' — **значения** (default marker/pattern set), не drawing default [A] p.154, 158.
+
+### 6.6. Стандартная цветовая таблица [A] p.15
+
+| Значение | Цвет | R | G | B |
+|---|---|---|---|---|
+| `0000` / `FF00` | Drawing default | — | — | — |
+| `0001` / `FF01` | Blue | 0 | 0 | 255 |
+| `0002` / `FF02` | Red | 255 | 0 | 0 |
+| `0003` / `FF03` | Pink/magenta | 255 | 0 | 255 |
+| `0004` / `FF04` | Green | 0 | 255 | 0 |
+| `0005` / `FF05` | Turquoise/cyan | 0 | 255 | 255 |
+| `0006` / `FF06` | Yellow | 255 | 255 | 0 |
+| `0007` | White | 255 | 255 | 255 |
+| `0008` | Black | 0 | 0 | 0 |
+| `0009` | Dark blue | 0 | 0 | 170 |
+| `000A` | Orange | 255 | 128 | 0 |
+| `000B` | Purple | 170 | 0 | 170 |
+| `000C` | Dark green | 0 | 146 | 0 |
+| `000D` | Dark turquoise | 0 | 146 | 170 |
+| `000E` | Mustard | 196 | 160 | 32 |
+| `000F` | Gray | 131 | 131 | 131 |
+| `0010` | Brown | 144 | 48 | 0 |
+| `FF07` | Presentation-process default | — | — | — |
+| `FF08` | Color of medium | — | — | — |
+| прочие | Reserved | — | — | — |
+
+GSCOL prefixes значение байтом X'FF'. Соответствие PM: `CLR_BLACK = −1`, `CLR_WHITE = −2`; PM индекс 7 = neutral (00 00 00), 8 = dark grey (80 80 80), 0 = background (FF FF FF).
+
+### 6.7. Маркерные символы
+
+`MARKSYM_*` [H3] совпадают с GOCA 1:1: `CROSS=1`, `PLUS=2`, `DIAMOND=3`, `SQUARE=4`, `STAR6=5`, `STAR8=6`, `FILLEDDIAMOND=7`, `FILLEDSQUARE=8`, `DOT=9`, `SMALLCIRCLE=10`, `BLANK=64`. Маппинг не требуется.
+
+---
+
+## 7. Стек состояния
+
+### 7.1. `GOCA_STACK_ENTRY`
+
+| Поле | Тип | Назначение |
+|---|---|---|
+| `uchKind` | `UCHAR` | Селектор `GOCA_STACK_*` |
+| `usLine` / `usChar` / `usMarker` / `usArea` / `usImage` | `USHORT` ×5 | Маски восстановления, 0 = skip |
+| `usLineDefs` / `usCharDefs` / `usMarkerDefs` / `usAreaDefs` / `usImageDefs` | `USHORT` ×5 | Биты в состоянии default |
+| `u.bundles.{lb,cb,mb,ab,ib}` | union-struct | Сохранённые бандлы |
+| `u.ptlCurPos` | `POINTL` | Сохранённый CP |
+| `u.ap` | `ARCPARAMS` | Сохранённые параметры дуги |
+| `u.lPickId` | `LONG` | Сохранённый Pick ID |
+
+### 7.2. Виды записей
+
+| Kind | Знач. | Сохранение | Восстановление |
+|---|---|---|---|
+| `GOCA_STACK_ATTR` | 0 | `GreGetAttributes` по каждому непустому бандлу; `usXxxDefs = (lDefs == GPI_ALTERROR) ? 0 : lDefs & usXxx` | `GreSetAttributes(hdc, prim, usXxxDefs, usXxx, &bundle)` |
+| `GOCA_STACK_CURPOS` | 1 | `GreGetCurrentPosition` | `GreSetCurrentPosition` |
+| `GOCA_STACK_ARCPARAMS` | 2 | `GreGetArcParameters` | `GreSetArcParameters` |
+| `GOCA_STACK_PICKID` | 3 | `c->lPickId` | `c->lPickId = e->u.lPickId` |
+
+### 7.3. Операции
+
+| Функция | Действие |
+|---|---|
+| `GocaStackPush(c)` | `uStackDepth >= 64` → NULL; иначе `e = &aStack[uStackDepth++]`, `memset(e,0,...)` |
+| `GocaPushAttr(c, usL, usC, usM, usA, usI)` | Запись ATTR |
+| `GocaPushCurPos(c)` | Запись CURPOS |
+| `GocaPushArcParams(c)` | Запись ARCPARAMS |
+| `GocaPushPickId(c)` | Запись PICKID |
+| `GocaPop(c)` | `e = &aStack[--uStackDepth]`; switch по `uchKind` |
+
+Переполнение → **EC-0005**. Запись обнуляется при резервировании. Маски Push точно покрывают атрибуты парного Set-ордера; shorthand передаёт одинаковую маску всем затрагиваемым примитивам → один Pop восстанавливает их как единицу.
+
+---
+
+## 8. Реестр ордеров
+
+Обозначения: `cs` = `coordSize`; `ps` = 2·`cs` (point size); `ms` = LONG→4, иначе 2; `fs` = BYTE→1, иначе 2.
+
+### 8.1. GNOP1 — X'00', fixed 1-byte
+
+```
+0: CODE X'00'
+```
+No-Op. Не влияет на GPS, атрибуты, CP. Исключений нет.
+
+### 8.2. GCOMT — X'01', long
+
+```
+0: CODE X'01' | 1: LEN 0–255 | 2..n: UNDF DATA
+```
+No-Op. Данные игнорируются. Допустим в любом месте сегмента, включая image и area. Исключений нет.
+
+### 8.3. GSGCH — X'04', long
+
+```
+0: CODE X'04' | 1: LEN 0–255 | 2: CHID X'00' | 3..n: UNDF PARMS
+```
+В AFP GOCA — No-Op, допустим только в прологе. Вне пролога → **EC-0400** (опционально).
+
+### 8.4. GSPS — X'08', fixed 2-byte
+
+```
+0: CODE X'08' | 1: CODE LCID X'00'–X'FF'
+```
+`00` — default pattern set; `01`–`FD` — custom pattern / gradient sets; `FE`, `FF` — не поддержаны в AFP.
+`GreSetAttributes(PRIM_AREA, ABB_SET)`. Исключения возникают при использовании набора для заполнения (EC-6803).
+
+### 8.5. GSCOL — X'0A', fixed 2-byte
+
+```
+0: CODE X'0A' | 1: CODE COL X'00'–X'08'
+```
+`00` drawing default, `01` blue, `02` red, `03` magenta, `04` green, `05` cyan, `06` yellow, `07` device default, `08` color of medium. Значение префиксуется X'FF' → индекс стандартной таблицы.
+Устанавливает 5 атрибутов: line, char, marker, area, image color.
+EC-0004 / EC-000E → реализационно-зависимое действие.
+
+### 8.6. GSMX — X'0C', fixed 2-byte
+
+```
+0: CODE X'0C' | 1: CODE MODE X'00'–X'05'
+```
+`00` drawing default, `02` Overpaint; `01`, `03`–`05` не поддержаны в AFP.
+Устанавливает 5 foreground mix: line, char, image, marker, area.
+EC-0004 / EC-000E → стандартный дефолт (X'02').
+
+### 8.7. GSBMX — X'0D', fixed 2-byte
+
+```
+0: CODE X'0D' | 1: CODE MODE X'00'–X'05'
+```
+`00` drawing default, `05` Leave Alone; `01`–`04` не поддержаны в AFP.
+Устанавливает **4** background mix: char, image, marker, area. Line background отсутствует [A] p.132, [D] defect 68669/66855.
+EC-0004 / EC-000E → стандартный дефолт (X'05').
+
+### 8.8. GSFLW — X'11', long
+
+```
+0: CODE X'11' | 1: LEN = 2 | 2: UBIN MH | 3: UBIN MFR
+```
+Множитель нормальной толщины линии: MH целая часть, MFR/256 дробная. `0000` → drawing default; `0100` → unity.
+`GreSetAttributes(PRIM_LINE, LBB_WIDTH)`, `fxWidth = MAKEFIXED(MH, MFR<<8)`.
+EC-0003 при LEN ≠ 2; EC-000E → множитель X'0100'.
+
+### 8.9. GSCLT — X'20', long
+
+```
+0: CODE X'20' | 1: LEN = 4n | 2..n: пары (DASH_H, DASH_FR, MOVE_H, MOVE_FR)
+```
+Custom line type. Длины в единицах толщины линии; дробная часть FR/256. DASH = 0 → точка. LEN = 0 либо все длины нулевые → solid. Ненулевая длина менее одного пела округляется до пела.
+Устанавливает line type в custom-значение; GSLT переключает в standard.
+EC-0003 при LEN не кратном 4.
+
+### 8.10. GSLT — X'18', fixed 2-byte
+
+```
+0: CODE X'18' | 1: CODE LINETYPE X'00'–X'08'
+```
+`00` default (solid), `01` dotted (0,2), `02` short-dashed (3,3), `03` dash-dot (6,4,0,4), `04` double-dotted (0,3,0,7), `05` long-dashed (8,3), `06` dash-double-dot (6,3,0,3,0,3), `07` solid, `08` invisible.
+При invisible CP обновляется, ничего не рисуется. Последовательность сбрасывается Move Type ордерами.
+`GreSetAttributes(PRIM_LINE, LBB_TYPE)`. EC-0004 / EC-000E → X'07'.
+
+### 8.11. GSLW — X'19', fixed 2-byte
+
+```
+0: CODE X'19' | 1: UBIN MH X'00'–X'FF'
+```
+Целочисленный множитель нормальной толщины; дробная часть сбрасывается в 0. `00` → drawing default, `01` → unity.
+`GreSetAttributes(PRIM_LINE, LBB_WIDTH)`, `fxWidth = MAKEFIXED(MH, 0)`. EC-000E → X'01'.
+
+### 8.12. GSLE — X'1A', fixed 2-byte
+
+```
+0: CODE X'1A' | 1: CODE LINEEND X'00'–X'03'
+```
+`00` default (round), `01` flat, `02` square, `03` round. Применяется к крайним концам непрерывных линий и внутренним концам штрихов/точек; не применяется к замкнутым фигурам (Box, Full Arc).
+`GreSetAttributes(PRIM_LINE, LBB_END)`. EC-0004 / EC-000E → X'03'.
+
+### 8.13. GSLJ — X'1B', fixed 2-byte
+
+```
+0: CODE X'1B' | 1: CODE LINEJOIN X'00'–X'03'
+```
+`00` default (round), `01` bevel, `02` round, `03` miter. Miter переходит в bevel при отношении длины miter к толщине > 10 (≈11°). Не применяется к углам Box.
+`GreSetAttributes(PRIM_LINE, LBB_JOIN)`. EC-0004 / EC-000E → X'02'.
+
+### 8.14. GSCP — X'21', long
+
+```
+0: CODE X'21' | 1: LEN = 2·cs | 2..: SBIN XPOS, YPOS
+```
+Устанавливает CP. Move Type ордер — сбрасывает последовательность line type.
+`GreSetCurrentPosition`. EC-0003 при LEN ≠ 2·cs.
+
+### 8.15. GSAP — X'22', long
+
+```
+0: CODE X'22' | 1: LEN = 4·cs | 2..: SBIN P, Q, R, S
+```
+Преобразование единичной окружности: `X' = P·X + R·Y`, `Y' = S·X + Q·Y`.
+Ортоспособность при `P·R + S·Q = 0`. Вырождение при `P·Q = R·S`. Направление: `P·Q − R·S > 0` → counterclockwise, `< 0` → clockwise.
+Круг радиуса r: P=Q=r, R=S=0. Эллипс 2a×2b: P=a, Q=b, R=S=0. Поворот на A: P=a·cos A, Q=b·cos A, R=−b·sin A, S=a·sin A.
+Стандартный дефолт AFP: P=Q=1, R=S=0. CP не меняется.
+`GreSetArcParameters`. EC-0003 при LEN ≠ 4·cs.
+
+### 8.16. GSECOL — X'26', long
+
+```
+0: CODE X'26' | 1: LEN = 2 | 2–3: CODE COLOR (BE)
+```
+Двухбайтовый индекс стандартной цветовой таблицы (§6.6). Устанавливает 5 color-атрибутов.
+EC-0003 при LEN ≠ 2; EC-0004 / EC-000E → реализационно-зависимое действие.
+
+### 8.17. GSPT — X'28', fixed 2-byte
+
+```
+0: CODE X'28' | 1: CODE PATT
+```
+При pattern set X'00': `00` drawing default, `01`–`08` dotted убывающей плотности, `09` vertical, `0A` horizontal, `0B`/`0C` diagonal BL→TR, `0D`/`0E` diagonal TL→BR, `0F` no fill, `10` solid fill, `40` blank (= `0F`).
+При pattern set `01`–`FD`: `01`–`FF` — символ custom pattern / gradient.
+Символ `00` выбирает drawing default символ независимо от текущего набора.
+`GreSetAttributes(PRIM_AREA, ABB_SYMBOL)`. Исключения при использовании (EC-6804).
+
+### 8.18. GSMT — X'29', fixed 2-byte
+
+```
+0: CODE X'29' | 1: CODE MCPT X'00', X'01'–X'0A', X'40'
+```
+`00` drawing default (cross), `01` cross, `02` plus, `03` diamond, `04` square, `05` 6-star, `06` 8-star, `07` filled diamond, `08` filled square, `09` dot, `0A` small circle, `40` blank.
+`GreSetAttributes(PRIM_MARKER, MBB_SYMBOL)`. EC-C201 → X'01'.
+
+### 8.19. GSCC — X'33', long
+
+```
+0: CODE X'33' | 1: LEN | 2..: SBIN CELLWI, CELLHI
+                        [UBIN CELLWFR, CELLHFR] [BITS FLAGS, RES]
+```
+LEN ∈ {2·cs, 2·cs + 2·fs, 2·cs + 2, 2·cs + 2·fs + 2}. Дробные части: `fs` байт, нормализуются к 1/65536. FLAGS bit 0 `GSCC_ZEROZERO` (0x80): 0 — нулевой размер означает drawing default; 1 — нулевой размер означает ноль. RES и старшие биты FLAGS = 0.
+Дробные части отсутствуют в drawing defaults и обнуляются при подстановке дефолта. Отрицательные компоненты дают зеркальное отображение. Devices с font positioning method игнорируют cell.
+`GreSetAttributes(PRIM_CHAR, CBB_BOX)`, `sizfxCell = MAKEFIXED(int, frac)`. EC-0003; EC-0002 при ненулевых reserved.
+
+### 8.20. GSCA — X'34', long
+
+```
+0: CODE X'34' | 1: LEN = 2·cs | 2..: SBIN AX, AY
+```
+Вектор, параллельный baseline: угол = atan(AY/AX). `AY=0, AX>0` → 0°; `AX=0, AY>0` → 90°; `AY=0, AX<0` → 180°; `AX=0, AY<0` → 270°. AFP поддерживает только эти четыре. `AX=AY=0` → drawing default (0°).
+`GreSetAttributes(PRIM_CHAR, CBB_ANGLE)`, `ptlAngle = {AX, AY}`. EC-0003; EC-3400 → ближайший поддержанный угол.
+
+### 8.21. GSCH — X'35', long
+
+```
+0: CODE X'35' | 1: LEN = 2·cs | 2..: SBIN HX, HY
+```
+Shear: HX — dividend, HY — divisor отношения наклона. `HX=HY=0` → drawing default (no shear). В AFP GOCA — No-Op; в FULL GOCA функционален.
+`GreSetAttributes(PRIM_CHAR, CBB_SHEAR)`, `ptlShear = {HX, HY}`. EC-0003.
+
+### 8.22. GSMC — X'37', long
+
+```
+0: CODE X'37' | 1: LEN | 2..: SBIN CELLWI, CELLHI [BITS FLAGS, RES]
+```
+LEN ∈ {2·cs, 2·cs + 2}. FLAGS bit 0 `GSMC_ZEROZERO` (0x80): 0 — если **любой** компонент нулевой, размер = drawing default; 1 — размер = ноль (маркеры не рисуются, CP обновляется). RES bits 1–15 = 0.
+Отрицательные компоненты → зеркальное отображение (символы default set симметричны). Рекомендуемый стандартный дефолт AFP: 7/120 дюйма по обеим осям.
+`GreSetAttributes(PRIM_MARKER, MBB_BOX)`. EC-0003; EC-0002.
+
+### 8.23. GSCS — X'38', fixed 2-byte
+
+```
+0: CODE X'38' | 1: CODE LCID X'00'–X'FF'
+```
+`00` drawing default (presentation device default font), `01`–`FE` — LCID, отображаемый средой в шрифт, `FF` — special character set.
+`GreSetAttributes(PRIM_CHAR, CBB_SET)`. EC-C300 → стандартный дефолтный набор.
+
+### 8.24. GSCR — X'39', fixed 2-byte
+
+```
+0: CODE X'39' | 1: CODE PREC X'00'–X'03'
+```
+`00` drawing default (character precision), `01` string precision, `02` character precision, `03` stroke precision (не поддержан в AFP).
+Precision 1: обязательны только code point, set, direction; angle и cell не гарантированы. Precision 2: учитываются все атрибуты для позиционирования.
+`GreSetAttributes(PRIM_CHAR, CBB_MODE)`. EC-0004 / EC-000E → X'02'.
+
+### 8.25. GSCD — X'3A', fixed 2-byte
+
+```
+0: CODE X'3A' | 1: CODE DIRECTION X'00'–X'04'
+```
+`00` default (L→R), `01` left-to-right (точка R), `02` top-to-bottom (точка T), `03` right-to-left (точка E), `04` bottom-to-top (точка B).
+`GreSetAttributes(PRIM_CHAR, CBB_DIRECTION)`. EC-0004 / EC-000E → X'01'.
+
+### 8.26. GSMP — X'3B', fixed 2-byte
+
+```
+0: CODE X'3B' | 1: CODE PREC X'00'–X'03'
+```
+Obsolete [A] Appendix C. Атрибут marker precision упразднён; принимается и игнорируется.
+
+### 8.27. GSMS — X'3C', fixed 2-byte
+
+```
+0: CODE X'3C' | 1: CODE LCID X'00'–X'FF'
+```
+`00` — default marker set (**значение**, не drawing default). `01`–`FF` не поддержаны в AFP.
+`GreSetAttributes(PRIM_MARKER, MBB_SET)`. EC-C200 → default marker set.
+
+### 8.28. GEPROL — X'3E', fixed 2-byte
+
+```
+0: CODE X'3E' | 1: RES X'00'
+```
+Завершает пролог сегмента. Вне пролога → **EC-3E00**. Конец сегмента без GEPROL при активном прологе → **EC-000C**.
+
+### 8.29. GPOP — X'3F', fixed 2-byte
+
+```
+0: CODE X'3F' | 1: RES X'00'
+```
+Восстанавливает одну запись стека. Количество выражается повторением ордера. EC-0002 при RES ≠ 0.
+
+### 8.30. GSPIK — X'43', long
+
+```
+0: CODE X'43' | 1: LEN = 4 | 2–5: UBIN TAG (BE)
+```
+Pick identifier для последующих примитивов. TAG = 0 — null, примитивы не участвуют в correlation. В AFP GOCA принимается как No-Op; в FULL GOCA функционален.
+Записывается в `c->lPickId`. EC-0003 при LEN ≠ 4.
+
+### 8.31. GECP — X'5E', fixed 2-byte
+
+```
+0: CODE X'5E' | 1: RES X'00'
+```
+Завершает определение custom pattern. Без предшествующего GBCP → **EC-5E00**, стандартное действие — игнорировать ордер.
+
+### 8.32. GEAR — X'60', long
+
+```
+0: CODE X'60' | 1: LEN 0–255 | 2..n: DATA X'00'...
+```
+Завершает определение area. Все байты данных = X'00'. Заполнение выполняется значениями pattern-атрибутов, актуальными на момент GBAR; обводка — line-атрибутами на момент исполнения соответствующих ордеров.
+`GreEndArea(hdc, 0)`. Без непарного GBAR → **EC-6000**.
+
+### 8.33. GBAR — X'68', fixed 2-byte
+
+```
+0: CODE X'68' | 1: BITS FLAGS
+   bit 0    RES1     B'1' (migration)
+   bit 1    BOUNDARY B'0' не рисовать / B'1' рисовать
+   bit 2    INSIDE   B'0' Alternate / B'1' Nonzero Winding
+   bits 3–7 RES2     B'00000'
+```
+Начинает определение area. CP не изменяется самим ордером. Первая constructed figure начинается от GBAR и завершается GEAR либо Move Type ордером. Незамкнутые фигуры замыкаются прямой; CP → стартовая точка фигуры; сгенерированная линия замыкания не рисуется (рекомендация).
+
+Alternate mode: точка внутри при нечётном числе пересечений лучом из бесконечности. Nonzero Winding: пересечения учитываются со знаком по направлению границы; внутри при ненулевой сумме.
+
+Трансляция флагов:
+```
+fl  = ((FLAGS & GBAR_BOUNDARY) == GBAR_BOUNDARY) ? BA_BOUNDARY : BA_NOBOUNDARY
+fl |= ((FLAGS & GBAR_WINDING)  == GBAR_WINDING)  ? BA_WINDING  : BA_ALTERNATE
+GreBeginArea(hdc, fl)
+```
+[H1]: `GBAR_RESERVED=0x80`, `GBAR_BOUNDARY=0xC0`, `GBAR_NOBOUNDARY=0x80`, `GBAR_WINDING=0xA0`, `GBAR_ALTERNATE=0x80`.
+
+В GDDM-совместимом режиме бит 0 = 0 трактуется как индикатор START/END.
+
+**Исключения:** EC-6800 (вложение), EC-6801 (конец сегмента без GEAR), EC-6802 (недопустимый ордер внутри); EC-6803 → default pattern set, EC-6804 → X'10', EC-6805 → реализационное завершение, EC-6806 → X'10'.
+
+**Допустимые ордера внутри area** [A] p.38: Box, Comment, Cubic Bezier, Fillet, Full Arc, Line, No-Operation, Partial Arc, Relative Line, Set Arc Parameters, Set Background Mix, Set Color, Set Current Position, Set Custom Line Type, Set Extended Color, Set Fractional Line Width, Set Line End, Set Line Join, Set Line Type, Set Line Width, Set Mix, Set Process Color. **Marker и Character String запрещены.**
+
+### 8.34. GBSEG — X'70', long
+
+```
+0: CODE X'70' | 1: LEN = 0x0C
+2–5:  UBIN NAME
+6:    BITS FLAG1 (SC31-6804: INVISIBLE, PROPINV, PICK, PROPICK, HILITE, PROPHI, DYNAMIC, FASTCH)
+7:    BITS FLAG2
+      bit 0    CHAIN   B'0' chained / B'1' unchained
+      bits 1–2 CHPOS   ignored (AFP)
+      bit 3    PROLOG  B'0' no prolog / B'1' prolog
+      bit 4    ignored
+      bits 5–6 APP     B'00' new / B'11' append / B'01',B'10' reserved
+      bit 7    DATAFL  ignored
+8–9:  UBIN SEGL
+10–13: CHAR P/SNAME
+```
+В AFP GOCA NAME, FLAG1, CHPOS, DATAFL, P/SNAME игнорируются. Chained сегменты в immediate mode определяют картину; unchained игнорируются. APP=B'11' продолжает предыдущий сегмент с текущими значениями атрибутов и сохранённым свойством prolog; допускает завершение разрезанного ордера, area, image, пролога.
+
+Начало нового сегмента: drawing defaults → current attributes, CP = (0,0), сброс стека.
+
+CPC-0001 (invalid code), CPC-7001 (APP=B'10'), CPC-7082 (APP=B'01'), CPC-70C1 (invalid LEN), CPC-70C5 (SEGL > данных).
+
+### 8.35. GESEG — X'71', fixed 2-byte
+
+```
+0: CODE X'71' | 1: RES X'00'
+```
+End Segment. В AFP GOCA не формализован, принимается как No-Op [A] p.81, 178.
+
+### 8.36. GCFIG — X'7D', fixed 2-byte
+
+```
+0: CODE X'7D' | 1: RES X'00'
+```
+Замыкание текущей фигуры в area/path. `GreCloseFigure(hdc)`. EC-0002 при RES ≠ 0.
+
+### 8.37. GEPTH — X'7F', fixed 2-byte
+
+```
+0: CODE X'7F' | 1: operand
+```
+`GreEndPath(hdc, EA_DRAW)`.
+
+### 8.38. Push-формы (fixed 2-byte)
+
+| Опкод | Мнемоника | Базовый ордер |
+|---|---|---|
+| 09 | GPSPT | GSPT |
+| 48 | GPSPS | GSPS |
+| 49 | GEEL | End Element |
+| 4A | GPSCOL | GSCOL |
+| 4C | GPSMX | GSMX |
+| 4D | GPSBMX | GSBMX |
+| 58 | GPSLT | GSLT |
+| 59 | GPSLW | GSLW |
+| 5A | GPSLE | GSLE |
+| 5B | GPSLJ | GSLJ |
+| 69 | GPSMT | GSMT |
+| 78 | GPSCS | GSCS |
+| 79 | GPSCR | GSCR |
+| 7A | GPSCD | GSCD |
+| 7B | GPSMP | GSMP |
+| 7C | GPSMS | GSMS |
+
+### 8.39. GCBOX — X'80', long
+
+```
+0: CODE X'80' | 1: LEN ∈ {2+ps, 2+ps+cs, 2+ps+2cs}
+2: BITS fbFlags (GCBOX_FILL 0x40, GCBOX_BOUNDARY 0x20) | 3: RES
+4..: SBIN XPOS1, YPOS1 [SBIN HAXIS [SBIN VAXIS]]
+```
+Первый угол = CP; задаётся диагонально противоположный. CP не меняется.
+В AFP поле offsets 2–3 — RES = X'2000'; старший байт X'20' совпадает с `GCBOX_BOUNDARY` → AFP box всегда обводится, не заполняется. `GCBOX_FILL` — FULL GOCA.
+См. §8.40 для семантики осей.
+
+### 8.40. GBOX — X'C0', long
+
+```
+0: CODE X'C0' | 1: LEN ∈ {2+2ps, 2+2ps+cs, 2+2ps+2cs}
+2: BITS fbFlags | 3: RES
+4..: SBIN XPOS0, YPOS0, XPOS1, YPOS1 [UBIN HAXIS [UBIN VAXIS]]
+```
+Оба угла заданы; CP → первый угол.
+
+**Оси:** обе опущены либо любая = 0 → прямые углы. HAXIS = VAXIS ≠ 0 → квадранты круга диаметра HAXIS. HAXIS ≠ VAXIS, обе ≠ 0 → квадранты эллипса. VAXIS опущен → VAXIS = HAXIS. HAXIS не может быть опущен без VAXIS. Диапазон 0–32767.
+
+**Направление:** counterclockwise при `(XPOS1−XPOS0)/(YPOS1−YPOS0) > 0`, иначе clockwise.
+
+Стороны параллельны осям GPS. Line join не применяется; line end — только к внутренним концам штрихов. В area трактуется как замкнутая фигура, обводка по BOUNDARY из GBAR.
+
+Трансляция: `BOXPARAMS{ptl = opposite corner, sizl = {HAXIS, VAXIS}}`; `GreBoxBoth` / `GreBoxBoundary` / `GreBoxInterior` по флагам.
+
+**Исключения:** EC-0003; EC-C000 (ось не помещается) → наибольшая помещающаяся; EC-C001 (ось вне диапазона) → прямые углы.
+
+### 8.41. GCLINE — X'81' / GLINE — X'C1', long
+
+```
+GCLINE: 0: X'81' | 1: LEN = ps·n | 2..: SBIN точки-концы
+GLINE:  0: X'C1' | 1: LEN = ps·n, n≥1 | 2..: SBIN start, точки-концы
+```
+Старт GCLINE — CP; старт GLINE — первый операнд, CP устанавливается в него перед выводом. Последовательные точки соединяются прямыми. CP → последняя точка.
+
+GLINE с одной точкой — Move Type (только перемещение CP). GCLINE с LEN=0 — No-Op.
+
+Трансляция: `GreSetCurrentPosition(start)` для GLINE, затем `GrePolyLine(&pts[1], n−1)`; для GCLINE — `GrePolyLine(pts, n)`.
+
+EC-0003 при LEN не кратном ps либо GLINE без точек.
+
+### 8.42. GCMRK — X'82' / GMRK — X'C2', long
+
+```
+GCMRK: 0: X'82' | 1: LEN = ps·n | 2..: SBIN точки
+GMRK:  0: X'C2' | 1: LEN = ps·n, n≥1 | 2..: SBIN start, точки
+```
+Маркер рисуется центром в каждой позиции. GCMRK рисует маркер в CP плюс во всех операндах; LEN=0 → один маркер в CP. GMRK: первая позиция из операндов. CP → центр последнего маркера.
+
+Размер по marker cell; символ по marker symbol/set; цвет и смешивание по marker color/mix/backmix. Line type, line width, pattern set/symbol не влияют. Выход части маркера за GPS не является ошибкой.
+
+Трансляция: `GrePolyMarker(pts, cPoints)`, где `cPoints` — полное число маркеров, первый в CP, массив содержит `cPoints−1` точек.
+
+EC-0003; EC-C200 → default marker set; EC-C201 → X'01'.
+
+### 8.43. GCCHST — X'83' / GCHST — X'C3', long
+
+```
+GCCHST: 0: X'83' | 1: LEN 0–255 | 2..: CHAR code points
+GCHST:  0: X'C3' | 1: LEN ≥ ps | 2..: SBIN XPOS, YPOS, CHAR code points
+```
+GCHST: CP := (XPOS, YPOS), в том числе при пустой строке (Move Type). GCCHST: старт из CP, CP не меняется; пустая строка — No-Op.
+
+Длина code points определяется шрифтом. Цвет по character color; смешивание по character mix/backmix. Line type, line width, pattern set/symbol не влияют. Позиционирование по character precision (§8.24), направление по GSCD, размер по GSCC, поворот по GSCA.
+
+Трансляция: `GreCharStringPos(hdc, &ptStart, NULL, CHS_LEAVEPOS [| CHS_START_XY], cch, pStr, NULL, NULL)`.
+
+EC-0003; EC-C300 → default font; EC-C301 → default symbol; EC-C302 → наивысшая поддержанная precision; EC-C303 → пропуск остатка code points.
+
+**Валидация UTF-8** [A] p.93–94: первый байт ∈ X'00'–X'7F' ∪ X'C2'–X'F4'; второй байт по таблице:
+
+| Первый | Второй |
+|---|---|
+| C2–DF | 80–BF |
+| E0 | A0–BF |
+| E1–EC | 80–BF |
+| ED | 80–9F |
+| EE–EF | 80–BF |
+| F0 | 90–BF |
+| F1–F3 | 80–BF |
+| F4 | 80–8F |
+
+Третий и четвёртый байты ∈ X'80'–X'BF'. Surrogate halves U+D800–U+DFFF недопустимы.
+
+### 8.44. GCFLT — X'85' / GFLT — X'C5', long
+
+```
+GCFLT: 0: X'85' | 1: LEN = ps·n | 2..: SBIN точки-концы отрезков
+GFLT:  0: X'C5' | 1: LEN = ps·n, n≥1 | 2..: SBIN start, точки-концы
+```
+Кривая, касательная к последовательности условных прямых. Касание первого отрезка в стартовой точке, последнего — в конечной, промежуточных — в серединах. Две точки → прямая. CP → последняя точка.
+
+GFLT с одной точкой — Move Type. GCFLT с LEN=0 — No-Op.
+
+Построение [A] p.27: точки P0…Pn; середины M1…M(n−2) отрезков P1P2…P(n−2)P(n−1); последовательность троек (P0,P1,M1), (M1,P2,M2), …, (M(n−2),P(n−1),Pn); квадрант окружности масштабируется в часть эллипса с центром в вершине достроенного параллелограмма.
+
+Трансляция: `GrePolyFillet(pts, n)` — массив содержит только точки-концы, старт из CP.
+
+EC-0003.
+
+### 8.45. GCFARC — X'87' / GFARC — X'C7', long
+
+```
+GCFARC: 0: X'87' | 1: LEN = ms | 2..: MH, MFR (или FIXED)
+GFARC:  0: X'C7' | 1: LEN = ps+ms | 2..: SBIN XPOS, YPOS, MH, MFR
+```
+Полный круг/эллипс с центром в CP (GCFARC) либо в заданной точке (GFARC). Форма и направление по текущим arc parameters. Множитель MH.MFR (MFR/256); `0000` → масштаб 0. Радиус = (MH + MFR/256)·R.
+
+CP := центр (GFARC); не меняется (GCFARC).
+
+Line join не применяется; line end — только к внутренним концам штрихов. В area — замкнутая фигура, обводка по BOUNDARY из GBAR.
+
+Трансляция: `GreFullArcBoundary(hdc, fxMult)` — только обводка (line primitive).
+
+EC-0003; EC-C601 → рисование с максимально достижимой точностью.
+
+### 8.46. GCBIMG — X'91' / GBIMG — X'D1', long
+
+```
+GCBIMG: 0: X'91' | 1: LEN = 6
+        2: FORMAT X'00' | 3: RES X'00' | 4–5: WIDTH (BE) | 6–7: HEIGHT (BE)
+GBIMG:  0: X'D1' | 1: LEN = 2·ps + 6
+        2..: SBIN XPOS, YPOS | FORMAT X'00' | RES X'00' | WIDTH (BE) | HEIGHT (BE)
+```
+Начало определения image. Origin — top-left, первый image point первой строки. GCBIMG берёт origin из CP. CP := origin.
+
+FORMAT X'00' — единственный: каждый image point отображается в пел устройства. Строки идут в отрицательном направлении Yg, точки внутри строки — слева направо. Padding-биты правого края последнего байта строки игнорируются.
+
+Между GBIMG и GEIMG допустимы только GIMD, GCOMT, GNOP1, GEIMG.
+
+Определение должно быть завершено в одном сегменте (с учётом appended).
+
+Практический предел WIDTH = 2040 (максимум бит в GIMD). HEIGHT — реализационно-зависимый предел.
+
+EC-0003; EC-D100 (незакрытая скобка на конце сегмента); EC-D101 (недопустимый ордер); EC-D102 (FORMAT); EC-D103 → усечение ширины; EC-D104 → усечение высоты.
+
+### 8.47. GIMD — X'92', long
+
+```
+0: CODE X'92' | 1: LEN = ⌈WIDTH/8⌉ | 2..n: BITS DATA
+```
+Данные одной строки. CP не меняется. Число GIMD между GBIMG и GEIMG должно равняться HEIGHT.
+
+EC-9200 (без GBIMG); EC-9201 (LEN ≠ ⌈WIDTH/8⌉); EC-9301 (несоответствие числа строк).
+
+### 8.48. GEIMG — X'93', long
+
+```
+0: CODE X'93' | 1: LEN 0–255 | 2..n: DATA X'00'...
+```
+Завершение image, отрисовка накопленного растра. Все байты данных = X'00'.
+
+EC-9300 (без GBIMG); EC-9301 (число строк ≠ HEIGHT); EC-0002 при ненулевых данных.
+
+### 8.49. GSPRP — X'A0', long
+
+```
+0: CODE X'A0' | 1: LEN = 2 + ps
+2: BITS FLAGS (bit 0 GSPRP_DEFAULT 0x80, bits 1–7 = 0) | 3: RES X'00'
+4..: SBIN XPOS, YPOS
+```
+Pattern reference point — начало отсчёта для тайлинга custom pattern. Не используется для default pattern set и градиентов. Точка не обязана лежать внутри заполняемой области. При DEFAULT=B'1' координаты игнорируются. Стандартный дефолт (0,0).
+
+`GreSetAttributes(PRIM_AREA, ABB_REF_POINT)`, `ptlRefPoint`. EC-0003; EC-0002.
+
+### 8.50. GCRLINE — X'A1' / GRLINE — X'E1', long
+
+```
+GCRLINE: 0: X'A1' | 1: LEN = 2n | 2..: SBIN8 (dx, dy) пары
+GRLINE:  0: X'E1' | 1: LEN = ps + 2n | 2..: SBIN XPOS0, YPOS0, SBIN8 пары
+```
+Смещения — знаковые 8-битные, независимы от `coordSize`. Накопление: P1 = start + D1, P2 = P1 + D2, … Прямые соединяют последовательность. CP → конечная точка.
+
+GRLINE только со стартовой точкой — Move Type. GCRLINE с LEN=0 — No-Op.
+
+Толщина линии центрируется на заданных точках.
+
+Трансляция: накопление в `POINTL[]`, `GrePolyLine`.
+
+EC-0003; EC-E100 (выход за GPS) — опционально для устройств, способных держать позицию вне GPS.
+
+### 8.51. GCPARC — X'A3' / GPARC — X'E3', long
+
+```
+GCPARC: 0: X'A3' | 1: LEN = ps + ms + 8
+        2..: SBIN XCENT, YCENT | MH, MFR | SBIN32 START | SBIN32 SWEEP
+GPARC:  0: X'E3' | 1: LEN = 2·ps + ms + 8
+        2..: SBIN XPOS, YPOS | XCENT, YCENT | MH, MFR | SBIN32 START | SBIN32 SWEEP
+```
+Линия из CP (GCPARC) либо заданной точки (GPARC) к старту дуги, затем дуга. Центр задаётся в ордере. Форма по arc parameters, масштаб по MH.MFR.
+
+START и SWEEP — знаковые 32-битные, диапазон X'00000000'–X'7FFFFFFF'; значение в градусах = raw/65536 mod 360. Углы заданы в пространстве единичной окружности и трансформируются arc parameters. SWEEP, кратный 360°, даёт нулевую дугу — полный круг строится Full Arc.
+
+CP → конечная точка дуги.
+
+Трансляция: `GrePartialArc(hdc, &ptCenter, fxMult, fxStart, fxSweep)`.
+
+EC-0003; EC-E302 (SWEEP < 0); EC-E303 (START < 0); EC-E300 (конец вне GPS, опционально); EC-000D → подавление части вне GPS; EC-C601 → максимальная точность.
+
+### 8.52. GCCBEZ — X'A5' / GCBEZ — X'E5', long
+
+```
+GCCBEZ: 0: X'A5' | 1: LEN = ps·3m | 2..: SBIN control/end точки
+GCBEZ:  0: X'E5' | 1: LEN = ps·(3m+1) | 2..: SBIN start, control/end точки
+```
+Кубические кривые Безье группами по 4 точки с перекрытием в одной: (P0,P1,P2,P3), (P3,P4,P5,P6), … Общее число точек включая старт = 3m+1.
+
+Параметрически: `x(t) = Px·t³ + Qx·t² + Rx·t + P0x`, t ∈ [0,1], где
+```
+Px = P3x − 3·P2x + 3·P1x − P0x
+Qx = 3·P2x − 6·P1x + 3·P0x
+Rx = 3·P1x − 3·P0x
+```
+Аналогично для y. Гладкий стык требует коллинеарности P2, P3, P4.
+
+CP → конечная точка последней кривой. GCBEZ с одной точкой — Move Type; GCCBEZ с LEN=0 — No-Op.
+
+Трансляция: `GrePolySpline(pts, 3m)` — старт из CP, массив содержит control+end.
+
+EC-0003 при нецелом числе точек либо числе, не кратном 3 (без стартовой).
+
+### 8.53. GSPCOL — X'B2', long
+
+```
+0: CODE X'B2' | 1: LEN 12–14
+2: RES1 X'00' | 3: CODE COLSPCE | 4–7: RES2 X'00000000'
+8: COLSIZE1 | 9: COLSIZE2 | 10: COLSIZE3 | 11: COLSIZE4 | 12..n: COLVALUE
+```
+COLSPCE: `01` RGB, `04` CMYK, `06` Highlight, `08` CIELAB, `40` Standard OCA.
+
+| Пространство | Компоненты | COLSIZE |
+|---|---|---|
+| RGB | R,G,B unsigned; gamma 2.2, D65 | 1–3 ≠ 0, 4 = 0 |
+| CMYK | C,M,Y,K unsigned | все ≠ 0 |
+| Highlight | номер (2 байта), [coverage %], [shading %] | 1 = 0x10; 2,3 ∈ {0,8}; 4 = 0 |
+| CIELAB | L unsigned 0–100; a,b signed −127…+127 (D50) | 1–3 ≠ 0, 4 = 0 |
+| Standard OCA | индекс (2 байта) | 1 = 0x10; 2–4 = 0 |
+
+Компоненты выравниваются вправо, дополняются нулями слева до границы байта. Интенсивность 0…1 отображается в 0…(2^COLSIZE−1).
+
+Highlight: coverage/shading ∈ 0–100 (X'00'–X'64'); сумма ≤ 100; остаток — color of medium. Индексы X'0000'–X'00FF' совместимы с highlight-устройствами; X'0100'–X'FFFF' адресуют Indexed CMR.
+
+Устанавливает 5 color-атрибутов. При пространстве, отличном от Standard OCA, foreground всегда overpaint.
+
+EC-0003; EC-0004 / EC-000E → device default; EC-0E02 (пространство), EC-0E03 (значение), EC-0E05 (число бит) → device default; EC-0E04 (процент) → максимум.
+
+### 8.54. Push-формы (long)
+
+| Опкод | Мнемоника | Базовый ордер |
+|---|---|---|
+| 03 | GPSCC | GSCC |
+| 23 | GPSPIK | GSPIK |
+| 45 | GPSCBE | GSCBE |
+| 51 | GPSFLW | GSFLW |
+| 54 | GPSIA | GSIA |
+| 55 | GPSSLW | GSSLW |
+| 57 | GPSCE | GSCE |
+| 61 | GPSCP | GSCP |
+| 62 | GPSAP | GSAP |
+| 64 | GPSTM | GSTM |
+| 65 | GPSBCOL | GSBCOL |
+| 66 | GPSECOL | GSECOL |
+| 67 | GPSVW | GSVW |
+| 77 | GPSMC | GSMC |
+| E0 | GPSPRP | GSPRP |
+| E6 | GPSICOL | GSICOL |
+| E7 | GPSBICOL | GSBICOL |
+
+### 8.55. GBPTH — X'D0', long
+
+```
+0: CODE X'D0' | 1: LEN = 6 | 2–3: RES | 4–7: UBIN idPath (BE)
+```
+`GreBeginPath(hdc, idPath)`. PM требует `idPath == 1`. EC-0003; EC-D003 при idPath = 0; EC-D000 (вложение); EC-D001 (незакрытый path на конце сегмента); EC-D002 (недопустимый ордер).
+
+### 8.56. GBEL — X'D2', long
+
+```
+0: CODE X'D2' | 1: LEN ≥ 4 | 2–5: UBIN lElementType (BE) | 6..n: CHAR desc
+```
+Element — структурная единица корреляции. Типы: `ETYPE_LINEBUNDLE` 0x0000FD01, `CHARBUNDLE` FD02, `MARKERBUNDLE` FD03, `AREABUNDLE` FD04, `IMAGEBUNDLE` FD05.
+EC-D200 (вложение), EC-D201 (незакрытый), EC-D202 (недопустимый ордер).
+
+### 8.57. GLABL — X'D3', long
+
+```
+0: CODE X'D3' | 1: LEN = 4 | 2–5: UBIN lLabelId (BE)
+```
+Метка позиции в потоке для выборочного воспроизведения. EC-0003.
+
+### 8.58. GESCP — X'D5', long
+
+```
+0: CODE X'D5' | 1: LEN | 2: uchType | 3: uchIdent | 4..n: data
+```
+Escape. `GESCP_REG` 0x80 — идентификатор зарегистрирован. Идентификаторы: `GEPEL_REGID` 0x01 (Set Pel), `GEBB_REGID` 0x02 (Bitblt), `GEFF_REGID` 0x03 (FloodFill), `GEDB_REGID` 0x04 (DrawBits).
+EC-D500 при type X'80' и незарегистрированном идентификаторе.
+
+### 8.59. GBBLT — X'D6', long
+
+```
+0: CODE X'D6' | 1: LEN
+2–3: fsFlags | 4–5: usMix | 6–9: hbmSrc | 10–13: lOptions
+14..: target rect, source rect (cs-зависимые)
+```
+EC-D600 (src pattern), EC-D601 (src rect), EC-D602 (mix), EC-D603 (transform), EC-D605 (bitmap unavailable); EC-D604 (rotation) → bounding rect.
+
+### 8.60. GFPTH — X'D7', long
+
+```
+0: CODE X'D7' | 1: LEN = 6 | 2: fbFlags | 3: RES X'00' | 4–7: idPath (BE)
+```
+`GFPTH_ALTERNATE` 0x00, `GFPTH_WINDING` 0x40, `GFPTH_MODIFY` 0x20.
+`GreFillPath(hdc, idPath, FPATH_WINDING | FPATH_ALTERNATE)`. EC-0003; EC-0002.
+
+### 8.61. GMPTH — X'D8', long
+
+```
+0: CODE X'D8' | 1: LEN = 6 | 2: uchMode | 3: RES | 4–7: idPath (BE)
+```
+`GMPTH_STROKE` 0x06. EC-D800 (переполнение хранилища).
+
+### 8.62. GOPTH — X'D9', long
+
+```
+0: CODE X'D9' | 1: LEN = 6 | 2: fbFlags | 3: RES X'00' | 4–7: idPath (BE)
+```
+`GreOutlinePath(hdc, idPath, flOptions)`. EC-0003; EC-0002.
+
+### 8.63. GBCP — X'DE', long
+
+```
+0: CODE X'DE' | 1: LEN = 13 | 2–3: RES1 X'0000'
+4: BITS FLAGS (bit 0 FULLCOLOR, bits 1–7 = 0)
+5: CODE PATTSET X'01'–X'FD' | 6: CODE PATTSYM X'01'–X'FF'
+7–8: XLWIND | 9–10: XRWIND | 11–12: YBWIND | 13–14: YTWIND
+```
+Начало определения custom pattern. Рисование ведётся во временном GPS; окно отображается 1:1 и тайлится от pattern reference point. При входе текущие атрибуты и CP сохраняются, затем устанавливаются drawing defaults; при выходе восстанавливаются.
+
+Bilevel: цвет не задаётся при определении, применяется при использовании из pattern color на момент GBAR. Full-color: цвета задаются при определении, pattern color игнорируется. Тип неизменен.
+
+Определение не устанавливает pattern set/symbol — их нужно задать явно. Замена существующего шаблона требует предварительного GDPT. Внутри определения допустимы все ордера кроме GBCP, GDPT, GLGD, GRGD.
+
+EC-0003; EC-DE00 → неявный GECP перед текущим GBCP; EC-DE01 → неявный GECP перед концом сегмента; EC-DE02…DE06 → пропуск до GECP; EC-DE07 → игнорирование недопустимого ордера; EC-6806 при использовании custom pattern/gradient внутри определения.
+
+### 8.64. GDPT — X'DF', long
+
+```
+0: CODE X'DF' | 1: LEN ∈ {3, 4} | 2–3: RES X'0000'
+4: CODE PATTSET X'01'–X'FD' | [5: CODE PATTSYM X'01'–X'FF']
+```
+Удаление custom pattern / gradient. Без PATTSYM удаляются все шаблоны набора (отсутствие шаблонов не является ошибкой). Шаблоны default set неудаляемы.
+EC-0003; EC-DF00 (шаблон не определён), EC-DF01 (недопустимый набор), EC-DF02 (недопустимый символ) → игнорирование ордера.
+
+### 8.65. GRLINE / GPARC / GSFLT / GBEZ —given формы
+
+См. §8.50, §8.51, §8.66, §8.52.
+
+### 8.66. GSFLT — X'E4' / GCSFLT — X'A4', long
+
+```
+0: CODE | 1: LEN | 2..: [start] SBIN точки | FIXED afxSharpness[]
+```
+Sharp fillet с параметром резкости. Определение [A] p.26: V0 — середина P0M1; D1 — пересечение V0P1 с дугой; sharpness = V0D1 / D1P1. Рекомендуемое значение 0.7.
+
+### 8.67. GARC — X'C6' / GCARC — X'86', long
+
+```
+GCARC: 0: X'86' | 1: LEN = 2·ps | 2..: SBIN ptInter, ptEnd
+GARC:  0: X'C6' | 1: LEN = 3·ps | 2..: SBIN ptStart, ptInter, ptEnd
+```
+Дуга через три точки (Point Arc).
+
+### 8.68. Атрибутные ордера FULL GOCA
+
+| Опкод | Мнемоника | Раскладка | Семантика |
+|---|---|---|---|
+| 05 | GSCBE | flags, res, FIXED | Character break extra |
+| 07 | GCALLS | res16, idSegment | Вызов сегмента |
+| 14 | GSIA | attrType, primType, flags, value[3] | Индивидуальный атрибут |
+| 15 | GSSLW | flags, res, width(cs) | Stroke line width; `GSSLW_DEFAULT` 0x80 |
+| 17 | GSCE | flags, res, FIXED | Character extra |
+| 24 | GSTM | res, flags, mask16, matrix[16] | Model transform; `GSTM_UNITY/AFTER/BEFORE/OVERWRITE` |
+| 25 | GSBCOL | — | Background color |
+| 27 | GSVW | flags, bounds | Viewing window; `GSVW_INTERSECT/REPLACE` |
+| 31 | GSTV | — | Viewing transform; `GSTV_OVERWRITE/AFTER` |
+| 32 | GSSB | flags, mask, bounds[4] | Segment boundary; `GSSB_XLEFT/XRIGHT/YBOTTOM/YTOP` |
+| A6 | GSICOL | flags, index[3] | Indexed color; `SICOL_SPECIFY/SPECIAL/DEFAULT` |
+| A7 | GSBICOL | flags, index[3] | Background indexed color |
+| B4 | GSCPTH | flags, res, idPath | Clip path; `GSCPTH_ALTERNATE/WINDING/RESET/INTERSECT` |
+
+GSIA: attrType ∈ {`GSIA_COLOR` 1, `GSIA_BCOLOR` 2, `GSIA_MIX` 3, `GSIA_BMIX` 4}; primType ∈ {`GSIA_LINE` 1, `GSIA_CHAR` 2, `GSIA_MARKER` 3, `GSIA_PATTERN` 4, `GSIA_IMAGE` 5}; flags ∈ {`SPECIFY` 0x00, `SPECIAL` 0x40, `DEFAULT` 0x80}; special values {`BLACK` 1, `WHITE` 2, `ONES` 4, `ZEROES` 5}.
+
+GSTM mask bits: M11 0x8000 … M44 0x0001 (16 элементов, row-major).
+
+### 8.69. Extended-ордера (X'FE' + qualifier)
+
+| Qual | Мнемоника | Раскладка данных |
+|---|---|---|
+| B0 | GCCHSTE | flags, res, rect[2] (ps), cch_BE16, string[cch], adx[cch] (cs) |
+| F0 | GCHSTE | то же |
+| F4 | GTCHSPA | flags, res, rect[2], cch_BE16, string, adx[2], tabs[] |
+| D5 | GEESCP | type, ident, data |
+| DC | GLGD | RES16, PATTSET, PATTSYM, X_S, Y_S, X_E, Y_E, COLSPEC_S, COLVALUE_E, OUTSIDE_S, OUTSIDE_E, [OFFSET, COLVALUE]… |
+| DD | GRGD | RES16, PATTSET, PATTSYM, XPOS_S, YPOS_S, MH_S, MFR_S, XPOS_E, YPOS_E, MH_E, MFR_E, COLSPEC_S, COLVALUE_E, OUTSIDE_S, OUTSIDE_E, [OFFSET, COLVALUE]… |
+
+**GCHSTE / GCCHSTE flags:** `DRAWRECT` 0x80, `CLIP` 0x40, `DEEMPHASIZE` 0x20 (reserved), `LEAVEPOS` 0x10, `UNDERSCORE` 0x08, `STRIKEOUT` 0x04. Маска reserved 0x23, res = 0.
+
+LEN ∈ {minData + cch, minData + cch + cch·cs}, где minData = 2 + 2·ps + 2. Прямоугольник нормализуется к xLeft ≤ xRight, yBottom ≤ yTop. При CLIP передаётся как clip rect; при DRAWRECT обводится `GreBoxBoundary`. adx — per-character increments. LEAVEPOS восстанавливает CP, иначе CP остаётся в конце строки.
+
+Трансляция: `GreCharStringPos(hdc, &ptStart, prcl, CHS_START_XY | CHS_CLIP | CHS_VECTOR | CHS_UNDERSCORE | CHS_STRIKEOUT, cch, pStr, padx, NULL)`.
+
+**GLGD:** LEN = 29 + 4n (COLSPEC_S[0]=12), 31 + 5n (=13), 33 + 6n (=14), n — число color stops. OFFSET ∈ 0–10000, делится на 10000; монотонно неубывает. OUTSIDE ∈ {0 None, 1 Pad, 2 Repeat, 3 Reflect}. Start = end point → нет заполнения. Standard OCA (X'40') запрещён; Highlight требует разрешения всех цветов в Indexed CMR Palette tags.
+
+**GRGD:** LEN = 33 + 4n / 35 + 5n / 37 + 6n. Оба множителя нулевые либо совпадающие центр и множитель → нет заполнения. Промежуточные full arcs идут от start к end; при неперекрытии start/end вне градиента могут оставаться незаполненные области.
+
+Интерполяция линейная в заданном пространстве; для Highlight — в пространстве тегов палитры либо CIELAB по CIELABValue.
+
+EC-0003; EC-0E02/0E03/0E05 → игнорирование ордера; EC-0E04 → максимальный процент; EC-DC00…DC07 / EC-DD00…DD07 по §10.
+
+---
+
+## 9. Семантика примитивов
+
+### 9.1. Унификация `bGiven`
+
+| Обработчик | `bGiven = TRUE` | `bGiven = FALSE` | Вырождение |
+|---|---|---|---|
+| `DoLine` | GLINE: CP := p0, массив с p1 | GCLINE: старт из CP | GLINE n=0 → EC-0003; GCLINE n=0 → No-Op |
+| `DoMark` | GMRK: CP := p0 | GCMRK: первый в CP | GMRK n=0 → EC-0003; GCMRK n=0 → 1 маркер |
+| `DoRelativeLine` | GRLINE: CP := start | GCRLINE: старт из CP | GRLINE len=ps → Move; GCRLINE len=0 → No-Op |
+| `DoCharString` | GCHST: CP := start, `CHS_START_XY` | GCCHST: `ptStart = {0,0}` | GCHST cch=0 → Move; GCCHST cch=0 → No-Op |
+| `DoBox` | GBOX: CP := corner0 | GCBOX: CP не меняется | — |
+| `DoFullArc` | GFARC: CP := center | GCFARC: center = CP | — |
+| `DoPartialArc` | GPARC: CP := start | GCPARC: старт из CP | — |
+| `DoBezier` | GBEZ: CP := start | GCBEZ: старт из CP | GBEZ 1 точка → Move; GCBEZ 0 → No-Op |
+| `DoFillet` | GFLT: CP := start | GCFLT: старт из CP | GFLT 1 точка → Move; GCFLT 0 → No-Op |
+| `DoBeginImage` | GBIMG: origin из операндов | GCBIMG: origin = CP | — |
+| `DoVLongCharString` | GCHSTE: `ptStart = corner0` | GCCHSTE: `ptStart = CP` | — |
+
+### 9.2. Move Type ордера [A] p.30
+
+Сбрасывают последовательность line type и разрывают стык line join:
+- Все given-формы линейных примитивов: GBOX, GCBEZ, GFLT, GFARC, GLINE, GPARC, GRLINE
+- GSCP (явно или неявно)
+- GBIMG, GCHST, GMRK
+
+### 9.3. Current position
+
+CP — позиция в GPS, поддерживаемая Drawing Processor. Обновляется каждым примитивом. Инициализируется в (0,0) в начале каждого сегмента и каждого определения custom pattern.
+
+---
+
+## 10. Исключения
+
+### 10.1. Пространство кодов
+
+Числовые значения `GOCA_EC_*` ≡ `PMERR_*` [H4]. Конверсия отсутствует. Коллизии many-to-one допустимы; различие сохраняется в `c->uErrOrder` и трассе. `GOCA_EC_INVALID_DRAW_CONTROL` = `GOCA_EC_INVALID_DESCRIPTOR` = 0x000A.
+
+Диапазоны без PM-эквивалента: 0x0001, 0x0004, 0x0005, 0x0013, 0x3E00, 0x6806, 0x9200, 0x9300, 0x9301, 0xD100, 0xD103, 0xD104, 0xC000, 0xC001, 0xC202, 0xC301–0xC303, 0xC6xx, 0xD0xx, 0x0Exx, 0xDCxx–0xDFxx, 0xE100, 0xE3xx, 0x000F, 0xFF00, 0xD6xx, 0xD2xx, 0xD500, 0xD800, 0x5E00.
+
+### 10.2. Категории [A] p.168
+
+| Категория | Предикат | Действие |
+|---|---|---|
+| Drawing Process Check | `GocaEcIsDrawingCheck(ec)` | Остановка рисования, DPC-xxxx |
+| Standard Action | `GocaEcHasStandardAction(ec)` | Предписанное действие, продолжение |
+| Retired | `GocaEcIsRetired(ec)` | Игнорирование (post-May-2012) |
+
+Среда может задать exception handling control, поднимающий DPC для всех исключений вместо standard action.
+
+### 10.3. Drawing Process Checks без стандартного действия
+
+| Код | Условие |
+|---|---|
+| 0003 | Некорректная длина ордера |
+| 0008 | Усечённый ордер (второй байт 2-byte, байт длины, данные, qualifier за границей сегмента) |
+| 000A | Недопустимые биты GDD (опционально в MO:DCA) |
+| 000C | Недопустимый ордер в прологе либо конец сегмента без GEPROL |
+| 0400 | GSGCH вне пролога (опционально) |
+| 3E00 | GEPROL вне пролога |
+| 6000 | GEAR без непарного GBAR |
+| 6800 | GBAR при активном GBAR |
+| 6801 | Конец сегмента без GEAR |
+| 6802 | Недопустимый ордер внутри area |
+| 9200 | GIMD без GBIMG |
+| 9201 | Некорректное число байт GIMD |
+| 9300 | GEIMG без GBIMG |
+| 9301 | Число GIMD ≠ HEIGHT |
+| D100 | Конец сегмента без GEIMG |
+| D101 | Недопустимый ордер внутри image |
+| D102 | FORMAT не поддержан |
+| E100 | Relative line выходит за GPS (опционально) |
+| E300 | Partial arc заканчивается вне GPS (опционально) |
+| E302 | SWEEP < 0 |
+| E303 | START < 0 |
+
+### 10.4. Исключения со стандартным действием
+
+| Код | Условие | Стандартное действие |
+|---|---|---|
+| 0001 | Нераспределённый/неподдержанный опкод | Пропуск ордера; приоритет над всеми прочими |
+| 0004 | Недопустимое значение атрибута | Стандартный дефолт; для color — реализационно |
+| 000D | Выход за GPS | Реализационно |
+| 000E | Неподдержанное значение атрибута | Стандартный дефолт; для color — реализационно |
+| 0E02 | Недопустимое цветовое пространство | GSPCOL: device default; GLGD/GRGD: игнор ордера |
+| 0E03 | Недопустимое значение цвета | То же |
+| 0E04 | Недопустимый процент highlight | Максимальный допустимый |
+| 0E05 | Недопустимое число бит компонента | GSPCOL: device default; градиенты: игнор |
+| 3400 | Угол не поддержан | Ближайший поддержанный |
+| 5E00 | GECP без GBCP | Игнор ордера |
+| 6803 | Pattern set недоступен | Default pattern set |
+| 6804 | Pattern symbol не определён | X'10' solid fill |
+| 6805 | Переполнение временного хранилища area | Реализационное завершение |
+| 6806 | GBAR внутри custom pattern с custom symbol | X'10' |
+| C000 | Ось не помещается в box | Наибольшая помещающаяся |
+| C001 | Ось вне диапазона | Прямые углы |
+| C200 | Marker set недоступен | Default marker set |
+| C201 | Marker symbol не определён | X'01' cross |
+| C300 | Шрифт недоступен | Default font |
+| C301 | Code point не графический символ | Default symbol |
+| C302 | Precision не поддержана набором | Наивысшая доступная |
+| C303 | Недопустимые Unicode-данные | Пропуск остатка code points |
+| C601 | Точность дуги ограничена | Максимально точное построение |
+| D103 | WIDTH слишком велик | Усечение ширины |
+| D104 | HEIGHT слишком велик | Усечение высоты |
+| DC00/DD00 | Недопустимый PATTSET | Игнор ордера |
+| DC01/DD01 | Недопустимый PATTSYM (в т.ч. X'00') | Игнор ордера |
+| DC02/DD02 | Шаблон уже существует | Игнор ордера |
+| DC03/DD03 | Недостаточно хранилища | Игнор ордера |
+| DC04/DD04 | Недопустимый OUTSIDE | X'00' None |
+| DC05/DD05 | Offset вне порядка или недопустим | Игнор color stop |
+| DC06/DD06 | Недопустимая длина COLSPEC | Игнор ордера |
+| DC07/DD07 | Нарушение правил цвета градиента | Игнор ордера |
+| DE00 | Вложенный GBCP | Неявный GECP перед текущим GBCP |
+| DE01 | Конец сегмента без GECP | Неявный GECP |
+| DE02–DE06 | Недопустимые параметры / хранилище | Пропуск до GECP |
+| DE07 | Недопустимый ордер внутри custom pattern | Игнор ордера |
+| DF00–DF02 | Ошибка удаления шаблона | Игнор ордера |
+
+
+### 10.7. Проверки команд и инструкций
+
+**IPC** (Set Current Defaults): IPC-0002 (недопустимый SET, bits 1–3 FLAGS ≠ B'000', bits 4–7 ≠ B'1111', нераспределённый бит MASK); IPC-0003 (DEFAULT=0 и LENGTH ≠ 4, либо длина данных не соответствует MASK); IPC-0021 (недопустимые/неподдержанные значения).
+
+**CPC** (Begin Segment): CPC-0001, CPC-7001, CPC-7082, CPC-70C1, CPC-70C5.
+
+### 10.8. Единая точка возврата
+
+```c
+#define GOCA_RETURN_ERROR(ec) \
+    do { GocaCallResult(#ec); return (ec); } while (0)
+```
+
+### 10.9. Отображение в IPDS [A] p.192
+
+Общее правило: префикс X'03' к четырём цифрам GOCA EC (EC-9301 → X'0393..01'). Исключения: EC-0E02…0E05 → X'020E..0x'; EC-000A не репортируется в IPDS. Стандартные действия GOCA в IPDS игнорируются — выполняется Alternate Exception Action либо Page Continuation Action.
+
+---
+
+## 11. Скобки и режимы
+
+### 11.1. Area
+
+Состояние ведёт GRE в DC. Трансляция флагов — §8.33. Проверка допустимости ордеров — по списку [A] p.38. Драйвер возвращает `PMERR_INV_IN_AREA` при нарушении на примитиве.
+
+### 11.2. Path
+
+Состояние ведёт GRE. Ордера GBPTH / GEPTH / GFPTH / GOPTH / GMPTH / GSCPTH / GCFIG. Драйвер возвращает `PMERR_INV_IN_PATH`.
+
+### 11.3. Image
+
+Состояние ведёт GPS. Конечный автомат:
+
+```
+IDLE ──GBIMG/GCBIMG──> COLLECTING ──GIMD × HEIGHT──> READY ──GEIMG──> IDLE
+```
+
+| Переход | Проверки |
+|---|---|
+| IDLE → COLLECTING | `bInImage == FALSE` (иначе D100); FORMAT = 0 (D102); RES = 0 (0002); LEN (0003); выделение буфера |
+| COLLECTING: GIMD | `bInImage` (9200); LEN = rowBytes (9201); row < HEIGHT (9301) |
+| COLLECTING: прочий ордер | Только GCOMT, GNOP1, GEIMG (иначе D101) |
+| COLLECTING → IDLE | Данные GEIMG все нулевые (0002); row == HEIGHT (9301) |
+| Конец потока в COLLECTING | D100 |
+
+Буферизация:
+```
+cbImageRowBytes = ⌈WIDTH / 8⌉
+cbImageStride   = ⌈WIDTH / 32⌉ · 4
+cbTotal         = cbImageStride · HEIGHT
+pmRow           = HEIGHT − 1 − usImageCurrentRow
+memcpy(pbImageData + pmRow·cbImageStride, p+2, LEN)
+```
+
+Отрисовка в GEIMG:
+```
+BITMAPINFO2 bmi2 = {cbFix=16, cx=WIDTH, cy=HEIGHT, cPlanes=1, cBitCount=1}
+aptl[0] = (X, Y − HEIGHT + 1)     /* target bottom-left */
+aptl[1] = (X + WIDTH, Y + 1)      /* target top-right   */
+aptl[2] = (0, 0)                  /* source bottom-left */
+aptl[3] = (WIDTH, HEIGHT)         /* source top-right   */
+GreGetAttributes(hdc, PRIM_IMAGE, IBB_MIX_MODE|IBB_BACK_MIX_MODE, &ib)
+lRop = ib.usMixMode | (ib.usBackMixMode << 8)
+GreDrawBits(hdc, pbImageData, &bmi2, 4, aptl, lRop, BBO_TARGWORLD)
+```
+
+## 13. Диалектная матрица
+
+### 13.1. Форматные профили
+
+| Профиль | coordSize | coordEndian | ps | ms | fs (GSCC) |
+|---|---|---|---|---|---|
+| GDDM BYTE | 1 | BE | 2 | 2 | 1 (1/256) |
+| GDDM SHORT | 2 | BE | 4 | 2 | 2 |
+| AFP DR/2V0, GRS3 | 2 | BE | 4 | 2 | 2 |
+| PM SHORT LE | 2 | LE | 4 | 2 | 2 |
+| PM LONG LE | 4 | LE | 8 | 4 | 2 |
+| PM LONG BE | 4 | BE | 8 | 4 | 2 |
+
+
+## 14. Инварианты
+
+| № | Инвариант |
+|---|---|
+| I-1 | GPS ≡ `GOCA_CTX` |
+| I-2 | Парсер не создаёт PS, не вызывает `GpiAssociate`, не адресует `HPS` |
+| I-3 | Все `Gre*` — макросы `pmddim.h`; маски и поля — `pmgpi.h`; опкоды и структуры — `pmord.h` |
+| I-4 | Бандлы в вызовах голые; `D*BUNDLE` строит движок |
+| I-5 | Бит drawing default ставится в обе маски |
+| I-12 | Скобки area и path ведёт GRE; нарушения детектируются по `PMERR_*` |
+| I-13 | Скобка image ведётся в GPS; буферизация до GEIMG, один `GreDrawBits` |
+| I-14 | Image: GOCA top-down → PM bottom-up, инверсия при приёме GIMD |
+| I-16 | `MARKSYM_*` совпадают с GOCA 1:1 |

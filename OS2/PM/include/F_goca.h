@@ -167,8 +167,6 @@ struct _GOCA_CTX {
     GOCA_COORD_SIZE   coordSize;    /*!< BYTE or SHORT or LONG.       */
     GOCA_COORD_ENDIAN coordEndian;  /*!< LE or BE.                    */
 
-    void    *pUserData;
-
     LONG      lPickId;            /* Current pick/correlation identifier */
 
     /* Image state (GBIMG/GCBIMG -> GIMD -> GEIMG) */
