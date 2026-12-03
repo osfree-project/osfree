@@ -1767,7 +1767,7 @@ static LONG DoEndImage(GOCA_CTX *c, const BYTE *p)
  * Extended-format order: (0xFE, qualifier, SWPUSHORT len, data).
  * Data per pmord.h (ORDERS_GCCHSTE / ORDERL_GCCHSTE):
  *   flags, res, rect[2] (GROSOL pairs), cchString (SWPUSHORT),
- *   string[cchString], adx[cchString] (optional, GROSOL each).
+ *   string[cchString], [pad], adx[cchString] (optional, GROSOL each).
  * Flags per pmord.h: DRAWRECT 0x80, CLIP 0x40, LEAVEPOS 0x10,
  * UNDERSCORE 0x08, STRIKEOUT 0x04; bits 0x23 (DEEMPHASIZE plus the two
  * low bits) and the res byte are reserved and must be zero. The order
@@ -1777,12 +1777,9 @@ static LONG DoEndImage(GOCA_CTX *c, const BYTE *p)
  * is set; with DRAWRECT its boundary is stroked via GreBoxBoundary.
  * adx, when present (remaining length == cchString * coordSize), is
  * converted to LONG[] and passed as the per-character increment array.
- * With LEAVEPOS the current position read from the DC before the string
- * is restored afterwards; with MOVEPOS the DC keeps the position reached
- * at the end of the string.
- * UNDERSCORE/STRIKEOUT are reported in the trace: the cached
- * CHARBUNDLE exposes no character-definition bits in the provided
- * headers.
+ * With LEAVEPOS the current position is left at the start of the string;
+ * with MOVEPOS the DC keeps the position reached at the end of the string.
+ * UNDERSCORE and STRIKEOUT are mapped to CHS_UNDERSCORE and CHS_STRIKEOUT.
  *
  * @param [in] c      GOCA context (coordSize, coordEndian, cached
  *                    bundles).
@@ -1808,7 +1805,7 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
     POINTL      ptCorner0, ptCorner1;
     RECTL       rcl;
     BOXPARAMS   bp;
-    ULONG       fl, dataLen, consumed, rem, i;
+    ULONG       fl, dataLen, consumed, rem, i, padSize;
     PLONG       plX = NULL;
     PRECTL      prcl;
     ULONG       pointSize = 2u * (ULONG)c->coordSize;
@@ -1836,8 +1833,11 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
     if (dataLen < consumed) {
         GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
+
+    /* PAD byte is present if CP is an odd number of bytes */
+    padSize = (cch & 1u) ? 1u : 0u;
     rem = dataLen - consumed;
-    if (rem != 0 && rem != (ULONG)cch * (ULONG)c->coordSize) {
+    if (rem != 0 && rem != padSize + (ULONG)cch * (ULONG)c->coordSize) {
         GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
     pStr = q + 2 + 2u * pointSize + 2;
@@ -1847,14 +1847,14 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
     rcl.xRight  = (ptCorner0.x > ptCorner1.x) ? ptCorner0.x : ptCorner1.x;
     rcl.yTop    = (ptCorner0.y > ptCorner1.y) ? ptCorner0.y : ptCorner1.y;
 
-    if (cch == 0) {
+    if (cch == 0 && !(fbFlags & GCCHSTE_DRAWRECT)) {
         GocaCallResult("GOCA_OK");
         return GOCA_OK;
     }
 
     /* Optional adx[cch]: per-character increments, GROSOL each */
-    if (rem != 0) {
-        const BYTE *pAdx = pStr + cch;
+    if (rem != 0 && cch != 0) {
+        const BYTE *pAdx = pStr + cch + padSize;
         if (DosAllocMem((PPVOID)&plX, (ULONG)cch * sizeof(LONG),
                         PAG_COMMIT | PAG_READ | PAG_WRITE) != 0) {
             GOCA_RETURN_ERROR(GOCA_ERR_NOMEM);
@@ -1870,7 +1870,27 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
         ptStart = ptOld;
     }
 
-    fl   = CHS_START_XY;
+    /* Build GreCharStringPos flags from GOCA flags */
+    fl = 0;
+    if (bGiven) {
+        fl |= CHS_START_XY;
+    }
+    if (fbFlags & GCCHSTE_CLIP) {
+        fl |= CHS_CLIP;
+    }
+    if (fbFlags & GCCHSTE_LEAVEPOS) {
+        fl |= CHS_LEAVEPOS;
+    }
+    if (fbFlags & GCCHSTE_UNDERSCORE) {
+        fl |= CHS_UNDERSCORE;
+    }
+    if (fbFlags & GCCHSTE_STRIKEOUT) {
+        fl |= CHS_STRIKEOUT;
+    }
+    if (plX) {
+        fl |= CHS_VECTOR;
+    }
+
     prcl = (fbFlags & GCCHSTE_CLIP) ? &rcl : (PRECTL)NULL;
 
     GocaTrace(c, "[GOCA]   %s: %u chars at (%ld,%ld) flags=%02X clip=(%ld,%ld)-(%ld,%ld)\n",
@@ -1879,22 +1899,29 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
               (long)rcl.xLeft, (long)rcl.yBottom,
               (long)rcl.xRight, (long)rcl.yTop);
 
-    GreCharStringPos(c->hdc, &ptStart, prcl, fl, (LONG)cch,
-                     (PCH)pStr, plX, (PCSP_INFO)NULL);
-
-    /* DRAWRECT: stroke the rectangle boundary with line attributes */
-    if (fbFlags & GCCHSTE_DRAWRECT) {
-        bp.ptl.x   = rcl.xLeft;
-        bp.ptl.y   = rcl.yBottom;
-        bp.sizl.cx = rcl.xRight - rcl.xLeft;
-        bp.sizl.cy = rcl.yTop   - rcl.yBottom;
-        GreBoxBoundary(c->hdc, &bp);
+    if (cch != 0) {
+        GreCharStringPos(c->hdc, &ptStart, prcl, fl, (LONG)cch,
+                         (PCH)pStr, plX, (PCSP_INFO)NULL);
     }
 
-    /* LEAVEPOS: restore the position read before the string;
-       MOVEPOS: the DC already holds the position reached at the end. */
-    if (fbFlags & GCCHSTE_LEAVEPOS) {
-        GreSetCurrentPosition(c->hdc, &ptOld);
+    /* DRAWRECT: stroke the rectangle boundary with line attributes.
+       GreBoxBoundary draws from the current position to the opposite
+       corner, so set the current position to the bottom-left corner
+       and pass the top-right corner as the opposite corner. */
+    if (fbFlags & GCCHSTE_DRAWRECT) {
+        POINTL ptlCorner = { rcl.xLeft, rcl.yBottom };
+        GreSetCurrentPosition(c->hdc, &ptlCorner);
+        bp.ptl.x   = rcl.xRight;
+        bp.ptl.y   = rcl.yTop;
+        bp.sizl.cx = 0;
+        bp.sizl.cy = 0;
+        GreBoxBoundary(c->hdc, &bp);
+
+        /* LEAVEPOS: restore the position to the start of the string,
+           because DRAWRECT changed the current position. */
+        if (fbFlags & GCCHSTE_LEAVEPOS) {
+            GreSetCurrentPosition(c->hdc, &ptStart);
+        }
     }
 
     if (plX) DosFreeMem(plX);
@@ -1930,6 +1957,145 @@ static LONG GocaPushPickId(GOCA_CTX *c)
     
     GocaCallResult("GOCA_OK (pickId=%ld depth=%u)",
                    (long)c->lPickId, (unsigned)c->uStackDepth);
+    return GOCA_OK;
+}
+
+/*!
+@brief GSCE (0x17) / GPSCE (0x57) Set Character Extra.
+Layout per os2tk45 pmgpi and pmord.h (ORDER_GSCE):
+(len, flags, res, inc)
+flags bit 0 (0x80) is DEFAULT: B'0' sets the specified increment,
+B'1' sets the drawing default and INC is ignored. flags bits 1-7
+(0x7F) are RES1 and the res byte is RES2; both must be zero.
+pmord.h defines no flag constants for this order, so the bit and the
+reserved mask are used as literals.
+INC is a FIXED quantity, four bytes wide, that follows coordEndian;
+it is added to the character increment of every character of a string.
+The order has no SHORT/LONG variant pair in pmord.h, so the operand
+length is six bytes for every geometric parameter format.
+The drawing default is selected by placing CBB_EXTRA in both
+flDefsMask and flAttrsMask; the bundle field is then not read by the
+engine.
+@param [in] c  GOCA context.
+@param [in] p  Pointer to the order.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK                    Order processed and CBB_EXTRA applied.
+@retval GOCA_EC_INVALID_LENGTH     Operand length not equal to six bytes.
+@retval GOCA_EC_RESERVED_NOT_ZERO  Reserved flag bits or res byte non-zero.
+*/
+static LONG DoSetCharExtra(GOCA_CTX *c, const BYTE *p)
+{
+    CHARBUNDLE cb;
+    FIXED      fxInc;
+    UCHAR      fbFlags, uchRes;
+    ULONG      flDefs  = 0UL;
+    ULONG      flAttrs = CBB_EXTRA;
+
+    GocaCallEnter("p=%p", p);
+
+    if (p[1] != 6u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    fbFlags = p[2];
+    uchRes  = p[3];
+
+    if ((fbFlags & 0x7Fu) != 0 || uchRes != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* INC: FIXED, always 32-bit, coordEndian */
+    if (c->coordEndian == GOCA_ENDIAN_LE) {
+        fxInc = (FIXED)(((ULONG)p[7] << 24) | ((ULONG)p[6] << 16) |
+                        ((ULONG)p[5] <<  8) |  (ULONG)p[4]);
+    } else {
+        fxInc = (FIXED)GocaGetU32(p + 4);
+    }
+
+    if (fbFlags & 0x80u) {
+        /* DEFAULT = B'1': bit must be in both masks; INC ignored */
+        flDefs = CBB_EXTRA;
+    } else {
+        cb.fxExtra = fxInc;
+    }
+
+    GocaTrace(c, "[GOCA]   GSCE: inc=%ld.%04X default=%u flDefs=%04X\n",
+              (long)FIXEDINT(fxInc), (unsigned)FIXEDFRAC(fxInc),
+              (unsigned)((fbFlags & 0x80u) != 0),
+              (unsigned)flDefs);
+
+    GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&cb);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
+@brief GSCBE (0x05) / GPSCBE (0x45) Set Character Break Extra.
+Layout per os2tk45 pmgpi and pmord.h (ORDER_GSCBE):
+(len, flags, res, inc)
+flags bit 0 (0x80) is DEFAULT: B'0' sets the specified increment,
+B'1' sets the drawing default and INC is ignored. flags bits 1-7
+(0x7F) are RES1 and the res byte is RES2; both must be zero.
+pmord.h defines no flag constants for this order, so the bit and the
+reserved mask are used as literals.
+INC is a FIXED quantity, four bytes wide, that follows coordEndian.
+The order has no SHORT/LONG variant pair in pmord.h, so the operand
+length is six bytes for every geometric parameter format.
+The drawing default is selected by placing CBB_BREAK_EXTRA in both
+flDefsMask and flAttrsMask; the bundle field is then not read by the
+engine.
+@param [in] c  GOCA context.
+@param [in] p  Pointer to the order.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK                    Order processed and CBB_BREAK_EXTRA applied.
+@retval GOCA_EC_INVALID_LENGTH     Operand length not equal to six bytes.
+@retval GOCA_EC_RESERVED_NOT_ZERO  Reserved flag bits or res byte non-zero.
+*/
+static LONG DoSetCharBreakExtra(GOCA_CTX *c, const BYTE *p)
+{
+    CHARBUNDLE cb;
+    FIXED      fxInc;
+    UCHAR      fbFlags, uchRes;
+    ULONG      flDefs  = 0UL;
+    ULONG      flAttrs = CBB_BREAK_EXTRA;
+
+    GocaCallEnter("p=%p", p);
+
+    if (p[1] != 6u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    fbFlags = p[2];
+    uchRes  = p[3];
+
+    if ((fbFlags & 0x7Fu) != 0 || uchRes != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* INC: FIXED, always 32-bit, coordEndian */
+    if (c->coordEndian == GOCA_ENDIAN_LE) {
+        fxInc = (FIXED)(((ULONG)p[7] << 24) | ((ULONG)p[6] << 16) |
+                        ((ULONG)p[5] <<  8) |  (ULONG)p[4]);
+    } else {
+        fxInc = (FIXED)GocaGetU32(p + 4);
+    }
+
+    if (fbFlags & 0x80u) {
+        /* DEFAULT = B'1': bit must be in both masks; INC ignored */
+        flDefs = CBB_BREAK_EXTRA;
+    } else {
+        cb.fxBreakExtra = fxInc;
+    }
+
+    GocaTrace(c, "[GOCA]   GSCBE: inc=%ld.%04X default=%u flDefs=%04X\n",
+              (long)FIXEDINT(fxInc), (unsigned)FIXEDFRAC(fxInc),
+              (unsigned)((fbFlags & 0x80u) != 0),
+              (unsigned)flDefs);
+
+    GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, flAttrs, (PBUNDLE)&cb);
+
+    GocaCallResult("GOCA_OK");
     return GOCA_OK;
 }
 
@@ -2553,6 +2719,47 @@ LONG GocaParseStream(GOCA_CTX *c)
                 break;
             }
 
+            case OCODE_GPSBCOL:
+                rc = GocaPushAttr(c, LBB_BACK_COLOR, CBB_BACK_COLOR, MBB_BACK_COLOR,
+                                  ABB_BACK_COLOR, IBB_BACK_COLOR);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSBCOL: {
+                USHORT raw;
+                COLOR  clr;
+                ULONG  flDefsL = 0UL, flDefsC = 0UL, flDefsM = 0UL;
+                ULONG  flDefsA = 0UL, flDefsI = 0UL;
+                LINEBUNDLE   lb;
+                CHARBUNDLE   cb;
+                MARKERBUNDLE mb;
+                AREABUNDLE   ab;
+                IMAGEBUNDLE  ib;
+                if (p[1] != 2) { rc = GOCA_EC_INVALID_LENGTH; break; }
+                raw = GocaGetU16(p + 2);
+                clr = (COLOR)raw;
+                GocaCallEnter("GSBCOL color=%04X", (unsigned)raw);
+                if (raw == SECOL_DEFAULT0 || raw == SECOL_DEFAULT1) {
+                    /* X'0000' / X'FF00' = drawing default: bit in both masks */
+                    flDefsL = LBB_BACK_COLOR;
+                    flDefsC = CBB_BACK_COLOR;
+                    flDefsM = MBB_BACK_COLOR;
+                    flDefsA = ABB_BACK_COLOR;
+                    flDefsI = IBB_BACK_COLOR;
+                    lb.lBackColor = cb.lBackColor = mb.lBackColor =
+                    ab.lBackColor = ib.lBackColor = 0;
+                } else {
+                    lb.lBackColor = cb.lBackColor = mb.lBackColor =
+                    ab.lBackColor = ib.lBackColor = (LONG)clr;
+                }
+                GreSetAttributes(c->hdc, PRIM_LINE,   flDefsL, LBB_BACK_COLOR, (PBUNDLE)&lb);
+                GreSetAttributes(c->hdc, PRIM_CHAR,   flDefsC, CBB_BACK_COLOR, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_MARKER, flDefsM, MBB_BACK_COLOR, (PBUNDLE)&mb);
+                GreSetAttributes(c->hdc, PRIM_AREA,   flDefsA, ABB_BACK_COLOR, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  flDefsI, IBB_BACK_COLOR, (PBUNDLE)&ib);
+                GocaCallResult("GOCA_OK");
+                break;
+            }
+
             /* ============ mix ============ */
             case OCODE_GPSMX:
                 rc = GocaPushAttr(c, LBB_MIX_MODE, CBB_MIX_MODE,
@@ -2869,6 +3076,22 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSCH:
                 rc = DoSetCharShear(c, p);
+                break;
+
+            case OCODE_GPSCE:
+                rc = GocaPushAttr(c, 0, CBB_EXTRA, 0, 0, 0);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSCE:
+                rc = DoSetCharExtra(c, p);
+                break;
+
+            case OCODE_GPSCBE:
+                rc = GocaPushAttr(c, 0, CBB_BREAK_EXTRA, 0, 0, 0);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSCBE:
+                rc = DoSetCharBreakExtra(c, p);
                 break;
 
             /* ============ areas ============ */
@@ -3380,6 +3603,7 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'E3' */ OCODE_GPARC:   return "GPARC";
         case /* X'E5' */ OCODE_GBEZ:   return "GBEZ"; //??? name differs
 
+        case OCODE_GPSCE:    return "GPSCE";
         case OCODE_GESD:    return "GESD";
         case OCODE_VLONG:   return "VLONG";
         case OCODE_GBSEG:   return "GBSEG";
@@ -3418,7 +3642,12 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GPSPRP:   return "GPSPRP";
         case OCODE_GPSCA:    return "GPSCA";
         case OCODE_GPSCH:    return "GPSCH";
+        case OCODE_GSCE:     return "GSCE";
+        case OCODE_GSCBE:    return "GSCBE";
+        case OCODE_GPSCBE:   return "GPSCBE";
         case OCODE_GCALLS:   return "GCALLS";
+        case OCODE_GSBCOL:   return "GSBCOL";
+        case OCODE_GPSBCOL:  return "GPSBCOL";
     default:            return "?";
     }
 }
