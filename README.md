@@ -13,7 +13,25 @@ osFree(OS/3): The reincarnation of OS/2.
 
 ## English
 
-### Getting the source code
+### 📖 General Information
+
+**osFree** is a Free and Open Source software operating system development project, aiming to eventually replace all OS/2 subsystems with open-source analogues.
+
+Key project goals and features include:
+- **Base Compatibility**: Aims for OS/2 Warp 4 (Merlin) as the base compatibility system, while also supporting features of newer OS/2 versions such as OS/2 Warp Server for e-business, eComStation, and ArcaOS.
+- **Modern Architecture**: Involves rewriting not only user-level code but also OS/2 kernel components, leveraging modern microkernel technologies.
+- **Open Collaboration**: The project reuses and integrates code from many existing open-source projects and welcomes new contributions, pull requests, and developers.
+
+For more detailed documentation, whitepapers, and design concepts, please visit the [osFree Wiki](https://osfree.org/).
+
+### 🧩 OS Personalities
+
+A core concept of the osFree architecture is the implementation of OS/2-compatible execution environments (personalities) running in userspace on top of modern microkernels:
+- **OS/2 Personality**: A set of services implementing the OS/2 API. It is actively being developed and ported to modern microkernel frameworks like **L4** (L4Env/L4Re) and **Genode**.
+- **DOS Personality**: A modified, lightweight FreeDOS kernel adapted to run under the osFree Multi-Virtual Machine (MVM / OS/2 VDM). It uses the SVC API to call host services, providing a fast and compatible DOS environment without the overhead of a full standalone DOS filesystem stack.
+- **Win16 Personality (osFree Janus)**: An open-source, compatible reimplementation of the classic 16-bit Microsoft Windows 3.0 environment (including KERNEL, GDI, USER, and drivers). It is designed to run both standalone on pure DOS and within an OS/2 Virtual DOS Machine (VDM) session.
+
+### 📥 Getting the source code
 
 osFree sources consist of the main Git repository and several submodules.
 The main git repo is osfree, and submodules are:
@@ -49,7 +67,26 @@ Generally, we use .bat scripts specific for windows, .cmd specific to OS/2, and
 
 ## Русский
 
-### Получение исходников
+### 📖 Общая информация о проекте
+
+**osFree** — это свободный проект с открытым исходным кодом, целью которого является постепенная замена всех подсистем ОС OS/2 на открытые аналоги.
+
+Ключевые цели и особенности проекта:
+- **Базовая совместимость**: Проект ориентирован на OS/2 Warp 4 (Merlin) в качестве базовой системы совместимости, при этом поддерживает функции и более новых версий OS/2, таких как OS/2 Warp Server for e-business, eComStation и ArcaOS.
+- **Современная архитектура**: Проект включает переписывание не только пользовательского кода, но и компонентов ядра OS/2 с опорой на современные микроядерные технологии.
+- **Открытое сотрудничество**: Проект использует и интегрирует код из множества существующих открытых проектов и приветствует новые вклады, pull-запросы и новых разработчиков.
+
+Более подробную документацию, технические описания и концепции разработки можно найти на [osFree Wiki](https://osfree.org/).
+
+### 🧩 Индивидуальности
+
+Ключевой концепцией архитектуры osFree является реализация индивидуальностей (personalities), работающих в пользовательском пространстве поверх современных микроядер:
+- **OS/2**: Набор сервисов, реализующих API OS/2. В настоящее время активно разрабатывается и портируется на современные микроядерные фреймворки, такие как **L4** (L4Env/L4Re) и **Genode**.
+- **DOS**: Модифицированное, облегченное ядро FreeDOS, адаптированное для работы в составе мульти-виртуальной машины osFree (MVM / VDM OS/2). Оно использует SVC API для вызова хост-сервисов, обеспечивая быструю и совместимую среду DOS без накладных расходов полноценного автономного стека файловой системы.
+- **Win16 (osFree Janus)**: Полная открытая реализация классической 16-битной среды Microsoft Windows 3.0 (включая KERNEL, GDI, USER и драйверы). Она разработана для работы как автономно на «чистом» DOS, так и в рамках сессии виртуальной машины DOS (VDM) в OS/2.
+
+### 📥 Получение исходников
+
 
 Исходные коды osFree состоят из главного Git-репозитория и нескольких
 субмодулей. Главный репозиторий: osfree и субмодули: 
