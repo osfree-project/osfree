@@ -6,15 +6,14 @@ SPDX-License-Identifier: BSD-3-Clause
 
 osFree(OS/3): The reincarnation of OS/2.
 
-[![Build status](https://github.com/osfree-project/osfree/actions/workflows/build_win.yml/badge.svg)](https://github.com/osfree-project/osfree/actions?query=workflow%3Abuild_win.yml)
 
-[![Build status](https://github.com/osfree-project/osfree/actions/workflows/build_lnx.yml/badge.svg)](https://github.com/osfree-project/osfree/actions?query=workflow%3Abuild_lnx.yml)
+[![Windows build](https://github.com/osfree-project/osfree/actions/workflows/build_win.yml/badge.svg)](https://github.com/osfree-project/osfree/actions/workflows/build_win.yml) [![Linux build](https://github.com/osfree-project/osfree/actions/workflows/build_lnx.yml/badge.svg)](https://github.com/osfree-project/osfree/actions/workflows/build_lnx.yml) [![License](https://img.shields.io/badge/License-BSD--3--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause) [![Website](https://img.shields.io/badge/website-osfree.org-informational.svg)](http://www.osfree.org/) [![Last commit](https://img.shields.io/github/last-commit/osfree-project/osfree.svg)](https://github.com/osfree-project/osfree/commits) [![Contributors](https://img.shields.io/github/contributors/osfree-project/osfree.svg)](https://github.com/osfree-project/osfree/graphs/contributors) [![Issues](https://img.shields.io/github/issues/osfree-project/osfree.svg)](https://github.com/osfree-project/osfree/issues)
 
-Английский:
+[English](#english) | [Русский](#русский)
 
-English:
+## English
 
-# Getting the source code
+### Getting the source code
 
 osFree sources consist of the main Git repository and several submodules.
 The main git repo is osfree, and submodules are:
@@ -34,7 +33,7 @@ Update from repositories:
 
 > git submodule update --init --recursive --remote
 
-# osFree build system
+### osFree build system
 
 First, start %root%\\conf\\scripts\\_setup.{cmd|sh|bat}, to pull the build dependencies.
 After finishing the script work, you can start build with _wcc.{sh|cmd}.
@@ -48,11 +47,9 @@ Generally, we use .bat scripts specific for windows, .cmd specific to OS/2, and
 
 ---
 
-Русский:
+## Русский
 
-Russian:
-
-# Получение исходников
+### Получение исходников
 
 Исходные коды osFree состоят из главного Git-репозитория и нескольких
 субмодулей. Главный репозиторий: osfree и субмодули: 
@@ -72,7 +69,7 @@ FamilyAPI, MacroLib, fat32, jfs, os3 и другие.
 
 > git submodule update --init --recursive --remote
 
-# Система сборки osFree
+### Система сборки osFree
 
 Сначала, запустите %root%\\conf\\scripts\\_setup.{cmd|sh|bat} с правами администратора, чтобы скачать необходимые
 зависимости для сборки.
