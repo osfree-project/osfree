@@ -177,7 +177,24 @@ static void BmpInfo16UpdateFrom32(PBITMAPINFO p16, PBITMAPINFO2 p32)
 #endif /* BIT32 */
 
 
-//BOOL    WINAPI BitBlt(HDC, int, int, int, int, HDC, int, int, DWORD);
+/*!
+ * @brief 16-bit forwarder for GpiBitBlt.
+ *
+ * Copies a rectangle of bit-map image data from a bit map selected into a
+ * device context associated with the source presentation space, to a bit map
+ * selected into a device context associated with the target presentation space.
+ *
+ * @param [in] a  Target presentation-space handle (HPS).
+ * @param [in] b  Source presentation-space handle (HPS).
+ * @param [in] c  Point count (LONG).
+ * @param [in] d  Array of points (PPOINTL).
+ * @param [in] e  Mixing function required (LONG).
+ * @param [in] f  Options (ULONG).
+ * @return Correlation/error indicator.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_HITS  Correlate hit(s).
+ * @retval GPI_ERROR Error.
+ */
 EXTERN LONG APIENTRY16 GPIBITBLT(HPS a, HPS b, LONG c, PPOINTL d, LONG e, ULONG f)
 {
 #ifdef BIT32
@@ -187,6 +204,16 @@ EXTERN LONG APIENTRY16 GPIBITBLT(HPS a, HPS b, LONG c, PPOINTL d, LONG e, ULONG 
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiDeleteBitmap.
+ *
+ * Deletes a bit map.
+ *
+ * @param [in] a  Handle of bit map to be deleted (HBITMAP).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPIDELETEBITMAP(HBITMAP a)
 {
 #ifdef BIT32
@@ -198,12 +225,39 @@ EXTERN BOOL APIENTRY16 GPIDELETEBITMAP(HBITMAP a)
 
 #ifndef BIT32
 // For BIT32 imported from pmmerge and not found 16bit version
+/*!
+ * @brief 16-bit stub for GpiLoadBitmap.
+ *
+ * Creates and loads a bit map from a resource, and returns the bit-map handle.
+ * In this 16-bit implementation, the function is not forwarded to the 32-bit
+ * API and unconditionally returns an unimplemented error code.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Resource identity containing the bit map (HMODULE).
+ * @param [in] c  ID of the bit map within the resource file (USHORT).
+ * @param [in] d  Width of the bit map in pels (LONG).
+ * @param [in] e  Height of the bit map in pels (LONG).
+ * @return Bit-map handle.
+ * @retval (unspecified)  Returns unimplemented(FUNCTION) as this is a stub.
+ */
 EXTERN HBITMAP APIENTRY16 GPILOADBITMAP(HPS a, HMODULE b, USHORT c, LONG d, LONG e)
 {
   return unimplemented(__FUNCTION__);
 }
 #endif
 
+/*!
+ * @brief 16-bit forwarder for GpiSetBitmap.
+ *
+ * Sets a bit map as the currently selected bit map in a memory device context.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Handle of the bit map to be set (HBITMAP).
+ * @return Old bit-map handle.
+ * @retval NULL        Correct (null handle).
+ * @retval HBM_ERROR   Error.
+ * @retval !NULL       Old bit-map handle.
+ */
 EXTERN HBITMAP APIENTRY16 GPISETBITMAP(HPS a, HBITMAP b)
 {
 #ifdef BIT32
@@ -213,6 +267,23 @@ EXTERN HBITMAP APIENTRY16 GPISETBITMAP(HPS a, HBITMAP b)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiWCBitBlt.
+ *
+ * Copies a rectangle of bit-map image data from a bit map to a target
+ * presentation space using world coordinates for the target rectangle.
+ *
+ * @param [in] a  Target presentation-space handle (HPS).
+ * @param [in] b  Source bit-map handle (HBITMAP).
+ * @param [in] c  Point count (LONG).
+ * @param [in] d  Array of points (PPOINTL).
+ * @param [in] e  Mixing function required (LONG).
+ * @param [in] f  Options (ULONG).
+ * @return Correlation/error indicator.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_HITS  Correlate hit(s).
+ * @retval GPI_ERROR Error.
+ */
 EXTERN LONG APIENTRY16 GPIWCBITBLT(HPS a, HBITMAP b, LONG c, PPOINTL d, LONG e, ULONG f)
 {
 #ifdef BIT32
@@ -222,6 +293,20 @@ EXTERN LONG APIENTRY16 GPIWCBITBLT(HPS a, HBITMAP b, LONG c, PPOINTL d, LONG e, 
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiCreateBitmap.
+ *
+ * Creates a bit map and returns the bit-map handle.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Bit-map information header (PBITMAPINFOHEADER).
+ * @param [in] c  Options (ULONG).
+ * @param [in] d  Buffer address for initialization data (PBYTE).
+ * @param [in] e  Bit-map information table (PBITMAPINFO).
+ * @return Bit-map handle.
+ * @retval 0      Error.
+ * @retval !NULL  New bit-map handle.
+ */
 EXTERN HBITMAP APIENTRY16 GPICREATEBITMAP(HPS a, PBITMAPINFOHEADER b, ULONG c, PBYTE d, PBITMAPINFO e)
 {
 #ifdef BIT32
@@ -247,6 +332,27 @@ EXTERN HBITMAP APIENTRY16 GPICREATEBITMAP(HPS a, PBITMAPINFOHEADER b, ULONG c, P
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiQueryBitmapBits.
+ *
+ * Transfers data from a bit map to application storage. The presentation
+ * space must be currently associated with a memory device context, which
+ * has a bit map currently selected.
+ *
+ * @param [in]     a  Presentation-space handle (HPS).
+ * @param [in]     b  Starting line number (LONG). Scan-line number at which
+ *                    the data transfer is to start, counting from zero as
+ *                    the bottom line.
+ * @param [in]     c  Number of scan lines to be returned (LONG).
+ * @param [out]    d  Data area (PBYTE). Buffer into which the bit-map data
+ *                    is copied.
+ * @param [in,out] e  Bit-map information table (PBITMAPINFO). Must be
+ *                    initialized by the application with the values of
+ *                    planes and bitcount, set to the format required.
+ * @return Number of scan lines actually returned, or error indicator.
+ * @retval >=0       Number of scan lines actually returned.
+ * @retval GPI_ERROR Error occurred.
+ */
 EXTERN LONG APIENTRY16 GPIQUERYBITMAPBITS(HPS a, LONG b, LONG c, PBYTE d, PBITMAPINFO e)
 {
 #ifdef BIT32
@@ -275,6 +381,20 @@ EXTERN LONG APIENTRY16 GPIQUERYBITMAPBITS(HPS a, LONG b, LONG c, PBYTE d, PBITMA
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiQueryBitmapDimension.
+ *
+ * Returns the width and height of a bit map, as specified on a previous
+ * GpiSetBitmapDimension call.
+ *
+ * @param [in]  a  Bit-map handle (HBITMAP).
+ * @param [out] b  Size of bit map (PSIZEL). The width and height of the
+ *                 bit map in 0.1 millimeter units. If not set previously
+ *                 by GpiSetBitmapDimension, zeros are returned.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPIQUERYBITMAPDIMENSION(HBITMAP a, PSIZEL b)
 {
 #ifdef BIT32
@@ -284,6 +404,19 @@ EXTERN BOOL APIENTRY16 GPIQUERYBITMAPDIMENSION(HBITMAP a, PSIZEL b)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiQueryBitmapHandle.
+ *
+ * Returns the handle of the bit map currently tagged with the specified
+ * local identifier (lcid). An error is raised if a bit map is not
+ * currently tagged with the specified lcid.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Local identifier (LONG).
+ * @return Bit-map handle.
+ * @retval 0   Error occurred or no bit map is tagged with the specified lcid.
+ * @retval !0  Valid bit-map handle.
+ */
 EXTERN HBITMAP APIENTRY16 GPIQUERYBITMAPHANDLE(HPS a, LONG b)
 {
 #ifdef BIT32
@@ -293,7 +426,17 @@ EXTERN HBITMAP APIENTRY16 GPIQUERYBITMAPHANDLE(HPS a, LONG b)
 #endif
 }
 
-
+/*!
+ * @brief 16-bit forwarder for GpiQueryBitmapParameters.
+ *
+ * Returns information about a bit map identified by the bit-map handle.
+ *
+ * @param [in]  a  Bit-map handle (HBITMAP).
+ * @param [out] b  Bit-map information header (PBITMAPINFOHEADER).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPIQUERYBITMAPPARAMETERS(HBITMAP a, PBITMAPINFOHEADER b)
 {
 #ifdef BIT32
@@ -303,6 +446,18 @@ EXTERN BOOL APIENTRY16 GPIQUERYBITMAPPARAMETERS(HBITMAP a, PBITMAPINFOHEADER b)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiQueryDeviceBitmapFormats.
+ *
+ * Returns the formats of bit maps supported internally by the device driver.
+ *
+ * @param [in]  a  Presentation-space handle (HPS).
+ * @param [in]  b  Number of elements (LONG).
+ * @param [out] c  Data array (PLONG).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPIQUERYDEVICEBITMAPFORMATS(HPS a, LONG b, PLONG c)
 {
 #ifdef BIT32
@@ -312,6 +467,18 @@ EXTERN BOOL APIENTRY16 GPIQUERYDEVICEBITMAPFORMATS(HPS a, LONG b, PLONG c)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiQueryPel.
+ *
+ * Returns the color of a pel at a position specified in world coordinates.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Position in world coordinates (PPOINTL).
+ * @return Color index of the pel.
+ * @retval >=0          Color of the pel.
+ * @retval CLR_NOINDEX  No valid index (color is not in logical color table).
+ * @retval GPI_ERROR    Error occurred.
+ */
 EXTERN LONG APIENTRY16 GPIQUERYPEL(HPS a, PPOINTL b)
 {
 #ifdef BIT32
@@ -321,6 +488,22 @@ EXTERN LONG APIENTRY16 GPIQUERYPEL(HPS a, PPOINTL b)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiSetBitmapBits.
+ *
+ * Transfers bit-map data from application storage to a bit map.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Line number (LONG). Scan-line number at which the data
+ *                transfer is to start, counting from zero as the bottom line.
+ * @param [in] c  Number of scan lines to be transmitted (LONG).
+ * @param [in] d  Bit-map data buffer (PBYTE). Address in application storage
+ *                from which the bit-map data is to be copied.
+ * @param [in] e  Bit-map information table (PBITMAPINFO).
+ * @return Number of scan lines actually set, or error indicator.
+ * @retval >=0       Number of scan lines actually set.
+ * @retval GPI_ERROR Error occurred.
+ */
 EXTERN LONG APIENTRY16 GPISETBITMAPBITS(HPS a, LONG b, LONG c, PBYTE d, PBITMAPINFO e)
 {
 #ifdef BIT32
@@ -339,6 +522,18 @@ EXTERN LONG APIENTRY16 GPISETBITMAPBITS(HPS a, LONG b, LONG c, PBYTE d, PBITMAPI
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiSetBitmapDimension.
+ *
+ * Associates a width and height with a bit map, in units of 0.1 millimeter.
+ *
+ * @param [in] a  Bit-map handle (HBITMAP).
+ * @param [in] b  Width and height of bit map (PSIZEL). The width and height,
+ *                respectively, of the bit map in units of 0.1 millimeter.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPISETBITMAPDIMENSION(HBITMAP a, PSIZEL b)
 {
 #ifdef BIT32
@@ -348,6 +543,21 @@ EXTERN BOOL APIENTRY16 GPISETBITMAPDIMENSION(HBITMAP a, PSIZEL b)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiSetBitmapId.
+ *
+ * Tags a bit map with a local identifier, so that it can be used as a
+ * pattern set, containing a single member.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Bit-map handle (HBITMAP). The bit map must not be currently
+ *                selected into a device context.
+ * @param [in] c  Local identifier (LONG) with which the bit map is to be
+ *                tagged. Valid values are in the range 1 through 254.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPISETBITMAPID(HPS a, HBITMAP b, LONG c)
 {
 #ifdef BIT32
@@ -357,6 +567,19 @@ EXTERN BOOL APIENTRY16 GPISETBITMAPID(HPS a, HBITMAP b, LONG c)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiSetPel.
+ *
+ * Sets a pel at a position specified in world coordinates, using the
+ * current line color and mix.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Position in world coordinates (PPOINTL).
+ * @return Correlation/error indicator.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_HITS  Correlate hit(s).
+ * @retval GPI_ERROR Error.
+ */
 EXTERN LONG APIENTRY16 GPISETPEL(HPS a, PPOINTL b)
 {
 #ifdef BIT32
