@@ -1,11 +1,12 @@
 /*! @file fpmdebug_test.cpp
-    @brief Self-contained test for fpmdebug.dll. */
+    @brief Self-contained test for pmdebug.dll. */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <process.h>
 
+#define INCL_BASE
 #include "F_platform.h"
 #include "F_debug.h"
 
@@ -110,7 +111,7 @@ static int ChildFatal(void)
 {
     F_DbgConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.logfile = "fpmdebug_child.log";
+    cfg.logfile = "pmdebug_child.log";
     cfg.thresholdLevel = 0;
     F_DbgInit(&cfg, "ALL,10");
     F_DbgSetWireSink(WireSink);
@@ -127,7 +128,7 @@ static int ChildFatalf(void)
 {
     F_DbgConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.logfile = "fpmdebug_child.log";
+    cfg.logfile = "pmdebug_child.log";
     cfg.thresholdLevel = 0;
     F_DbgInit(&cfg, "ALL,10");
     F_DbgFatalf("child: answer=%d", 42);
@@ -143,7 +144,7 @@ static int ChildAssert(void)
 {
     F_DbgConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.logfile = "fpmdebug_child.log";
+    cfg.logfile = "pmdebug_child.log";
     cfg.thresholdLevel = 0;
     F_DbgInit(&cfg, "ALL,10");
     F_DbgAssert("expr", "file.c", 42);
@@ -160,7 +161,7 @@ static int ChildFatalCtx(void)
 {
     F_DbgConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.logfile = "fpmdebug_child.log";
+    cfg.logfile = "pmdebug_child.log";
     cfg.thresholdLevel = 5;
     F_DbgInit(&cfg, "ALL,10");
     F_DbgCtxEnterf(0, 0, "T21-ctx");
@@ -191,27 +192,36 @@ static void RunChild(const char *exe, const char *flag)
  */
 static void RunInProcessTests(void)
 {
-    const char *logPath = "fpmdebug_test.log";
+    const char *logPath = "pmdebug_test.log";
     F_DbgConfig cfg;
     char        buf[8192];
 
-    /* --- T1/T2: init --- */
+    /* --- T1/T2: init ---
+       F_DbgInit is deferred-open by design: no log file is created
+       until the first successful write. T1 therefore checks that
+       the file does NOT yet exist after F_DbgInit, and that a
+       filtered write leaves no file either. The "file created"
+       half of T1 is checked in T4, after the first emit. */
     remove(logPath);
     memset(&cfg, 0, sizeof(cfg));
     cfg.logfile        = logPath;
     cfg.thresholdLevel = 5;
     F_DbgInit(&cfg, NULL);                     /* levels unconfigured */
-    Check(FileExists(logPath), "T1 log file created");
+    Check(!FileExists(logPath), "T1 log file not created by F_DbgInit");
     F_DbgPrint(0, 0, "T2 should not appear");
     ReadFile(logPath, buf, sizeof(buf));
     Check(strstr(buf, "T2") == NULL, "T2 unconfigured sections are silent");
+    Check(!FileExists(logPath), "T2 filtered write leaves no file");
 
     /* --- T4 ---
        Runs before T3, while no section is configured yet:
        "unconfigured" means level -1, and F_DbgSetLevels cannot
-       restore it (ParseLevelToken clamps -1 to 0). */
+       restore it (ParseLevelToken clamps -1 to 0).
+       The first successful write here also opens the log file,
+       completing the deferred-open half of T1. */
     F_DbgSetLevels("1,5 2,3");
     F_DbgPrint(1, 4, "T4-1-4");
+    Check(FileExists(logPath), "T1 log file created on first successful write");
     F_DbgPrint(1, 6, "T4-1-6");
     F_DbgPrint(2, 3, "T4-2-3");
     F_DbgPrint(2, 4, "T4-2-4");
@@ -288,7 +298,11 @@ static void RunInProcessTests(void)
     Check(strstr(buf, "T9-trace-pass") != NULL, "T9 F_DbgTrace (alias) passes filter");
     Check(strstr(buf, "T9-trace-fail") == NULL, "T9 F_DbgTrace (alias) is filtered");
 
-    /* --- T10: context --- */
+    /* --- T10: context ---
+       The current format has no "ctx: enter level N:" prefix. A
+       context line is "counter timestamp|<indent><descr>", where
+       the indent is one space per nesting level: level 0 has no
+       leading space after '|', level 1 has one. */
     F_DbgSetLevels("ALL,7");
     {
         int c1 = F_DbgCtxEnter("T10-ctx1");
@@ -298,8 +312,8 @@ static void RunInProcessTests(void)
         (void)c2;
     }
     ReadFile(logPath, buf, sizeof(buf));
-    Check(strstr(buf, "ctx: enter level 0: 'T10-ctx1'") != NULL, "T10 ctx enter 0 logged");
-    Check(strstr(buf, "ctx: enter level 1: 'T10-ctx2'") != NULL, "T10 ctx enter 1 logged");
+    Check(strstr(buf, "|T10-ctx1\n")  != NULL, "T10 ctx enter 0 logged");
+    Check(strstr(buf, "| T10-ctx2\n") != NULL, "T10 ctx enter 1 logged");
 
     /* --- T11: shutdown suppresses assert abort --- */
     F_DbgSetShuttingDown(1);
@@ -308,17 +322,17 @@ static void RunInProcessTests(void)
     Check(strstr(buf, "assertion failed") == NULL, "T11 assert suppressed during shutdown");
     F_DbgSetShuttingDown(0);
 
-    /* --- T13: rotation --- */
+    /* --- T13: rotation ---
+       Deferred: rotation needs a separate subprocess because
+       F_DbgInit is idempotent and cannot switch the log file here. */
     {
-        const char *rotPath = "fpmdebug_rot.log";
+        const char *rotPath = "pmdebug_rot.log";
         F_DbgConfig rc2;
         remove(rotPath);
-        remove("fpmdebug_rot.log.0");
+        remove("pmdebug_rot.log.0");
         memset(&rc2, 0, sizeof(rc2));
         rc2.logfile      = rotPath;
         rc2.rotateNumber = 1;
-        /* F_DbgInit is idempotent — skip, use the current log.
-           Rotation needs a separate test in a subprocess. */
     }
 
     /* --- T15: runtime set levels --- */
@@ -344,7 +358,7 @@ static void RunInProcessTests(void)
     /* --- T17: F_DbgSetConfig switches the log file ---
        Old log keeps what it had; new writes go to the new file. */
     {
-        const char *newPath = "fpmdebug_test2.log";
+        const char *newPath = "pmdebug_test2.log";
         F_DbgConfig tmp;
 
         remove(newPath);
@@ -375,7 +389,10 @@ static void RunInProcessTests(void)
         F_DbgSetConfig(&cfg);
     }
 
-    /* --- T19: F_DbgCtxEnterf / F_DbgCtxExitf with a result --- */
+    /* --- T19: F_DbgCtxEnterf / F_DbgCtxExitf with a result ---
+       Same format as T10: "counter timestamp|<indent><descr>" for
+       enter, and "counter timestamp|<indent><descr> -> <result>"
+       for exit. */
     F_DbgSetLevels("ALL,7");
     {
         int c = F_DbgCtxEnterf(0, 0, "T19-ctx %d", 1);
@@ -383,10 +400,8 @@ static void RunInProcessTests(void)
         F_DbgCtxExitf(c, "ok");
     }
     ReadFile(logPath, buf, sizeof(buf));
-    Check(strstr(buf, "ctx: enter level 0: 'T19-ctx 1'") != NULL,
-          "T19 ctx enterf logged");
-    Check(strstr(buf, "ctx: exit level 0: 'T19-ctx 1 -> ok'") != NULL,
-          "T19 ctx exitf with result logged");
+    Check(strstr(buf, "|T19-ctx 1\n")       != NULL, "T19 ctx enterf logged");
+    Check(strstr(buf, "|T19-ctx 1 -> ok\n") != NULL, "T19 ctx exitf with result logged");
 
     /* --- T23: F_DbgCtxEnterf filtered by threshold ---
        level 7 with threshold 5 must return -1 and produce no log
@@ -406,7 +421,7 @@ static void RunInProcessTests(void)
 
 /* T14: multithreaded log.
    F_DbgInit is idempotent — a second call will not open a new log,
-   so write to the same fpmdebug_test.log as the other tests, and
+   so write to the same pmdebug_test.log as the other tests, and
    wait for the threads to finish via DosWaitThread. Counting is by
    occurrences of the substring "T14 tid=", independent of line
    breaks. */
@@ -428,7 +443,7 @@ static void ThreadBody(void *param)
  */
 static void RunThreadTest(void)
 {
-    const char *logPath = "fpmdebug_test.log";
+    const char *logPath = "pmdebug_test.log";
     static char buf[512 * 1024];
     int         tids[4];
     int         i, n, count = 0;
@@ -465,23 +480,23 @@ static void RunThreadTest(void)
  */
 static void RunRotationTest(void)
 {
-    const char *rotPath = "fpmdebug_rot.log";
+    const char *rotPath = "pmdebug_rot.log";
     F_DbgConfig cfg;
     F_DbgConfig tmp;
     char        pad[400];
     char        buf[8192];
 
     memset(&cfg, 0, sizeof(cfg));
-    cfg.logfile        = "fpmdebug_test.log";
+    cfg.logfile        = "pmdebug_test.log";
     cfg.thresholdLevel = 5;
 
     memset(pad, 'x', sizeof(pad) - 1);
     pad[sizeof(pad) - 1] = 0;
 
     remove(rotPath);
-    remove("fpmdebug_rot.log.0");
-    remove("fpmdebug_rot.log.1");
-    remove("fpmdebug_rot.log.2");
+    remove("pmdebug_rot.log.0");
+    remove("pmdebug_rot.log.1");
+    remove("pmdebug_rot.log.2");
 
     memcpy(&tmp, &cfg, sizeof(tmp));
     tmp.logfile      = rotPath;
@@ -492,8 +507,8 @@ static void RunRotationTest(void)
 
     F_DbgPrint(0, 0, "T22-rot %s", pad);
 
-    Check(FileExists("fpmdebug_rot.log.0"), "T22 rotation produced .0 file");
-    ReadFile("fpmdebug_rot.log.0", buf, sizeof(buf));
+    Check(FileExists("pmdebug_rot.log.0"), "T22 rotation produced .0 file");
+    ReadFile("pmdebug_rot.log.0", buf, sizeof(buf));
     Check(strstr(buf, "T22-rot") != NULL, "T22 rotated file contains message");
 }
 
@@ -522,41 +537,45 @@ if (argc >= 2) {
 
     RunInProcessTests();
 
-    remove("fpmdebug_child.log");
+    remove("pmdebug_child.log");
     RunChild(argv[0], "--fatal");
     {
         char buf[4096];
-        ReadFile("fpmdebug_child.log", buf, sizeof(buf));
+        ReadFile("pmdebug_child.log", buf, sizeof(buf));
         Check(strstr(buf, "FATAL: child fatal message") != NULL,
               "T8 FATAL message in child log");
     }
 
-    remove("fpmdebug_child.log");
+    remove("pmdebug_child.log");
     RunChild(argv[0], "--fatalf");
     {
         char buf[4096];
-        ReadFile("fpmdebug_child.log", buf, sizeof(buf));
+        ReadFile("pmdebug_child.log", buf, sizeof(buf));
         Check(strstr(buf, "FATAL: child: answer=42") != NULL,
               "T8b FATAL printf-formatted message");
     }
 
-    remove("fpmdebug_child.log");
+    remove("pmdebug_child.log");
     RunChild(argv[0], "--assert");
     {
         char buf[4096];
-        ReadFile("fpmdebug_child.log", buf, sizeof(buf));
+        ReadFile("pmdebug_child.log", buf, sizeof(buf));
         Check(strstr(buf, "assertion failed: file.c:42: \"expr\"") != NULL,
               "T12 assertion-failure logged in child");
     }
 
-    remove("fpmdebug_child.log");
+    remove("pmdebug_child.log");
     RunChild(argv[0], "--fatalctx");
     {
         char buf[4096];
-        ReadFile("fpmdebug_child.log", buf, sizeof(buf));
-        Check(strstr(buf, "ctx: enter level 0: 'T21-ctx'") != NULL,
+        const char *prelude;
+        const char *fatal;
+        ReadFile("pmdebug_child.log", buf, sizeof(buf));
+        prelude = strstr(buf, "|T21-ctx\n");
+        fatal   = strstr(buf, "FATAL: ctx fatal");
+        Check(prelude != NULL && fatal != NULL && prelude < fatal,
               "T21 ctx prelude before FATAL");
-        Check(strstr(buf, "FATAL: ctx fatal") != NULL,
+        Check(fatal != NULL,
               "T21 FATAL with ctx logged");
     }
 

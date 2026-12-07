@@ -1,11 +1,11 @@
-PROJECT = debugtest
+DIRS = test
+PROJECT = test_pmdebug
 DESCRIPTION = tests
 IMPORTS      =  F_DbgInit        PMDEBUG.1, &
                 F_DbgSetLevels   PMDEBUG.2, &
                 F_DbgRotate      PMDEBUG.3, &
                 F_DbgSetWireSink PMDEBUG.4, &
                 F_DbgPrint       PMDEBUG.5, &
-#                F_DbgTrace       PMDEBUG.6, &
                 F_DbgFatal       PMDEBUG.7, &
                 F_DbgFatalf      PMDEBUG.8, &
                 F_DbgAssert      PMDEBUG.9, &

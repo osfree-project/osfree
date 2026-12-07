@@ -533,9 +533,16 @@ void APIENTRY F_DbgFlush(void)
 
 /*! @brief Enter a debug context with formatted description and
     explicit section/level. Pushes the description onto this thread's
-    context stack and emits an "ctx: enter level N" line to all live
-    channels. If the level does not pass the section filter or the
-    process-wide threshold, no context is pushed.
+    context stack and emits a context-open line to all live channels.
+
+    The line is formatted as "counter timestamp|<indent><descr>",
+    where the indent is one space per nesting level (level 0 has no
+    leading space after '|', level 1 has one, and so on). Context
+    nesting is conveyed visually through the indent, not through a
+    textual prefix.
+
+    If the level does not pass the section filter or the process-wide
+    threshold, no context is pushed.
 
     Thread-safe.
 
@@ -589,9 +596,16 @@ int APIENTRY F_DbgCtxEnterf(int section, int level, const char *fmt, ...)
 }
 
 /*! @brief Leave a debug context, popping all levels above @p ctx.
-    Emits an "ctx: exit level N" line to all live channels; if @p fmt
-    is non-NULL and produces a non-empty string, it is appended after
-    the description ("... -> result"). Thread-safe.
+    Emits a context-close line to all live channels; if @p fmt is
+    non-NULL and produces a non-empty string, it is appended after
+    the description ("<descr> -> <result>").
+
+    The line is formatted as "counter timestamp|<indent><descr>" for
+    the no-result case and "counter timestamp|<indent><descr> ->
+    <result>" when a result is supplied. The indent is one space per
+    nesting level, matching F_DbgCtxEnterf.
+
+    Thread-safe.
 
     @param [in] ctx  Level returned by the matching F_DbgCtxEnterf, or
                      a lower value to unwind several nested contexts
@@ -748,7 +762,11 @@ static void DbgBeep(void)
     a second call while the first is logging is a no-op.
 
     If this thread has an active context, the whole stack is emitted
-    first as "ctx: enter level N" lines, then the FATAL line.
+    first as context-open lines, in the same
+    "counter timestamp|<indent><descr>" format used by
+    F_DbgCtxEnterf. The FATAL line then follows as
+    "counter timestamp|<indent>FATAL: <msg>", indented one level
+    deeper than the deepest context.
 
     @param [in] msg  Fatal error message. Must not be NULL. */
 void APIENTRY F_DbgFatal(const char *msg)

@@ -39,6 +39,9 @@
   typedef unsigned long MRESULT;
   typedef ULONG         COLOR;
 
+#define LOUSHORT(l) ((USHORT)((ULONG)l))
+#define HIUSHORT(l) ((USHORT)(((ULONG)(l) >> 16) & 0xffff))
+
   /* OS/2-compatible pointer to a generic procedure (for DosQueryProcAddr). */
   typedef void (*PFN)(void);
 
@@ -1976,6 +1979,8 @@ static inline APIRET DosCloseEventSem(HEV hev)
   #define WM_QUIT      0x002aUL
   #define WM_USER      0x1000UL
 
+#define CLR_FALSE        (-5)
+#define CLR_TRUE         (-4)
   #define CLR_BLACK       (-1L)
   #define CLR_BACKGROUND     0L
   #define CLR_BLUE           1L
@@ -2064,6 +2069,71 @@ static inline APIRET DosCloseEventSem(HEV hev)
   MRESULT APIENTRY WinDispatchMsg(HAB hab, PQMSG pqmsg);
   HPS   APIENTRY WinBeginPaint(HWND hwnd, HPS hps, PRECTL prcl);
   BOOL  APIENTRY WinEndPaint(HPS hps);
+
+/* ========================================================================= */
+/* === PMERR_* / ERRORID for the Win32 build of the GOCA orders tests ====== */
+/* ========================================================================= */
+
+/* F_gocaerr.h maps its GOCA_EC_* codes onto the OS/2 PM error numbers.
+   On OS/2 they come from the pmerr.h of the toolchain; the Win32 branch
+   has no OS/2 headers, so the codes live here.  Values verbatim from the
+   authentic pmerr.h (PM Programming Reference, GPI error section). */
+#define PMERR_OK                        0x0000
+#define PMERR_INV_PATH_ID               0x20AE
+#define PMERR_INV_IN_ELEMENT            0x2089
+#define PMERR_ELEMENT_INCOMPLETE        0x202A
+#define PMERR_ALREADY_IN_ELEMENT        0x2002
+#define PMERR_ALREADY_IN_PATH           0x2003
+#define PMERR_ALREADY_IN_AREA           0x2001
+#define PMERR_AREA_INCOMPLETE           0x2005
+#define PMERR_BASE_ERROR                0x2006
+#define PMERR_COORDINATE_OVERFLOW       0x2014
+#define PMERR_DYNAMIC_SEG_SEQ_ERROR     0x2028
+#define PMERR_FONT_NOT_LOADED           0x202F
+#define PMERR_INV_ANGLE_PARM            0x203F
+#define PMERR_INV_CHAR_ANGLE_ATTR       0x204B
+#define PMERR_INV_DRAW_CONTROL          0x2063
+#define PMERR_INV_IMAGE_DATA_LENGTH     0x2082
+#define PMERR_INV_IMAGE_FORMAT          0x2084
+#define PMERR_INV_IN_AREA               0x2085
+#define PMERR_INV_IN_IMAGE              0x208A
+#define PMERR_INV_LENGTH_OR_COUNT       0x2092
+#define PMERR_INV_MARKER_SET_ATTR       0x2099
+#define PMERR_INV_MARKER_SYMBOL_ATTR    0x209A
+#define PMERR_INV_IN_RETAIN_MODE        0x208C
+#define PMERR_INV_IN_SEG                0x208D
+#define PMERR_INV_IN_VECTOR_SYMBOL      0x208E
+#define PMERR_INV_MULTIPLIER            0x20A7
+#define PMERR_INV_ORDER_LENGTH          0x20AA
+#define PMERR_INV_PATTERN_ATTR          0x20B0
+#define PMERR_INV_PATTERN_SET_ATTR      0x20B2
+#define PMERR_INV_RESERVED_FIELD        0x20C1
+#define PMERR_INV_RESET_OPTIONS         0x20C2
+#define PMERR_INV_SEG_NAME              0x20C8
+#define PMERR_NOT_IN_AREA               0x20DD
+#define PMERR_PATH_LIMIT_EXCEEDED       0x20ED
+#define PMERR_PROLOG_ERROR              0x20F2
+#define PMERR_PROLOG_SEG_ATTR_NOT_SET   0x20F3
+#define PMERR_SEG_CALL_STACK_FULL       0x20FD
+#define PMERR_TRUNCATED_ORDER           0x2107
+#define PMERR_INV_IN_PATH               0x208B
+#define PMERR_UNSUPPORTED_ATTR_VALUE    0x210A
+
+/* ERRORID and its extractors; the macro bodies are the LOUSHORT/HIUSHORT
+   definitions of the OS/2 headers, spelled out because the Win32 branch
+   does not include os2def.h. */
+typedef ULONG ERRORID, *PERRORID;
+#define ERRORIDERROR(errid)     ((USHORT)((ULONG)(errid)))
+#define ERRORIDSEV(errid)       ((USHORT)(((ULONG)(errid) >> 16) & 0xffff))
+
+/* CharStringPos options the parser's GCHST handling reads.  Values per
+   pmgpi.h of the OS/2 toolkits (CHS_LEAVEPOS is documented in the PDRREF
+   as "Leave current position at the start of the string"). */
+#define CHS_OPAQUE      0x0001
+#define CHS_VECTOR      0x0002
+#define CHS_LEAVEPOS    0x0008
+#define CHS_UNDERSCORE 0x0200
+#define CHS_STRIKEOUT  0x0400
 
 #ifdef __cplusplus
   }

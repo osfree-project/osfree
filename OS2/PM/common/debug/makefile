@@ -3,6 +3,7 @@
 # (c) osFree project
 #
 
+DIRS = win32 test
 PROJECT      = pmdebug
 DESCRIPTION  = FreePM debug subsystem
 TARGET_CLASS = LIBRARY
