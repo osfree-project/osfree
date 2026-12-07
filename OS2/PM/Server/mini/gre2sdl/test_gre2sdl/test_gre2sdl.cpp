@@ -17,6 +17,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#define INCL_BASE
+#define INCL_PM
 #include "F_platform.h"
 #include "F_debug.h"
 

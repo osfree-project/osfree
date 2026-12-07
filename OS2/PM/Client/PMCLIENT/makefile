@@ -3,6 +3,8 @@
 # (c) osFree project
 #
 
+DIRS         = win32
+
 PROJECT      = pmclient
 DESCRIPTION  = FreePM client
 TARGET_CLASS = LIBRARY

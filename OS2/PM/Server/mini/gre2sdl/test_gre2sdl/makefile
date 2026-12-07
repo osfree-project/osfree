@@ -1,3 +1,4 @@
+DIRS = win32
 PROJECT = test_gre2sdl
 DESCRIPTION = tests
 IMPORTS      =  F_DbgInit        PMDEBUG.1, &

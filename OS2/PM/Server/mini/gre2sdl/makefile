@@ -2,6 +2,7 @@
 # A Makefile for gre2sdl.dll
 # (c) osFree project
 #
+DIRS = win32 test_gre2sdl
 
 PROJECT      = gre2sdl
 DESCRIPTION  = FreePM gre2sdl presentation driver
