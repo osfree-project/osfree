@@ -2575,6 +2575,215 @@ static LONG DoCallSegment(GOCA_CTX *c, const BYTE *p)
     return GOCA_OK;
 }
 
+/*!
+ * @brief Attribute mask for a GSIA (ATYPE, PTYPE) pair.
+ * Maps the GSIA attribute type (color, background color, mix,
+ * background mix) and primitive type (line, char, marker,
+ * pattern/area, image) to the corresponding bundle attribute
+ * mask (LBB_*, CBB_*, MBB_*, ABB_*, IBB_*).
+ * @param [in] uchAType  GSIA attribute type: GSIA_COLOR, GSIA_BCOLOR,
+ * GSIA_MIX or GSIA_BMIX.
+ * @param [in] uchPType  GSIA primitive type: GSIA_LINE, GSIA_CHAR,
+ * GSIA_MARKER, GSIA_PATTERN or GSIA_IMAGE.
+ * @return The single bundle attribute mask for the pair.
+ * @retval 0  ATYPE or PTYPE is out of the supported range.
+ */
+static USHORT GocaSiaAttrMask(UCHAR uchAType, UCHAR uchPType)
+{
+static const USHORT aColor[6]  = {0, LBB_COLOR,      CBB_COLOR,      MBB_COLOR,      ABB_COLOR,      IBB_COLOR};
+static const USHORT aBColor[6] = {0, LBB_BACK_COLOR,  CBB_BACK_COLOR,  MBB_BACK_COLOR,  ABB_BACK_COLOR,  IBB_BACK_COLOR};
+static const USHORT aMix[6]    = {0, LBB_MIX_MODE,    CBB_MIX_MODE,    MBB_MIX_MODE,    ABB_MIX_MODE,    IBB_MIX_MODE};
+static const USHORT aBMix[6]   = {0, LBB_BACK_MIX_MODE, CBB_BACK_MIX_MODE, MBB_BACK_MIX_MODE, ABB_BACK_MIX_MODE, IBB_BACK_MIX_MODE};
+if (uchPType < GSIA_LINE || uchPType > GSIA_IMAGE) return 0;
+switch (uchAType) {
+case GSIA_COLOR:  return aColor[uchPType];
+case GSIA_BCOLOR: return aBColor[uchPType];
+case GSIA_MIX:    return aMix[uchPType];
+case GSIA_BMIX:   return aBMix[uchPType];
+default:          return 0;
+}
+}
+/*!
+@brief GRE primitive type for a GSIA PTYPE.
+Maps the GSIA primitive type to the PRIM_* constant used by
+GreSetAttributes / GreGetAttributes. GSIA_PATTERN maps to
+PRIM_AREA: in GOCA the pattern attributes live in the area
+bundle.
+@param [in] uchPType  GSIA primitive type: GSIA_LINE, GSIA_CHAR,
+GSIA_MARKER, GSIA_PATTERN or GSIA_IMAGE.
+@return The PRIM_* value for the primitive type.
+@retval PRIM_LINE    GSIA_LINE.
+@retval PRIM_CHAR    GSIA_CHAR.
+@retval PRIM_MARKER  GSIA_MARKER.
+@retval PRIM_AREA    GSIA_PATTERN.
+@retval PRIM_IMAGE   GSIA_IMAGE.
+@retval 0            PTYPE is out of the supported range.
+*/
+static ULONG GocaSiaPrim(UCHAR uchPType)
+{
+switch (uchPType) {
+case GSIA_LINE:    return PRIM_LINE;
+case GSIA_CHAR:    return PRIM_CHAR;
+case GSIA_MARKER:  return PRIM_MARKER;
+case GSIA_PATTERN: return PRIM_AREA;
+case GSIA_IMAGE:   return PRIM_IMAGE;
+default:           return 0;
+}
+}
+/*!
+@brief GSIA (0x14) / GPSIA (0x54) Set Individual Attribute.
+Layout per os2tk45 pmgpi and pmord.h (ORDER_GSIA):
+(len, atype, ptype, flags, val)
+Sets exactly one attribute (color, background color, mix, or background
+mix) of exactly one primitive type (line, char, marker, pattern/area,
+image). flags bit 0 (0x80) DEFAULT selects the drawing default and VAL
+is ignored; bit 1 (0x40) SPEC marks VAL as a special colour value
+(colours only); bits 2-7 (0x3F) are reserved and must be zero.
+VAL is GINDATT: for ATYPE color/background color it is GINDEX3 (3 bytes,
+big-endian, direct colour-table index or special value); for ATYPE
+mix/background mix it is GUCHAR (1 byte, mix mode).
+Special colour values: GSIA_BLACK 1, GSIA_WHITE 2, GSIA_ONES 4,
+GSIA_ZEROES 5. 1 and 2 map to CLR_BLACK/CLR_WHITE (confirmed); 4 and 5
+map to CLR_TRUE/CLR_FALSE by the -n rule, pending the same confirmation
+as GSICOL.
+The drawing default is selected by placing the attribute mask in both
+flDefsMask and flAttrsMask; the bundle field is then not read by the
+engine.
+@param [in] c  GOCA context.
+@param [in] p  Pointer to the order.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK                    Order processed.
+@retval GOCA_EC_INVALID_LENGTH     Operand length incorrect for ATYPE.
+@retval GOCA_EC_RESERVED_NOT_ZERO  Reserved flag bits non-zero.
+@retval GOCA_EC_INVALID_ATTR_VALUE ATYPE or PTYPE out of range, or
+                                   unknown special value.
+*/
+static LONG DoSetIndividualAttribute(GOCA_CTX *c, const BYTE *p)
+{
+    UCHAR        uchAType, uchPType, fbFlags;
+    USHORT       usMask;
+    ULONG        ulPrim, ulVal;
+    ULONG        flDefs = 0UL;
+    LONG         lColorVal = 0;
+    USHORT       usMixVal = 0;
+    BOOL         bDefault, bSpecial;
+    LINEBUNDLE   lb;
+    CHARBUNDLE   cb;
+    MARKERBUNDLE mb;
+    AREABUNDLE   ab;
+    IMAGEBUNDLE  ib;
+    PBUNDLE      pbun;
+
+    GocaCallEnter("p=%p", p);
+
+    uchAType = p[2];
+    if (uchAType == GSIA_COLOR || uchAType == GSIA_BCOLOR) {
+        if (p[1] != 6u) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+    } else {
+        if (p[1] != 4u) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+    }
+
+    uchPType = p[3];
+    fbFlags  = p[4];
+
+    if ((fbFlags & 0x3Fu) != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    usMask = GocaSiaAttrMask(uchAType, uchPType);
+    ulPrim = GocaSiaPrim(uchPType);
+    if (usMask == 0 || ulPrim == 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_ATTR_VALUE);
+    }
+
+    bDefault = (fbFlags & GSIA_DEFAULT) != 0;
+    bSpecial = (fbFlags & GSIA_SPECIAL) != 0;
+
+    if (uchAType == GSIA_COLOR || uchAType == GSIA_BCOLOR) {
+        /* GINDEX3: 3 bytes, big-endian */
+        ulVal = ((ULONG)p[5] << 16) | ((ULONG)p[6] << 8) | (ULONG)p[7];
+        lColorVal = (LONG)ulVal;
+        if (bSpecial) {
+            switch (lColorVal) {
+            case GSIA_BLACK:  lColorVal = CLR_BLACK; break;
+            case GSIA_WHITE:  lColorVal = CLR_WHITE; break;
+            case GSIA_ONES:   lColorVal = CLR_TRUE;  break; /* -n rule, see GSICOL */
+            case GSIA_ZEROES: lColorVal = CLR_FALSE; break; /* -n rule, see GSICOL */
+            default:
+                GOCA_RETURN_ERROR(GOCA_EC_INVALID_ATTR_VALUE);
+            }
+        }
+    } else {
+        /* GUCHAR: 1 byte at p[5] */
+        ulVal = (ULONG)p[5];
+        usMixVal = (USHORT)p[5];
+    }
+
+    switch (uchPType) {
+    case GSIA_LINE:
+        switch (uchAType) {
+        case GSIA_COLOR:  lb.lColor        = bDefault ? 0 : lColorVal; break;
+        case GSIA_BCOLOR: lb.lBackColor    = bDefault ? 0 : lColorVal; break;
+        case GSIA_MIX:    lb.usMixMode     = bDefault ? 0 : usMixVal;  break;
+        case GSIA_BMIX:   lb.usBackMixMode = bDefault ? 0 : usMixVal;  break;
+        }
+        pbun = (PBUNDLE)&lb;
+        break;
+    case GSIA_CHAR:
+        switch (uchAType) {
+        case GSIA_COLOR:  cb.lColor        = bDefault ? 0 : lColorVal; break;
+        case GSIA_BCOLOR: cb.lBackColor    = bDefault ? 0 : lColorVal; break;
+        case GSIA_MIX:    cb.usMixMode     = bDefault ? 0 : usMixVal;  break;
+        case GSIA_BMIX:   cb.usBackMixMode = bDefault ? 0 : usMixVal;  break;
+        }
+        pbun = (PBUNDLE)&cb;
+        break;
+    case GSIA_MARKER:
+        switch (uchAType) {
+        case GSIA_COLOR:  mb.lColor        = bDefault ? 0 : lColorVal; break;
+        case GSIA_BCOLOR: mb.lBackColor    = bDefault ? 0 : lColorVal; break;
+        case GSIA_MIX:    mb.usMixMode     = bDefault ? 0 : usMixVal;  break;
+        case GSIA_BMIX:   mb.usBackMixMode = bDefault ? 0 : usMixVal;  break;
+        }
+        pbun = (PBUNDLE)&mb;
+        break;
+    case GSIA_PATTERN:
+        switch (uchAType) {
+        case GSIA_COLOR:  ab.lColor        = bDefault ? 0 : lColorVal; break;
+        case GSIA_BCOLOR: ab.lBackColor    = bDefault ? 0 : lColorVal; break;
+        case GSIA_MIX:    ab.usMixMode     = bDefault ? 0 : usMixVal;  break;
+        case GSIA_BMIX:   ab.usBackMixMode = bDefault ? 0 : usMixVal;  break;
+        }
+        pbun = (PBUNDLE)&ab;
+        break;
+    default: /* GSIA_IMAGE */
+        switch (uchAType) {
+        case GSIA_COLOR:  ib.lColor        = bDefault ? 0 : lColorVal; break;
+        case GSIA_BCOLOR: ib.lBackColor    = bDefault ? 0 : lColorVal; break;
+        case GSIA_MIX:    ib.usMixMode     = bDefault ? 0 : usMixVal;  break;
+        case GSIA_BMIX:   ib.usBackMixMode = bDefault ? 0 : usMixVal;  break;
+        }
+        pbun = (PBUNDLE)&ib;
+        break;
+    }
+
+    if (bDefault) {
+        flDefs = usMask;
+    }
+
+    GocaTrace(c, "[GOCA]   GSIA: atype=%u ptype=%u val=%06lX default=%u special=%u mask=%04X\n",
+              (unsigned)uchAType, (unsigned)uchPType, (unsigned long)ulVal,
+              (unsigned)bDefault, (unsigned)bSpecial, (unsigned)usMask);
+
+    GreSetAttributes(c->hdc, ulPrim, flDefs, usMask, pbun);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
 
 /* ======================================================================== */
 /*  Initialisation                                                          */
@@ -3447,6 +3656,25 @@ LONG GocaParseStream(GOCA_CTX *c)
                 break;
             }
 
+            case OCODE_GPSIA: {
+                USHORT usMask = GocaSiaAttrMask(p[2], p[3]);
+                USHORT usL = 0, usC = 0, usM = 0, usA = 0, usI = 0;
+                if (usMask == 0) { rc = GOCA_EC_INVALID_ATTR_VALUE; break; }
+                switch (p[3]) {
+                case GSIA_LINE:    usL = usMask; break;
+                case GSIA_CHAR:    usC = usMask; break;
+                case GSIA_MARKER:  usM = usMask; break;
+                case GSIA_PATTERN: usA = usMask; break;
+                case GSIA_IMAGE:   usI = usMask; break;
+                }
+                rc = GocaPushAttr(c, usL, usC, usM, usA, usI);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            }
+            case OCODE_GSIA:
+                rc = DoSetIndividualAttribute(c, p);
+                break;
+
             case OCODE_GBEL: {
                 LONG lElementType;
                 GocaCallEnter("GBEL");
@@ -3717,6 +3945,8 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GPSPRP:   return "GPSPRP";
         case OCODE_GPSCA:    return "GPSCA";
         case OCODE_GPSCH:    return "GPSCH";
+        case OCODE_GSIA:     return "GSIA";
+        case OCODE_GPSIA:    return "GPSIA";
         case OCODE_GSCE:     return "GSCE";
         case OCODE_GSCBE:    return "GSCBE";
         case OCODE_GPSCBE:   return "GPSCBE";
