@@ -4,7 +4,7 @@
 #
 
 PROJECT      = goca
-DESCRIPTION  = FreePM goca engine
+DESCRIPTION  = FreePM GOCA engine
 TARGET_CLASS = LIBRARY
 
 !ifndef TARGETBLD

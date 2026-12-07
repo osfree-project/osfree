@@ -1572,9 +1572,8 @@ static LONG DoBeginImage(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     /* Read origin for GBIMG */
     if (bGiven) {
         /* GBIMG: LENGTH=10, (XPOS, YPOS, FORMAT, RES, WIDTH, HEIGHT) */
-        if (len != 10) {
+        if (len != 2u * (ULONG)c->coordSize + 6u)
             GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
-        }
         ptlOrigin = PtsToPtl(c, p + off);
         off += 2u * (ULONG)c->coordSize;
     } else {
@@ -2705,18 +2704,28 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSCOL: {
                 COLOR clr = (COLOR)p[1];
+                ULONG flDefsL = 0UL, flDefsC = 0UL, flDefsM = 0UL;
+                ULONG flDefsA = 0UL, flDefsI = 0UL;
                 LINEBUNDLE   lb;
                 CHARBUNDLE   cb;
                 MARKERBUNDLE mb;
                 AREABUNDLE   ab;
                 IMAGEBUNDLE  ib;
                 GocaCallEnter("GSCOL color=%u", (unsigned)clr);
+                if (clr == 0) {
+                    /* X'00' = drawing default: bit in both masks */
+                    flDefsL = LBB_COLOR;
+                    flDefsC = CBB_COLOR;
+                    flDefsM = MBB_COLOR;
+                    flDefsA = ABB_COLOR;
+                    flDefsI = IBB_COLOR;
+                };
                 lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = (LONG)clr;
-                GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_COLOR, (PBUNDLE)&lb);
-                GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
-                GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_COLOR, (PBUNDLE)&mb);
-                GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_COLOR, (PBUNDLE)&ab);
-                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_COLOR, (PBUNDLE)&ib);
+                GreSetAttributes(c->hdc, PRIM_LINE,   flDefsL, LBB_COLOR, (PBUNDLE)&lb);
+                GreSetAttributes(c->hdc, PRIM_CHAR,   flDefsC, CBB_COLOR, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_MARKER, flDefsM, MBB_COLOR, (PBUNDLE)&mb);
+                GreSetAttributes(c->hdc, PRIM_AREA,   flDefsA, ABB_COLOR, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  flDefsI, IBB_COLOR, (PBUNDLE)&ib);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -2729,6 +2738,8 @@ LONG GocaParseStream(GOCA_CTX *c)
             case OCODE_GSECOL: {
                 USHORT raw;
                 COLOR  clr;
+                ULONG  flDefsL = 0UL, flDefsC = 0UL, flDefsM = 0UL;
+                ULONG  flDefsA = 0UL, flDefsI = 0UL;
                 LINEBUNDLE   lb;
                 CHARBUNDLE   cb;
                 MARKERBUNDLE mb;
@@ -2738,12 +2749,22 @@ LONG GocaParseStream(GOCA_CTX *c)
                 raw = GocaGetU16(p + 2);
                 GocaCallEnter("GSECOL color=%04X", (unsigned)raw);
                 clr = (COLOR)raw;
-                lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = (LONG)clr;
-                GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_COLOR, (PBUNDLE)&lb);
-                GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_COLOR, (PBUNDLE)&cb);
-                GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_COLOR, (PBUNDLE)&mb);
-                GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_COLOR, (PBUNDLE)&ab);
-                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_COLOR, (PBUNDLE)&ib);
+                if (raw == SECOL_DEFAULT0 || raw == SECOL_DEFAULT1) {
+                    /* X'0000' / X'FF00' = drawing default: bit in both masks */
+                    flDefsL = LBB_COLOR;
+                    flDefsC = CBB_COLOR;
+                    flDefsM = MBB_COLOR;
+                    flDefsA = ABB_COLOR;
+                    flDefsI = IBB_COLOR;
+                    lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = 0;
+                } else {
+                    lb.lColor = cb.lColor = mb.lColor = ab.lColor = ib.lColor = (LONG)clr;
+                }
+                GreSetAttributes(c->hdc, PRIM_LINE,   flDefsL, LBB_COLOR, (PBUNDLE)&lb);
+                GreSetAttributes(c->hdc, PRIM_CHAR,   flDefsC, CBB_COLOR, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_MARKER, flDefsM, MBB_COLOR, (PBUNDLE)&mb);
+                GreSetAttributes(c->hdc, PRIM_AREA,   flDefsA, ABB_COLOR, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  flDefsI, IBB_COLOR, (PBUNDLE)&ib);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -2796,6 +2817,8 @@ LONG GocaParseStream(GOCA_CTX *c)
                 if (rc != GOCA_OK) break;
                 /* fall through */
             case OCODE_GSMX: {
+                ULONG  flDefsL = 0UL, flDefsC = 0UL, flDefsM = 0UL;
+                ULONG  flDefsA = 0UL, flDefsI = 0UL;
                 LINEBUNDLE   lb;
                 CHARBUNDLE   cb;
                 IMAGEBUNDLE  ib;
@@ -2804,13 +2827,21 @@ LONG GocaParseStream(GOCA_CTX *c)
                 GocaCallEnter("GSMX mix=%u", (unsigned)p[1]);
                 /* Five foreground mix attributes: line, character, image,
                    marker, pattern (AFPC, "Set Mix"). */
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit in both masks */
+                    flDefsL = LBB_MIX_MODE;
+                    flDefsC = CBB_MIX_MODE;
+                    flDefsI = IBB_MIX_MODE;
+                    flDefsM = MBB_MIX_MODE;
+                    flDefsA = ABB_MIX_MODE;
+                }
                 lb.usMixMode = cb.usMixMode = ib.usMixMode =
                 mb.usMixMode = ab.usMixMode = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_LINE,   0UL, LBB_MIX_MODE, (PBUNDLE)&lb);
-                GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_MIX_MODE, (PBUNDLE)&cb);
-                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_MIX_MODE, (PBUNDLE)&ib);
-                GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_MIX_MODE, (PBUNDLE)&mb);
-                GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_MIX_MODE, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_LINE,   flDefsL, LBB_MIX_MODE, (PBUNDLE)&lb);
+                GreSetAttributes(c->hdc, PRIM_CHAR,   flDefsC, CBB_MIX_MODE, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  flDefsI, IBB_MIX_MODE, (PBUNDLE)&ib);
+                GreSetAttributes(c->hdc, PRIM_MARKER, flDefsM, MBB_MIX_MODE, (PBUNDLE)&mb);
+                GreSetAttributes(c->hdc, PRIM_AREA,   flDefsA, ABB_MIX_MODE, (PBUNDLE)&ab);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -2822,6 +2853,7 @@ LONG GocaParseStream(GOCA_CTX *c)
                 if (rc != GOCA_OK) break;
                 /* fall through */
             case OCODE_GSBMX: {
+                ULONG  flDefsC = 0UL, flDefsM = 0UL, flDefsA = 0UL, flDefsI = 0UL;
                 CHARBUNDLE   cb;
                 IMAGEBUNDLE  ib;
                 MARKERBUNDLE mb;
@@ -2830,12 +2862,19 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* Four background mix attributes: character, image, marker,
                    pattern. The line primitive has no background, so the line
                    bundle is not affected (AFPC p. 132). */
+                if (p[1] == 0) {
+                    /* X'00' = drawing default: bit in both masks */
+                    flDefsC = CBB_BACK_MIX_MODE;
+                    flDefsI = IBB_BACK_MIX_MODE;
+                    flDefsM = MBB_BACK_MIX_MODE;
+                    flDefsA = ABB_BACK_MIX_MODE;
+                }
                 cb.usBackMixMode = ib.usBackMixMode =
                 mb.usBackMixMode = ab.usBackMixMode = (USHORT)p[1];
-                GreSetAttributes(c->hdc, PRIM_CHAR,   0UL, CBB_BACK_MIX_MODE, (PBUNDLE)&cb);
-                GreSetAttributes(c->hdc, PRIM_IMAGE,  0UL, IBB_BACK_MIX_MODE, (PBUNDLE)&ib);
-                GreSetAttributes(c->hdc, PRIM_MARKER, 0UL, MBB_BACK_MIX_MODE, (PBUNDLE)&mb);
-                GreSetAttributes(c->hdc, PRIM_AREA,   0UL, ABB_BACK_MIX_MODE, (PBUNDLE)&ab);
+                GreSetAttributes(c->hdc, PRIM_CHAR,   flDefsC, CBB_BACK_MIX_MODE, (PBUNDLE)&cb);
+                GreSetAttributes(c->hdc, PRIM_IMAGE,  flDefsI, IBB_BACK_MIX_MODE, (PBUNDLE)&ib);
+                GreSetAttributes(c->hdc, PRIM_MARKER, flDefsM, MBB_BACK_MIX_MODE, (PBUNDLE)&mb);
+                GreSetAttributes(c->hdc, PRIM_AREA,   flDefsA, ABB_BACK_MIX_MODE, (PBUNDLE)&ab);
                 GocaCallResult("GOCA_OK");
                 break;
             }
@@ -3084,9 +3123,16 @@ LONG GocaParseStream(GOCA_CTX *c)
                 /* fall through */
             case OCODE_GSCR: {
                 CHARBUNDLE cb;
-                GocaCallEnter("GSCR prec=%u", (unsigned)(p[1] & GSCR_PRECISION));
-                cb.usPrecision = (USHORT)(p[1] & GSCR_PRECISION);
-                GreSetAttributes(c->hdc, PRIM_CHAR, 0UL, CBB_MODE, (PBUNDLE)&cb);
+                ULONG flDefs = 0UL;
+                UCHAR uchPrec = p[1] & GSCR_PRECISION;
+                GocaCallEnter("GSCR prec=%u", (unsigned)uchPrec);
+                if (uchPrec == 0) {
+                    /* X'00' = drawing default: bit must be in both masks */
+                    flDefs = CBB_MODE;
+                } else {
+                    cb.usPrecision = (USHORT)uchPrec;
+                }
+                GreSetAttributes(c->hdc, PRIM_CHAR, flDefs, CBB_MODE, (PBUNDLE)&cb);
                 GocaCallResult("GOCA_OK");
                 break;
             }
