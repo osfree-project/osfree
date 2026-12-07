@@ -1,3 +1,4 @@
+DIRS = win32
 PROJECT = test_pmpipe
 DESCRIPTION = tests
 IMPORTS = Fc_TrnConnect PMPIPE.1,              &

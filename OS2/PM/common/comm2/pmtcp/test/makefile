@@ -1,3 +1,4 @@
+DIRS = win32
 PROJECT = test_pmtcp
 DESCRIPTION = tests
 IMPORTS = Fc_TrnConnect PMTCP.1,              &

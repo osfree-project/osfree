@@ -6,7 +6,7 @@
 # A Makefile for pmshm.dll
 # (c) osFree project
 #
-
+DIRS = win32 test
 PROJECT      = pmshm
 DESCRIPTION  = FreePM Shared Memory communication backend
 TARGET_CLASS = LIBRARY

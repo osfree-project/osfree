@@ -6,7 +6,7 @@
 # A Makefile for pmclient.dll
 # (c) osFree project
 #
-
+DIRS = win32 test
 PROJECT      = pmtcp
 DESCRIPTION  = FreePM TCP communication backend
 TARGET_CLASS = LIBRARY

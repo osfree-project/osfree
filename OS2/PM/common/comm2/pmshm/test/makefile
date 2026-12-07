@@ -1,3 +1,4 @@
+DIRS = win32
 PROJECT = test_pmshm
 DESCRIPTION = tests
 IMPORTS = Fc_TrnConnect PMSHM.1,              &

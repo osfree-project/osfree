@@ -6,7 +6,7 @@
 # A Makefile for pmpipe.dll
 # (c) osFree project
 #
-
+DIRS = win32 test
 PROJECT      = pmpipe
 DESCRIPTION  = FreePM PIPE communication backend
 TARGET_CLASS = LIBRARY
