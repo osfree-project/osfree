@@ -53,8 +53,8 @@ typedef struct _GPI_PS {
     BOOL     inUse;      /*!< Slot occupied.                              */
     HPS      hps;        /*!< Handle used as map key.                     */
     ULONG    flOptions;  /*!< Last flOptions from GpiCreatePS/GpiSetPS.   */
-    SIZEL    szlPS;       /* NEW: for GpiQueryPS, both sides */
-    GOCA_CTX goca;       /*!< GOCA context (geometric parameters size, endian, caches).  */
+    SIZEL    szlPS;      /*!< for GpiQueryPS, both sides */
+    GPS      goca;       /*!< GOCA context (geometric parameters size, endian, caches).  */
 
 #ifdef GPI_SERVER
     ULONG    m_hHab;       /*!< Back-ref to Fs_Hab */

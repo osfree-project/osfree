@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GSCS (Set Character Set, 2-byte). */
-static inline LONG GocaEmitSetCharSet(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lSet)
+static inline LONG GocaEmitSetCharSet(GPS *c, PBYTE buf, ULONG cb, LONG lSet)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSCS;
@@ -17,7 +17,7 @@ static inline LONG GocaEmitSetCharSet(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lSe
 }
 
 /*! @brief Emit GSCD (Set Character Direction, 2-byte). */
-static inline LONG GocaEmitSetCharDirection(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lDir)
+static inline LONG GocaEmitSetCharDirection(GPS *c, PBYTE buf, ULONG cb, LONG lDir)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSCD;
@@ -26,7 +26,7 @@ static inline LONG GocaEmitSetCharDirection(GOCA_CTX *c, PBYTE buf, ULONG cb, LO
 }
 
 /*! @brief Emit GSCR (Set Character Precision, 2-byte). */
-static inline LONG GocaEmitSetCharPrecision(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lPrecision)
+static inline LONG GocaEmitSetCharPrecision(GPS *c, PBYTE buf, ULONG cb, LONG lPrecision)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSCR;
@@ -38,7 +38,7 @@ static inline LONG GocaEmitSetCharPrecision(GOCA_CTX *c, PBYTE buf, ULONG cb, LO
  * @brief Emit GSCC (Set Character Cell, long).
  * Layout: cxInt (S16), cyInt (S16), cxFrac (U16), cyFrac (U16), flags, reserved.
  */
-static inline LONG GocaEmitSetCharCell(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitSetCharCell(GPS *c, PBYTE buf, ULONG cb,
                                         LONG cxInt, LONG cyInt,
                                         USHORT cxFrac, USHORT cyFrac, UCHAR flags)
 {
@@ -55,7 +55,7 @@ static inline LONG GocaEmitSetCharCell(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GSCA (Set Character Angle, long) — gradient (dx,dy). */
-static inline LONG GocaEmitSetCharAngle(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptlAngle)
+static inline LONG GocaEmitSetCharAngle(GPS *c, PBYTE buf, ULONG cb, POINTL ptlAngle)
 {
     ULONG pointSize, need, pos = 2;
 
@@ -72,7 +72,7 @@ static inline LONG GocaEmitSetCharAngle(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL
 }
 
 /*! @brief Emit GSCH (Set Character Shear, long) — shear (x,y). */
-static inline LONG GocaEmitSetCharShear(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptlShear)
+static inline LONG GocaEmitSetCharShear(GPS *c, PBYTE buf, ULONG cb, POINTL ptlShear)
 {
     ULONG pointSize, need, pos = 2;
 

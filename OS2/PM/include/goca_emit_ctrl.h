@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GCOMT (Comment, long). */
-static inline LONG GocaEmitComment(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitComment(GPS *c, PBYTE buf, ULONG cb,
                                     LONG lLength, const void *pvData)
 {
     ULONG need;
@@ -27,7 +27,7 @@ static inline LONG GocaEmitComment(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GSPIK (Set Pick Identifier, long, 4-byte id). */
-static inline LONG GocaEmitSetPickId(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lPickId)
+static inline LONG GocaEmitSetPickId(GPS *c, PBYTE buf, ULONG cb, LONG lPickId)
 {
     if (!c || !buf || cb < 6) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSPIK;

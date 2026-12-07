@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GSLT (Set Line Type, 2-byte). */
-static inline LONG GocaEmitSetLineType(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lType)
+static inline LONG GocaEmitSetLineType(GPS *c, PBYTE buf, ULONG cb, LONG lType)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSLT;
@@ -20,7 +20,7 @@ static inline LONG GocaEmitSetLineType(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lT
  * @brief Emit GSLW (2-byte) when fractional part is zero, otherwise GSFLW (long).
  * @param [in] fxWidth FIXED line width.
  */
-static inline LONG GocaEmitSetLineWidth(GOCA_CTX *c, PBYTE buf, ULONG cb, FIXED fxWidth)
+static inline LONG GocaEmitSetLineWidth(GPS *c, PBYTE buf, ULONG cb, FIXED fxWidth)
 {
     SHORT  intPart;
     USHORT fracPart;
@@ -48,7 +48,7 @@ static inline LONG GocaEmitSetLineWidth(GOCA_CTX *c, PBYTE buf, ULONG cb, FIXED 
 }
 
 /*! @brief Emit GSLW with integer geometric width. */
-static inline LONG GocaEmitSetLineWidthGeom(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lGeomWidth)
+static inline LONG GocaEmitSetLineWidthGeom(GPS *c, PBYTE buf, ULONG cb, LONG lGeomWidth)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSLW;
@@ -57,7 +57,7 @@ static inline LONG GocaEmitSetLineWidthGeom(GOCA_CTX *c, PBYTE buf, ULONG cb, LO
 }
 
 /*! @brief Emit GSLE (Set Line End, 2-byte). */
-static inline LONG GocaEmitSetLineEnd(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lEnd)
+static inline LONG GocaEmitSetLineEnd(GPS *c, PBYTE buf, ULONG cb, LONG lEnd)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSLE;
@@ -66,7 +66,7 @@ static inline LONG GocaEmitSetLineEnd(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lEn
 }
 
 /*! @brief Emit GSLJ (Set Line Join, 2-byte). */
-static inline LONG GocaEmitSetLineJoin(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lJoin)
+static inline LONG GocaEmitSetLineJoin(GPS *c, PBYTE buf, ULONG cb, LONG lJoin)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSLJ;

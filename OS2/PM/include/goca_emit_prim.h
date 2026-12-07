@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GSCP (Set Current Position, long). */
-static inline LONG GocaEmitMove(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
+static inline LONG GocaEmitMove(GPS *c, PBYTE buf, ULONG cb, POINTL ptl)
 {
     ULONG pointSize, need, pos = 2;
 
@@ -25,7 +25,7 @@ static inline LONG GocaEmitMove(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
 }
 
 /*! @brief Emit GCLINE (Line at Current Position, long, single endpoint). */
-static inline LONG GocaEmitLine(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
+static inline LONG GocaEmitLine(GPS *c, PBYTE buf, ULONG cb, POINTL ptl)
 {
     ULONG pointSize, need, pos = 2;
 
@@ -42,7 +42,7 @@ static inline LONG GocaEmitLine(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
 }
 
 /*! @brief Emit GCLINE (multi-point polyline). buf == NULL queries size. */
-static inline LONG GocaEmitPolyLine(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitPolyLine(GPS *c, PBYTE buf, ULONG cb,
                                      LONG lCount, PPOINTL aptl)
 {
     ULONG pointSize, need, pos = 2;
@@ -72,7 +72,7 @@ static inline LONG GocaEmitPolyLine(GOCA_CTX *c, PBYTE buf, ULONG cb,
  *       parser; keep them in sync if the parser is updated to pmord.h
  *       GCBOX_BOUNDARY (0x20) / GCBOX_FILL (0x40).
  */
-static inline LONG GocaEmitBox(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitBox(GPS *c, PBYTE buf, ULONG cb,
                                 LONG lControl, POINTL ptl,
                                 LONG lHRound, LONG lVRound)
 {
@@ -105,7 +105,7 @@ static inline LONG GocaEmitBox(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GCMRK (single marker at current position, long). */
-static inline LONG GocaEmitMarker(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
+static inline LONG GocaEmitMarker(GPS *c, PBYTE buf, ULONG cb, POINTL ptl)
 {
     ULONG pointSize, need, pos = 2;
 
@@ -122,7 +122,7 @@ static inline LONG GocaEmitMarker(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
 }
 
 /*! @brief Emit GCMRK for a multi-point marker set. buf == NULL queries size. */
-static inline LONG GocaEmitPolyMarker(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitPolyMarker(GPS *c, PBYTE buf, ULONG cb,
                                        LONG lCount, PPOINTL aptl)
 {
     ULONG pointSize, need, pos = 2;

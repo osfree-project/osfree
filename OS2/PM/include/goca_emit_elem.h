@@ -20,7 +20,7 @@ extern "C" {
  * @param [in] pszDesc  NUL-terminated description; NULL means none.
  * @return Bytes written, or GPI_ALTERROR on error.
  */
-static inline LONG GocaEmitBeginElement(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitBeginElement(GPS *c, PBYTE buf, ULONG cb,
                                         LONG lType, const char *pszDesc)
 {
     ULONG cch = 0;
@@ -41,7 +41,7 @@ static inline LONG GocaEmitBeginElement(GOCA_CTX *c, PBYTE buf, ULONG cb,
 /*!
  * @brief Emit GEEL (End Element, fixed 2-byte).
  */
-static inline LONG GocaEmitEndElement(GOCA_CTX *c, PBYTE buf, ULONG cb)
+static inline LONG GocaEmitEndElement(GPS *c, PBYTE buf, ULONG cb)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GEEL;
@@ -54,7 +54,7 @@ static inline LONG GocaEmitEndElement(GOCA_CTX *c, PBYTE buf, ULONG cb)
  *
  * Layout: LEN = 4, LDATA (GLONG).
  */
-static inline LONG GocaEmitLabel(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lLabel)
+static inline LONG GocaEmitLabel(GPS *c, PBYTE buf, ULONG cb, LONG lLabel)
 {
     if (!c || !buf || cb < 6) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GLABL;

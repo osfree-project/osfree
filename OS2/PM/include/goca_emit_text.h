@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GCCHST (Char String at Current Position, long). */
-static inline LONG GocaEmitCharString(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitCharString(GPS *c, PBYTE buf, ULONG cb,
                                        LONG lCount, const char *pchString)
 {
     ULONG need;
@@ -27,7 +27,7 @@ static inline LONG GocaEmitCharString(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GCHST (Char String at Given Position, long). */
-static inline LONG GocaEmitCharStringAt(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitCharStringAt(GPS *c, PBYTE buf, ULONG cb,
                                          POINTL ptl, LONG lCount, const char *pchString)
 {
     ULONG pointSize, need, pos = 2;

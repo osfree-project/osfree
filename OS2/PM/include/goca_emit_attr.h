@@ -11,7 +11,7 @@ extern "C" {
  * @brief Emit GSCOL (0..255) or GSECOL (256..0xFFFF).
  * @return bytes written, or -1 on error.
  */
-static inline LONG GocaEmitSetColor(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lColor)
+static inline LONG GocaEmitSetColor(GPS *c, PBYTE buf, ULONG cb, LONG lColor)
 {
     if (!c || lColor < 0) return (LONG)GPI_ALTERROR;
 
@@ -32,7 +32,7 @@ static inline LONG GocaEmitSetColor(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lColo
 }
 
 /*! @brief Emit GSBCOL (Set Background Color, long order). */
-static inline LONG GocaEmitSetBackColor(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lColor)
+static inline LONG GocaEmitSetBackColor(GPS *c, PBYTE buf, ULONG cb, LONG lColor)
 {
     if (!c || !buf || cb < 4) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSBCOL;
@@ -42,7 +42,7 @@ static inline LONG GocaEmitSetBackColor(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG l
 }
 
 /*! @brief Emit GSMX (Set Mix, 2-byte). */
-static inline LONG GocaEmitSetMix(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lMix)
+static inline LONG GocaEmitSetMix(GPS *c, PBYTE buf, ULONG cb, LONG lMix)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSMX;
@@ -51,7 +51,7 @@ static inline LONG GocaEmitSetMix(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lMix)
 }
 
 /*! @brief Emit GSBMX (Set Background Mix, 2-byte). */
-static inline LONG GocaEmitSetBackMix(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lMix)
+static inline LONG GocaEmitSetBackMix(GPS *c, PBYTE buf, ULONG cb, LONG lMix)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSBMX;

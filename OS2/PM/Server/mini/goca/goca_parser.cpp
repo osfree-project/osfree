@@ -83,12 +83,10 @@
  * @param [in] fmt  printf-style format string.
  * @param [in] ...  Arguments for the format string.
  */
-static void GocaTrace(GOCA_CTX *c, const char *fmt, ...)
+static void GocaTrace(const char *fmt, ...)
 {
     va_list args;
     char    buf[1024];
-
-    (void)c;
 
     va_start(args, fmt);
     vsnprintf(buf, sizeof(buf), fmt, args);
@@ -157,7 +155,7 @@ static void GocaTrace(GOCA_CTX *c, const char *fmt, ...)
  * @param [in] c  GOCA context (hab).
  * @return The posted error code, never GOCA_OK.
  */
-static LONG GocaGreError(GOCA_CTX *c)
+static LONG GocaGreError(GPS *c)
 {
     ERRORID errid;
     USHORT  usErr;
@@ -165,7 +163,7 @@ static LONG GocaGreError(GOCA_CTX *c)
     errid = WinGetLastError(c->hab);
     usErr = ERRORIDERROR(errid);
 
-    GocaTrace(c, "[GOCA]   GRE failure: PMERR=%04X severity=%u\n",
+    GocaTrace("[GOCA]   GRE failure: PMERR=%04X severity=%u\n",
               (unsigned)usErr, (unsigned)ERRORIDSEV(errid));
 
     if (usErr == PMERR_OK) {
@@ -184,7 +182,7 @@ static LONG GocaGreError(GOCA_CTX *c)
  * @param [in] p  Pointer to the first byte of the packed point.
  * @return The converted point.
  */
-static POINTL PtsToPtl(GOCA_CTX *c, const BYTE *p)
+static POINTL PtsToPtl(GPS *c, const BYTE *p)
 {
     POINTL pt;
     pt.x = GocaGetCoord(c, p);
@@ -216,7 +214,7 @@ static POINTL PtsToPtl(GOCA_CTX *c, const BYTE *p)
  * @param [in]  nPts   Number of points to convert.
  * @param [out] pptl   Destination array of at least nPts elements.
  */
-static void FillPtlArray(GOCA_CTX *c, const BYTE *pData, ULONG nPts, PPOINTL pptl)
+static void FillPtlArray(GPS *c, const BYTE *pData, ULONG nPts, PPOINTL pptl)
 {
     ULONG ptSize, i;
 
@@ -240,7 +238,7 @@ static void FillPtlArray(GOCA_CTX *c, const BYTE *pData, ULONG nPts, PPOINTL ppt
  * @return Pointer to the reserved entry, or NULL when the stack is full.
  * @retval NULL  Stack depth limit reached (GOCA_STACK_DEPTH).
  */
-static GOCA_STACK_ENTRY *GocaStackPush(GOCA_CTX *c)
+static GOCA_STACK_ENTRY *GocaStackPush(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
 
@@ -267,7 +265,7 @@ type it affects, so one Pop restores all of them.
 @retval GOCA_OK                 Attributes saved.
 @retval GOCA_EC_STACK_OVERFLOW  Stack depth limit reached.
 */
-static LONG GocaPushAttr(GOCA_CTX *c, USHORT usLine, USHORT usChar,
+static LONG GocaPushAttr(GPS *c, USHORT usLine, USHORT usChar,
                          USHORT usMarker, USHORT usArea, USHORT usImage)
 {
     GOCA_STACK_ENTRY *e;
@@ -327,7 +325,7 @@ static LONG GocaPushAttr(GOCA_CTX *c, USHORT usLine, USHORT usChar,
 @retval GOCA_OK                 Position saved.
 @retval GOCA_EC_STACK_OVERFLOW  Stack depth limit reached.
 */
-static LONG GocaPushCurPos(GOCA_CTX *c)
+static LONG GocaPushCurPos(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
 
@@ -356,7 +354,7 @@ attribute, but they share the attribute stack.
 @retval GOCA_OK                 Parameters saved.
 @retval GOCA_EC_STACK_OVERFLOW  Stack depth limit reached.
 */
-static LONG GocaPushArcParams(GOCA_CTX *c)
+static LONG GocaPushArcParams(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
 
@@ -386,7 +384,7 @@ order restores one entry; a count is expressed by repeating the order.
 @return GOCA_OK.
 @retval GOCA_OK  Entry restored, or the stack was empty.
 */
-static LONG GocaPop(GOCA_CTX *c)
+static LONG GocaPop(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
 
@@ -462,7 +460,7 @@ static LONG GocaPop(GOCA_CTX *c)
  * @retval GOCA_EC_INVALID_LENGTH Declared length not equal to two
  *                                geometric parameters.
  */
-static LONG DoGSCP(GOCA_CTX *c, const BYTE *p)
+static LONG DoGSCP(GPS *c, const BYTE *p)
 {
     POINTL pt;
 
@@ -472,7 +470,7 @@ static LONG DoGSCP(GOCA_CTX *c, const BYTE *p)
         GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
     }
     pt = PtsToPtl(c, p + 2);
-    GocaTrace(c, "[GOCA]   GSCP: pos=(%ld,%ld)\n",
+    GocaTrace("[GOCA]   GSCP: pos=(%ld,%ld)\n",
               (long)pt.x, (long)pt.y);
     GreSetCurrentPosition(c->hdc, &pt);
 
@@ -494,7 +492,7 @@ static LONG DoGSCP(GOCA_CTX *c, const BYTE *p)
  * @retval GOCA_OK                Order processed.
  * @retval GOCA_EC_INVALID_LENGTH Operand length inconsistent with point size.
  */
-static LONG DoLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoLine(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG  len, nPts;
     POINTL aptl[GOCA_MAX_POINTS];
@@ -544,7 +542,7 @@ static LONG DoLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @retval GOCA_EC_INVALID_LENGTH Operand length inconsistent with point size,
  *                                or GMRK without points.
  */
-static LONG DoMark(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoMark(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG  len, nPts;
     POINTL aptl[GOCA_MAX_POINTS];
@@ -591,7 +589,7 @@ static LONG DoMark(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  *
  * @see AFP GOCA Reference, "Relative Line (GRLINE, GCRLINE) Orders", p. 127.
  */
-static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoRelativeLine(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG  len, nPts, i;
     POINTL aptl[GOCA_MAX_POINTS];
@@ -633,7 +631,7 @@ static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
         aptl[i].y = y;
     }
 
-    GocaTrace(c, "[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
+    GocaTrace("[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
               bGiven ? "GRLINE" : "GCRLINE", (unsigned)nPts,
               (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
               (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
@@ -662,7 +660,7 @@ static LONG DoRelativeLine(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @see AFP GOCA Reference, "Character String (GCHST, GCCHST) Orders", p. 92.
  * @see EDM2, "GreCharStringPos".
  */
-static LONG DoCharString(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoCharString(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG       len, cch;
     POINTL      ptStart ={0, 0};
@@ -693,7 +691,7 @@ static LONG DoCharString(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
         cch     = len;
     }
 
-    GocaTrace(c, "[GOCA]   %s: %u chars\n",
+    GocaTrace("[GOCA]   %s: %u chars\n",
               bGiven ? "GCHST" : "GCCHST", (unsigned)cch);
 
 
@@ -725,7 +723,7 @@ static LONG DoCharString(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @retval GOCA_OK                Order processed.
  * @retval GOCA_EC_INVALID_LENGTH Operand length outside the valid set.
  */
-static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoBox(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG     len, off, rem;
     UCHAR     fbFlags;
@@ -759,7 +757,7 @@ static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
         ptFirst = PtsToPtl(c, p + off);
         GreSetCurrentPosition(c->hdc, &ptFirst);
         off += pointSize;
-        GocaTrace(c, "[GOCA]   (%ld,%ld)\n", (long)ptFirst.x, (long)ptFirst.y);
+        GocaTrace("[GOCA]   (%ld,%ld)\n", (long)ptFirst.x, (long)ptFirst.y);
     }
 
     /* Diagonally opposite corner. */
@@ -782,7 +780,7 @@ static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     bFill     = (fbFlags & GCBOX_FILL)     != 0;
     bBoundary = (fbFlags & GCBOX_BOUNDARY) != 0;
 
-    GocaTrace(c, "[GOCA]   %s: (%ld,%ld) fill=%d bound=%d ax=(%ld,%ld)\n",
+    GocaTrace("[GOCA]   %s: (%ld,%ld) fill=%d bound=%d ax=(%ld,%ld)\n",
               bGiven ? "GBOX" : "GCBOX",
               (long)bp.ptl.x, (long)bp.ptl.y,
               bFill, bBoundary, (long)hAxis, (long)vAxis);
@@ -817,7 +815,7 @@ static LONG DoBox(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @retval GOCA_EC_PARC_NEGATIVE_START  Negative START angle.
  * @retval GOCA_EC_PARC_NEGATIVE_SWEEP  Negative SWEEP angle.
  */
-static LONG DoPartialArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoPartialArc(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG       len, off, multSize, expectedLen;
     const BYTE *q;
@@ -875,7 +873,7 @@ static LONG DoPartialArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     fxStart = (FIXED)rawStart;
     fxSweep = (FIXED)rawSweep;
 
-    GocaTrace(c, "[GOCA]   %s: c=(%ld,%ld) mult=%08lX start=%08lX sweep=%08lX\n",
+    GocaTrace("[GOCA]   %s: c=(%ld,%ld) mult=%08lX start=%08lX sweep=%08lX\n",
               bGiven ? "GPARC" : "GCPARC",
               (long)ptCenter.x, (long)ptCenter.y,
               (unsigned long)(ULONG)fxMult,
@@ -903,7 +901,7 @@ static LONG DoPartialArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @retval GOCA_OK                Order processed.
  * @retval GOCA_EC_INVALID_LENGTH Operand length incorrect.
  */
-static LONG DoFullArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoFullArc(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG       len, off;
     const BYTE *q;
@@ -925,16 +923,16 @@ static LONG DoFullArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
         ptCenter = PtsToPtl(c, q);
         off += pointSize;
         GreSetCurrentPosition(c->hdc, &ptCenter);
-        GocaTrace(c, "[GOCA]   GFARC: center=(%ld,%ld)", (long)ptCenter.x, (long)ptCenter.y);
+        GocaTrace("[GOCA]   GFARC: center=(%ld,%ld)", (long)ptCenter.x, (long)ptCenter.y);
     } else {
         if (len != multSize) {
             GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
         }
-        GocaTrace(c, "[GOCA]   GCFARC: center=current");
+        GocaTrace("[GOCA]   GCFARC: center=current");
     }
 
     fxMult = GocaGetMult(c, q + off);
-    GocaTrace(c, " mult=%08lX\n", (unsigned long)(ULONG)fxMult);
+    GocaTrace(" mult=%08lX\n", (unsigned long)(ULONG)fxMult);
 
     /* Full Arc is a line primitive (curved line), stroke boundary only */
     GreFullArcBoundary(c->hdc, fxMult);
@@ -971,7 +969,7 @@ static LONG DoFullArc(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @see AFP GOCA Reference, "Cubic Bezier Curve (GCBEZ, GCCBEZ) Orders", p. 96.
  * @see EDM2, "GrePolySpline".
  */
-static LONG DoBezier(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoBezier(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG  len, nPts;
     POINTL aptl[GOCA_MAX_POINTS];
@@ -1004,7 +1002,7 @@ static LONG DoBezier(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 
     FillPtlArray(c, p + 2 + (bGiven ? pointSize : 0u), nPts, aptl);
 
-    GocaTrace(c, "[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
+    GocaTrace("[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
               bGiven ? "GBEZ" : "GCBEZ", (unsigned)nPts,
               (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
               (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
@@ -1040,7 +1038,7 @@ static LONG DoBezier(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @see AFP GOCA Reference, "Fillet (GFLT, GCFLT) Orders", p. 105.
  * @see EDM2, "GrePolyFillet".
  */
-static LONG DoFillet(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoFillet(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG  len, nPts;
     POINTL aptl[GOCA_MAX_POINTS];
@@ -1069,7 +1067,7 @@ static LONG DoFillet(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
 
     FillPtlArray(c, p + 2 + (bGiven ? pointSize : 0u), nPts, aptl);
 
-    GocaTrace(c, "[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
+    GocaTrace("[GOCA]   %s: %u pts, end=(%ld,%ld)\n",
               bGiven ? "GFLT" : "GCFLT", (unsigned)nPts,
               (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
               (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
@@ -1093,7 +1091,7 @@ static LONG DoFillet(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  * @retval GOCA_EC_INVALID_LENGTH Operand length not equal to four
  *                                geometric parameters.
  */
-static LONG DoSetArcParams(GOCA_CTX *c, const BYTE *p, ULONG cb)
+static LONG DoSetArcParams(GPS *c, const BYTE *p, ULONG cb)
 {
     ARCPARAMS ap;
     ULONG     paramSize = (ULONG)c->coordSize;
@@ -1110,7 +1108,7 @@ static LONG DoSetArcParams(GOCA_CTX *c, const BYTE *p, ULONG cb)
     ap.lR = GocaGetCoord(c, p + 2 + 2u * paramSize);
     ap.lS = GocaGetCoord(c, p + 2 + 3u * paramSize);
 
-    GocaTrace(c, "[GOCA]   GSAP: P=%ld Q=%ld R=%ld S=%ld\n",
+    GocaTrace("[GOCA]   GSAP: P=%ld Q=%ld R=%ld S=%ld\n",
               (long)ap.lP, (long)ap.lQ, (long)ap.lR, (long)ap.lS);
     GreSetArcParameters(c->hdc, &ap);
 
@@ -1141,7 +1139,7 @@ static LONG DoSetArcParams(GOCA_CTX *c, const BYTE *p, ULONG cb)
  * @retval GOCA_EC_INVALID_LENGTH    Operand too short or trailing bytes present.
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  */
-static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetCharCell(GPS *c, const BYTE *p)
 {
     LONG   cxInt, cyInt;
     USHORT cxFrac = 0, cyFrac = 0;
@@ -1206,7 +1204,7 @@ static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p)
         bun.sizfxCell.cy = MAKEFIXED(cyInt, cyFrac);
     }
 
-    GocaTrace(c, "[GOCA]   GSCC: cell=(%ld.%04X,%ld.%04X) setzero=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSCC: cell=(%ld.%04X,%ld.%04X) setzero=%u flDefs=%04X\n",
               (long)cxInt, (unsigned)cxFrac, (long)cyInt, (unsigned)cyFrac,
               (unsigned)((fbFlags & GSCC_ZEROZERO) != 0),
               (unsigned)flDefs);
@@ -1236,7 +1234,7 @@ static LONG DoSetCharCell(GOCA_CTX *c, const BYTE *p)
  * @retval GOCA_EC_INVALID_LENGTH    Operand too short or trailing bytes present.
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  */
-static LONG DoSetMarkerCell(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetMarkerCell(GPS *c, const BYTE *p)
 {
     LONG cx, cy;
     UCHAR fbFlags = 0, uchRes = 0;
@@ -1295,7 +1293,7 @@ static LONG DoSetMarkerCell(GOCA_CTX *c, const BYTE *p)
         }
     }
 
-    GocaTrace(c, "[GOCA]   GSMC: cell=(%ld,%ld) setzero=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSMC: cell=(%ld,%ld) setzero=%u flDefs=%04X\n",
               (long)cx, (long)cy,
               (unsigned)((fbFlags & GSMC_ZEROZERO) != 0),
               (unsigned)flDefs);
@@ -1326,7 +1324,7 @@ static LONG DoSetMarkerCell(GOCA_CTX *c, const BYTE *p)
  * @retval GOCA_EC_INVALID_LENGTH    Operand too short for flags, res and point.
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  */
-static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetPatternRefPoint(GPS *c, const BYTE *p)
 {
     POINTL pt;
     UCHAR  fbFlags, uchRes;
@@ -1354,7 +1352,7 @@ static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p)
         bun.ptlRefPoint = pt;
     }
 
-    GocaTrace(c, "[GOCA]   GSPRP: ref=(%ld,%ld) default=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSPRP: ref=(%ld,%ld) default=%u flDefs=%04X\n",
               (long)pt.x, (long)pt.y,
               (unsigned)((fbFlags & GSPRP_DEFAULT) != 0),
               (unsigned)flDefs);
@@ -1384,7 +1382,7 @@ static LONG DoSetPatternRefPoint(GOCA_CTX *c, const BYTE *p)
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  *
  */
-static LONG DoSetStrokeLineWidth(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetStrokeLineWidth(GPS *c, const BYTE *p)
 {
     LINEBUNDLE lb;
     ULONG flDefs = 0UL;
@@ -1412,7 +1410,7 @@ static LONG DoSetStrokeLineWidth(GOCA_CTX *c, const BYTE *p)
         lb.lGeomWidth = lWidth;
     }
 
-    GocaTrace(c, "[GOCA]   GSSLW: width=%ld default=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSSLW: width=%ld default=%u flDefs=%04X\n",
               (long)lWidth,
               (unsigned)((fbFlags & GSSLW_DEFAULT) != 0),
               (unsigned)flDefs);
@@ -1438,7 +1436,7 @@ static LONG DoSetStrokeLineWidth(GOCA_CTX *c, const BYTE *p)
  *
  * @see AFP GOCA Reference, "Set Character Angle (GSCA) Order", p. 133.
  */
-static LONG DoSetCharAngle(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetCharAngle(GPS *c, const BYTE *p)
 {
     CHARBUNDLE cb;
     ULONG flDefs = 0UL;
@@ -1465,7 +1463,7 @@ static LONG DoSetCharAngle(GOCA_CTX *c, const BYTE *p)
         cb.ptlAngle.y = ay;
     }
 
-    GocaTrace(c, "[GOCA]   GSCA: angle=(%ld,%ld) default=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSCA: angle=(%ld,%ld) default=%u flDefs=%04X\n",
               (long)cb.ptlAngle.x, (long)cb.ptlAngle.y,
               (unsigned)(flDefs != 0),
               (unsigned)flDefs);
@@ -1495,7 +1493,7 @@ static LONG DoSetCharAngle(GOCA_CTX *c, const BYTE *p)
  * @see AFP GOCA Reference, "Set Character Shear (GSCH) Order", page 141.
  * @see GDDM Base Application Programming Reference, "Character shear".
  */
-static LONG DoSetCharShear(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetCharShear(GPS *c, const BYTE *p)
 {
     CHARBUNDLE cb;
     ULONG flDefs = 0UL;
@@ -1522,7 +1520,7 @@ static LONG DoSetCharShear(GOCA_CTX *c, const BYTE *p)
         cb.ptlShear.y = hy;
     }
 
-    GocaTrace(c, "[GOCA]   GSCH: shear=(%ld,%ld) default=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSCH: shear=(%ld,%ld) default=%u flDefs=%04X\n",
               (long)cb.ptlShear.x, (long)cb.ptlShear.y,
               (unsigned)(flDefs != 0),
               (unsigned)flDefs);
@@ -1559,7 +1557,7 @@ static LONG DoSetCharShear(GOCA_CTX *c, const BYTE *p)
  * @see AFP GOCA Reference, "Begin Image (GBIMG, GCBIMG) Orders", page 87.
  * @see pmord.h, ORDER_GCBIMG structure.
  */
-static LONG DoBeginImage(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
+static LONG DoBeginImage(GPS *c, const BYTE *p, BOOL bGiven)
 {
     ULONG len = p[1];
     ULONG off = 2;
@@ -1633,7 +1631,7 @@ static LONG DoBeginImage(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
     c->usImageCurrentRow = 0;
     c->hbmImage          = NULL;
     
-    GocaTrace(c, "[GOCA]   %s: origin=(%ld,%ld) size=%ux%u rowBytes=%lu stride=%lu\n",
+    GocaTrace("[GOCA]   %s: origin=(%ld,%ld) size=%ux%u rowBytes=%lu stride=%lu\n",
               bGiven ? "GBIMG" : "GCBIMG",
               (long)ptlOrigin.x, (long)ptlOrigin.y,
               (unsigned)usWidth, (unsigned)usHeight,
@@ -1660,7 +1658,7 @@ static LONG DoBeginImage(GOCA_CTX *c, const BYTE *p, BOOL bGiven)
  *
  * @see AFP GOCA Reference, "Image Data (GIMD) Order", page 109.
  */
-static LONG DoImageData(GOCA_CTX *c, const BYTE *p)
+static LONG DoImageData(GPS *c, const BYTE *p)
 {
     ULONG len = p[1];
     
@@ -1710,7 +1708,7 @@ static LONG DoImageData(GOCA_CTX *c, const BYTE *p)
  * @see AFP GOCA Reference, "End Image (GEIMG) Order", page 103.
  * @see EDM2, "GreDrawBits".
  */
-static LONG DoEndImage(GOCA_CTX *c, const BYTE *p)
+static LONG DoEndImage(GPS *c, const BYTE *p)
 {
     ULONG len = p[1];
     
@@ -1775,7 +1773,7 @@ static LONG DoEndImage(GOCA_CTX *c, const BYTE *p)
         /* Construct ROP: low byte = fg mix, next byte = bg mix */
         LONG lRop = (LONG)ib.usMixMode | ((LONG)ib.usBackMixMode << 8);
         
-        GocaTrace(c, "[GOCA]   GEIMG: rendering %ux%u at (%ld,%ld) rop=%04lX\n",
+        GocaTrace("[GOCA]   GEIMG: rendering %ux%u at (%ld,%ld) rop=%04lX\n",
                   (unsigned)c->usImageWidth, (unsigned)c->usImageHeight,
                   (long)c->ptlImageOrigin.x, (long)c->ptlImageOrigin.y,
                   (unsigned long)lRop);
@@ -1828,7 +1826,7 @@ static LONG DoEndImage(GOCA_CTX *c, const BYTE *p)
  * @retval GOCA_EC_RESERVED_NOT_ZERO Reserved flag bits or res byte non-zero.
  * @retval GOCA_ERR_NOMEM            adx array allocation failed.
  */
-static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
+static LONG DoVLongCharString(GPS *c, const BYTE *p, ULONG cb, BOOL bGiven)
 {
     const BYTE *q;
     UCHAR       fbFlags, uchRes;
@@ -1926,7 +1924,7 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
 
     prcl = (fbFlags & GCCHSTE_CLIP) ? &rcl : (PRECTL)NULL;
 
-    GocaTrace(c, "[GOCA]   %s: %u chars at (%ld,%ld) flags=%02X clip=(%ld,%ld)-(%ld,%ld)\n",
+    GocaTrace("[GOCA]   %s: %u chars at (%ld,%ld) flags=%02X clip=(%ld,%ld)-(%ld,%ld)\n",
               bGiven ? "GCHSTE" : "GCCHSTE", (unsigned)cch,
               (long)ptStart.x, (long)ptStart.y, (unsigned)fbFlags,
               (long)rcl.xLeft, (long)rcl.yBottom,
@@ -1974,7 +1972,7 @@ static LONG DoVLongCharString(GOCA_CTX *c, const BYTE *p, ULONG cb, BOOL bGiven)
  * @retval GOCA_OK                 Pick ID saved.
  * @retval GOCA_EC_STACK_OVERFLOW  Stack depth limit reached.
  */
-static LONG GocaPushPickId(GOCA_CTX *c)
+static LONG GocaPushPickId(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
     
@@ -2003,7 +2001,7 @@ Called only by GPSVW (Push and Set Viewing Window).
 @retval GOCA_OK              State pushed.
 @retval GOCA_EC_STACK_OVERFLOW Stack depth exceeds GOCA_STACK_DEPTH.
 */
-static LONG GocaPushViewWindow(GOCA_CTX *c)
+static LONG GocaPushViewWindow(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
 
@@ -2044,7 +2042,7 @@ engine.
 @retval GOCA_EC_INVALID_LENGTH     Operand length not equal to six bytes.
 @retval GOCA_EC_RESERVED_NOT_ZERO  Reserved flag bits or res byte non-zero.
 */
-static LONG DoSetCharExtra(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetCharExtra(GPS *c, const BYTE *p)
 {
     CHARBUNDLE cb;
     FIXED      fxInc;
@@ -2080,7 +2078,7 @@ static LONG DoSetCharExtra(GOCA_CTX *c, const BYTE *p)
         cb.fxExtra = fxInc;
     }
 
-    GocaTrace(c, "[GOCA]   GSCE: inc=%ld.%04X default=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSCE: inc=%ld.%04X default=%u flDefs=%04X\n",
               (long)FIXEDINT(fxInc), (unsigned)FIXEDFRAC(fxInc),
               (unsigned)((fbFlags & 0x80u) != 0),
               (unsigned)flDefs);
@@ -2113,7 +2111,7 @@ engine.
 @retval GOCA_EC_INVALID_LENGTH     Operand length not equal to six bytes.
 @retval GOCA_EC_RESERVED_NOT_ZERO  Reserved flag bits or res byte non-zero.
 */
-static LONG DoSetCharBreakExtra(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetCharBreakExtra(GPS *c, const BYTE *p)
 {
     CHARBUNDLE cb;
     FIXED      fxInc;
@@ -2149,7 +2147,7 @@ static LONG DoSetCharBreakExtra(GOCA_CTX *c, const BYTE *p)
         cb.fxBreakExtra = fxInc;
     }
 
-    GocaTrace(c, "[GOCA]   GSCBE: inc=%ld.%04X default=%u flDefs=%04X\n",
+    GocaTrace("[GOCA]   GSCBE: inc=%ld.%04X default=%u flDefs=%04X\n",
               (long)FIXEDINT(fxInc), (unsigned)FIXEDFRAC(fxInc),
               (unsigned)((fbFlags & 0x80u) != 0),
               (unsigned)flDefs);
@@ -2179,7 +2177,7 @@ static LONG DoSetCharBreakExtra(GOCA_CTX *c, const BYTE *p)
  * @see GDDM Base Application Programming Reference, "Pick (tag) identifier".
  * @see AFP GOCA Reference, "Summary List of Orders", page 80.
  */
-static LONG DoSetPickId(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetPickId(GPS *c, const BYTE *p)
 {
     LONG lPickId;
     
@@ -2195,7 +2193,7 @@ static LONG DoSetPickId(GOCA_CTX *c, const BYTE *p)
     
     c->lPickId = lPickId;
     
-    GocaTrace(c, "[GOCA]   GSPIK: pickId=%ld (0x%08lX)\n",
+    GocaTrace("[GOCA]   GSPIK: pickId=%ld (0x%08lX)\n",
               (long)lPickId, (unsigned long)lPickId);
     
     GocaCallResult("GOCA_OK");
@@ -2209,7 +2207,7 @@ static LONG DoSetPickId(GOCA_CTX *c, const BYTE *p)
  * @return Pointer to GOCA_SEGMENT, or NULL if not found.
  * @retval NULL  Segment with the given identifier is not registered.
  */
-static GOCA_SEGMENT *GocaFindSegment(GOCA_CTX *c, ULONG id)
+static GOCA_SEGMENT *GocaFindSegment(GPS *c, ULONG id)
 {
     ULONG i;
     for (i = 0; i < c->cSegments; i++) {
@@ -2233,7 +2231,7 @@ static GOCA_SEGMENT *GocaFindSegment(GOCA_CTX *c, ULONG id)
  * @return GOCA_OK or an error code.
  * @retval GOCA_OK  State saved.
  */
-static LONG GocaSaveCallFrame(GOCA_CTX *c, GOCA_CALL_FRAME *pFrame)
+static LONG GocaSaveCallFrame(GPS *c, GOCA_CALL_FRAME *pFrame)
 {
     LONG lDefs;
 
@@ -2300,7 +2298,7 @@ static LONG GocaSaveCallFrame(GOCA_CTX *c, GOCA_CALL_FRAME *pFrame)
  * @return GOCA_OK or an error code.
  * @retval GOCA_OK  State restored.
  */
-static LONG GocaRestoreCallFrame(GOCA_CTX *c, const GOCA_CALL_FRAME *pFrame)
+static LONG GocaRestoreCallFrame(GPS *c, const GOCA_CALL_FRAME *pFrame)
 {
     /* Restore position */
     if (!GreSetCurrentPosition(c->hdc, &pFrame->ptlSavedPosition)) {
@@ -2380,7 +2378,7 @@ static LONG GocaRestoreCallFrame(GOCA_CTX *c, const GOCA_CALL_FRAME *pFrame)
  * @retval GOCA_EC_TRUNCATED_ORDER SEGL exceeds the remaining stream.
  * @retval GOCA_EC_STACK_OVERFLOW  Segment table is full.
  */
-static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
+static LONG DoBeginSegment(GPS *c, const BYTE *p)
 {
     ULONG   len = p[1];
     ULONG   segId;
@@ -2490,7 +2488,7 @@ static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
         c->uPos += cbSegData;
     }
 
-    GocaTrace(c, "[GOCA]   GBSEG: id=%lu flag1=%02X flag2=%02X chained=%d prolog=%d app=%u segl=%lu\n",
+    GocaTrace("[GOCA]   GBSEG: id=%lu flag1=%02X flag2=%02X chained=%d prolog=%d app=%u segl=%lu\n",
               (unsigned long)segId, (unsigned)fbFlag1, (unsigned)fbFlag2,
               (int)bChained, (int)pSeg->bProlog, (unsigned)pSeg->uchApp,
               (unsigned long)cbSegData);
@@ -2521,13 +2519,13 @@ static LONG DoBeginSegment(GOCA_CTX *c, const BYTE *p)
  * @retval GOCA_EC_INVALID_SEGMENT_NAME Segment identifier is not registered.
  * @retval GOCA_EC_STACK_OVERFLOW       Call depth limit reached.
  */
-static LONG DoCallSegment(GOCA_CTX *c, const BYTE *p)
+static LONG DoCallSegment(GPS *c, const BYTE *p)
 {
     ULONG   len = p[1];
     ULONG   segId;
     GOCA_SEGMENT *pSeg;
     LONG    rc;
-    GOCA_CTX segCtx;
+    GPS segCtx;
 
     GocaCallEnter("p=%p, len=%u", p, (unsigned)len);
 
@@ -2691,7 +2689,7 @@ engine.
 @retval GOCA_EC_INVALID_ATTR_VALUE ATYPE or PTYPE out of range, or
                                    unknown special value.
 */
-static LONG DoSetIndividualAttribute(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetIndividualAttribute(GPS *c, const BYTE *p)
 {
     UCHAR        uchAType, uchPType, fbFlags;
     USHORT       usMask;
@@ -2808,7 +2806,7 @@ static LONG DoSetIndividualAttribute(GOCA_CTX *c, const BYTE *p)
         flDefs = usMask;
     }
 
-    GocaTrace(c, "[GOCA]   GSIA: atype=%u ptype=%u val=%06lX default=%u special=%u mask=%04X\n",
+    GocaTrace("[GOCA]   GSIA: atype=%u ptype=%u val=%06lX default=%u special=%u mask=%04X\n",
               (unsigned)uchAType, (unsigned)uchPType, (unsigned long)ulVal,
               (unsigned)bDefault, (unsigned)bSpecial, (unsigned)usMask);
 
@@ -2843,7 +2841,7 @@ clip rectangle, EDM2).
 @see os2tk45 pmgpi, "Set Viewing Window (GSVW) Order".
 @see EDM2, "GreSetViewingLimits".
 */
-static LONG DoSetViewingWindow(GOCA_CTX *c, const BYTE *p)
+static LONG DoSetViewingWindow(GPS *c, const BYTE *p)
 {
     UCHAR  fbFlag, fbMask;
     ULONG  nValues, off, len;
@@ -2919,7 +2917,7 @@ static LONG DoSetViewingWindow(GOCA_CTX *c, const BYTE *p)
         }
     }
 
-    GocaTrace(c, "[GOCA]   GSVW: (%ld,%ld)-(%ld,%ld) mask=%02X replace=%d\n",
+    GocaTrace("[GOCA]   GSVW: (%ld,%ld)-(%ld,%ld) mask=%02X replace=%d\n",
               (long)rclNew.xLeft, (long)rclNew.yBottom,
               (long)rclNew.xRight, (long)rclNew.yTop,
               (unsigned)fbMask, (int)bReplace);
@@ -2947,7 +2945,7 @@ The @c hab is required for WinGetLastError when a Gre* call fails.
 @param [in]  pb   Pointer to the order stream.
 @param [in]  cb   Size of the order stream in bytes.
 */
-void APIENTRY GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
+void APIENTRY GocaInit(GPS *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
 {
     GocaCallEnter("hab=%p, hdc=%p, pb=%p, cb=%u", hab, hdc, pb, (unsigned)cb);
     memset(c, 0, sizeof(*c));
@@ -2964,7 +2962,7 @@ void APIENTRY GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
     /* Default format (x86 PC, LONG). Can be overridden by GocaSetFormatFromOptions. */
     GocaSetFormat(c, GOCA_COORD_LONG, GOCA_ENDIAN_LE);
 
-    GocaTrace(c, "[GOCA] init: %u bytes\n", (unsigned)cb);
+    GocaTrace("[GOCA] init: %u bytes\n", (unsigned)cb);
 
     GocaCallResult("void");
 }
@@ -2983,14 +2981,14 @@ void APIENTRY GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb)
  * @return GOCA_OK on success, an exception code on failure.
  * @retval GOCA_OK  All orders processed.
  */
-LONG GocaParseStream(GOCA_CTX *c)
+LONG GocaParseStream(GPS *c)
 {
     GocaCallEnter("stream=%u", (unsigned)c->cbStream);
 
     c->uPos   = 0;
     c->lError = GOCA_OK;
 
-    GocaTrace(c, "[GOCA] ===== stream start: %u bytes =====\n",
+    GocaTrace("[GOCA] ===== stream start: %u bytes =====\n",
               (unsigned)c->cbStream);
 
     while (c->uPos < c->cbStream) {
@@ -3001,7 +2999,7 @@ LONG GocaParseStream(GOCA_CTX *c)
         LONG        rc;
 
         if (cbOrder == 0 || cbOrder > cbAvail) {
-            GocaTrace(c, "[GOCA] @%04X truncation: cbAvail=%u\n",
+            GocaTrace("[GOCA] @%04X truncation: cbAvail=%u\n",
                       (unsigned)c->uPos, (unsigned)cbAvail);
             c->lError     = GOCA_EC_TRUNCATED_ORDER;
             c->uErrOffset = c->uPos;
@@ -3012,7 +3010,7 @@ LONG GocaParseStream(GOCA_CTX *c)
         oc = p[0];
         rc = GOCA_OK;
 
-        GocaTrace(c, "[GOCA] @%04X %-8s (len=%u)\n",
+        GocaTrace("[GOCA] @%04X %-8s (len=%u)\n",
                   (unsigned)c->uPos, GocaOrderName(oc), (unsigned)cbOrder);
 
             switch (oc) {
@@ -3872,7 +3870,7 @@ LONG GocaParseStream(GOCA_CTX *c)
             }
 
         if (rc != GOCA_OK) {
-            GocaTrace(c, "[GOCA] @%04X -> ERR %ld (%s)\n",
+            GocaTrace("[GOCA] @%04X -> ERR %ld (%s)\n",
                       (unsigned)c->uPos, (long)rc, GocaErrorName(rc));
             c->lError     = rc;
             c->uErrOffset = c->uPos;
@@ -3883,7 +3881,7 @@ LONG GocaParseStream(GOCA_CTX *c)
         c->uPos += cbOrder;
     }
 
-    GocaTrace(c, "[GOCA] ===== stream done: %u bytes =====\n",
+    GocaTrace("[GOCA] ===== stream done: %u bytes =====\n",
               (unsigned)c->uPos);
     GocaCallResult("GOCA_OK (%u bytes)", (unsigned)c->uPos);
     return GOCA_OK;

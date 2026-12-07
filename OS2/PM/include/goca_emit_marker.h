@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GSMS (Set Marker Set, 2-byte). */
-static inline LONG GocaEmitSetMarkerSet(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lSet)
+static inline LONG GocaEmitSetMarkerSet(GPS *c, PBYTE buf, ULONG cb, LONG lSet)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSMS;
@@ -17,7 +17,7 @@ static inline LONG GocaEmitSetMarkerSet(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG l
 }
 
 /*! @brief Emit GSMT (Set Marker Symbol, 2-byte). */
-static inline LONG GocaEmitSetMarkerSymbol(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lSymbol)
+static inline LONG GocaEmitSetMarkerSymbol(GPS *c, PBYTE buf, ULONG cb, LONG lSymbol)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSMT;
@@ -29,7 +29,7 @@ static inline LONG GocaEmitSetMarkerSymbol(GOCA_CTX *c, PBYTE buf, ULONG cb, LON
  * @brief Emit GSMC (Set Marker Cell, long).
  * Layout: cx (S16), cy (S16), flags, reserved.
  */
-static inline LONG GocaEmitSetMarkerCell(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitSetMarkerCell(GPS *c, PBYTE buf, ULONG cb,
                                           LONG cx, LONG cy)
 {
     if (!c || !buf || cb < 8) return (LONG)GPI_ALTERROR;

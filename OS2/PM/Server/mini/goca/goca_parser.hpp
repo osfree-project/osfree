@@ -37,13 +37,13 @@ const char *GocaOrderName(UCHAR uCode);
  * bundles plus the current position from the device. Must be called
  * with a valid Gre* @c hdc.
  */
-void APIENTRY GocaInit(GOCA_CTX *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb);
+void APIENTRY GocaInit(GPS *c, HAB hab, HDC hdc, PBYTE pb, ULONG cb);
 
 /*!
  * @brief Parse the stream in @c pCtx->pbStream of @c pCtx->cbStream bytes.
  * @return GOCA_OK on success, GOCA_ERR_* on failure.
  */
-LONG APIENTRY GocaParseStream(GOCA_CTX *pCtx);
+LONG APIENTRY GocaParseStream(GPS *pCtx);
 
 #ifdef __cplusplus
 }

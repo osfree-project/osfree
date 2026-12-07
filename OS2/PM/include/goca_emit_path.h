@@ -15,7 +15,7 @@ extern "C" {
  *
  * The PM GPI layer always uses path id 1.
  */
-static inline LONG GocaEmitBeginPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitBeginPath(GPS *c, PBYTE buf, ULONG cb,
                                      LONG lPath)
 {
     if (!c || !buf || cb < 8) return (LONG)GPI_ALTERROR;
@@ -27,7 +27,7 @@ static inline LONG GocaEmitBeginPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GEPTH (End Path, fixed 2-byte). */
-static inline LONG GocaEmitEndPath(GOCA_CTX *c, PBYTE buf, ULONG cb)
+static inline LONG GocaEmitEndPath(GPS *c, PBYTE buf, ULONG cb)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GEPTH;
@@ -36,7 +36,7 @@ static inline LONG GocaEmitEndPath(GOCA_CTX *c, PBYTE buf, ULONG cb)
 }
 
 /*! @brief Emit GCFIG (Close Figure, fixed 2-byte). */
-static inline LONG GocaEmitCloseFigure(GOCA_CTX *c, PBYTE buf, ULONG cb)
+static inline LONG GocaEmitCloseFigure(GPS *c, PBYTE buf, ULONG cb)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GCFIG;
@@ -52,7 +52,7 @@ static inline LONG GocaEmitCloseFigure(GOCA_CTX *c, PBYTE buf, ULONG cb)
  *
  * @param [in] ulFlags  GFPTH_WINDING / GFPTH_MODIFY bits.
  */
-static inline LONG GocaEmitFillPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitFillPath(GPS *c, PBYTE buf, ULONG cb,
                                     ULONG ulFlags, LONG lPath)
 {
     if (!c || !buf || cb < 8) return (LONG)GPI_ALTERROR;
@@ -73,7 +73,7 @@ static inline LONG GocaEmitFillPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
  * @warning OCODE_GOPTH changed from X'D4' to X'D9' per IBM PM Ref
  *          64F0277. Requires confirmation by test_gopth.cpp on real OS/2.
  */
-static inline LONG GocaEmitOutlinePath(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitOutlinePath(GPS *c, PBYTE buf, ULONG cb,
                                        LONG lPath)
 {
     if (!c || !buf || cb < 8) return (LONG)GPI_ALTERROR;
@@ -91,7 +91,7 @@ static inline LONG GocaEmitOutlinePath(GOCA_CTX *c, PBYTE buf, ULONG cb,
  * Layout per pmord.h ORDER_GMPTH and IBM PM Ref 64F0277:
  *   LEN = 6, MODE (U8) = GMPTH_STROKE, RES (U8) = 0, PTHID (GLONG).
  */
-static inline LONG GocaEmitModifyPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitModifyPath(GPS *c, PBYTE buf, ULONG cb,
                                       UCHAR uchMode, LONG lPath)
 {
     if (!c || !buf || cb < 8) return (LONG)GPI_ALTERROR;
@@ -110,7 +110,7 @@ static inline LONG GocaEmitModifyPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
  *   LEN = 6, FLAGS (U8), RES (U8) = 0, PTHID (GLONG).
  *   PTHID = 0 means "no clipping".
  */
-static inline LONG GocaEmitSetClipPath(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitSetClipPath(GPS *c, PBYTE buf, ULONG cb,
                                        ULONG ulFlags, LONG lPath)
 {
     if (!c || !buf || cb < 8) return (LONG)GPI_ALTERROR;

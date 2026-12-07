@@ -8,7 +8,7 @@ extern "C" {
 #endif
 
 /*! @brief Emit GSPS (Set Pattern Set, 2-byte). */
-static inline LONG GocaEmitSetPatternSet(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lSet)
+static inline LONG GocaEmitSetPatternSet(GPS *c, PBYTE buf, ULONG cb, LONG lSet)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSPS;
@@ -17,7 +17,7 @@ static inline LONG GocaEmitSetPatternSet(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG 
 }
 
 /*! @brief Emit GSPT (Set Pattern Symbol, 2-byte). */
-static inline LONG GocaEmitSetPatternSymbol(GOCA_CTX *c, PBYTE buf, ULONG cb, LONG lSymbol)
+static inline LONG GocaEmitSetPatternSymbol(GPS *c, PBYTE buf, ULONG cb, LONG lSymbol)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSPT;
@@ -29,7 +29,7 @@ static inline LONG GocaEmitSetPatternSymbol(GOCA_CTX *c, PBYTE buf, ULONG cb, LO
  * @brief Emit GSPRP (Set Pattern Reference Point, long).
  * Layout: flags, reserved, point (coordSize * 2).
  */
-static inline LONG GocaEmitSetPatternRefPoint(GOCA_CTX *c, PBYTE buf, ULONG cb, POINTL ptl)
+static inline LONG GocaEmitSetPatternRefPoint(GPS *c, PBYTE buf, ULONG cb, POINTL ptl)
 {
     ULONG pointSize, need, pos = 4;
 
@@ -48,7 +48,7 @@ static inline LONG GocaEmitSetPatternRefPoint(GOCA_CTX *c, PBYTE buf, ULONG cb, 
 }
 
 /*! @brief Emit GBAR (Begin Area, 2-byte). */
-static inline LONG GocaEmitBeginArea(GOCA_CTX *c, PBYTE buf, ULONG cb, ULONG flOptions)
+static inline LONG GocaEmitBeginArea(GPS *c, PBYTE buf, ULONG cb, ULONG flOptions)
 {
     UCHAR flags = 0x80;   /* RES1 must be 1 */
 
@@ -63,7 +63,7 @@ static inline LONG GocaEmitBeginArea(GOCA_CTX *c, PBYTE buf, ULONG cb, ULONG flO
 }
 
 /*! @brief Emit GEAR (End Area, long, zero data). */
-static inline LONG GocaEmitEndArea(GOCA_CTX *c, PBYTE buf, ULONG cb)
+static inline LONG GocaEmitEndArea(GPS *c, PBYTE buf, ULONG cb)
 {
     if (!c || !buf || cb < 2) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GEAR;

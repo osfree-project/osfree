@@ -28,8 +28,6 @@ typedef enum {
     GOCA_ENDIAN_BE          /*!< Most-significant byte first (360, S370). */
 } GOCA_COORD_ENDIAN;
 
-typedef struct _GOCA_CTX GOCA_CTX;
-
 /*! @brief Attribute stack depth (implementation-defined limit).
 Exceeding the limit raises GOCA_EC_STACK_OVERFLOW.
 */
@@ -156,7 +154,7 @@ typedef struct _GOCA_CALL_FRAME {
  * kept in sync with the DC between orders so that GOCA attribute orders
  * only touch the fields they set.
  */
-struct _GOCA_CTX {
+typedef struct _GPS {
     HAB      hab;         /*!< Anchor block handle for WinGetLastError */
     HDC      hdc;         /*!< Target DC (Gre* handle).               */
     PBYTE    pbStream;    /*!< Order stream.                          */
@@ -192,7 +190,7 @@ struct _GOCA_CTX {
     LONG     lError;
     ULONG    uErrOffset;
     UCHAR    uErrOrder;
-};
+} GPS;
 
 #include <F_gocaerr.h>
 
@@ -204,7 +202,7 @@ struct _GOCA_CTX {
 #define GOCA_ERR_NOMEM    -3   /*!< Out of memory.                  */
 
 /*! @brief Select geometric parameters size and byte order explicitly. */
-static inline void GocaSetFormat(GOCA_CTX *c, GOCA_COORD_SIZE size,
+static inline void GocaSetFormat(GPS *c, GOCA_COORD_SIZE size,
                                  GOCA_COORD_ENDIAN endian)
 {
     c->coordSize   = size;
@@ -232,7 +230,7 @@ static inline GOCA_COORD_ENDIAN GocaHostEndian(void)
 }
 
 /*! @brief Select geometric parameters size and byte order from PS flOptions. */
-static inline void GocaSetFormatFromOptions(GOCA_CTX *c, ULONG flOptions)
+static inline void GocaSetFormatFromOptions(GPS *c, ULONG flOptions)
 {
     GOCA_COORD_SIZE   size   = GOCA_COORD_LONG;
     GOCA_COORD_ENDIAN endian = GocaHostEndian();
@@ -295,7 +293,7 @@ static inline ULONG GocaGetU32(const BYTE *p)
 /*!
  * @brief Read geometric parameters.
  */
-static inline LONG GocaGetCoord(GOCA_CTX *c, const BYTE *p)
+static inline LONG GocaGetCoord(GPS *c, const BYTE *p)
 {
     switch (c->coordSize) {
     case GOCA_COORD_BYTE:
@@ -332,7 +330,7 @@ The value is converted to FIXED (16.16) for use with Gre* functions.
 @param [in] p  Pointer to the first byte of the multiplier.
 @return The multiplier as a FIXED (16.16) value.
 */
-static inline FIXED GocaGetMult(GOCA_CTX *c, const BYTE *p)
+static inline FIXED GocaGetMult(GPS *c, const BYTE *p)
 {
     if (c->coordSize == GOCA_COORD_LONG) {
         /* FIXED: 32-bit signed 16.16, coordEndian */
@@ -363,7 +361,7 @@ static inline FIXED GocaGetMult(GOCA_CTX *c, const BYTE *p)
  * @param [in]  v  Coordinate value.
  * @return Number of bytes written (1, 2, or 4).
  */
-static inline ULONG GocaPutCoord(GOCA_CTX *c, PBYTE p, LONG v)
+static inline ULONG GocaPutCoord(GPS *c, PBYTE p, LONG v)
 {
     switch (c->coordSize) {
     case GOCA_COORD_BYTE:

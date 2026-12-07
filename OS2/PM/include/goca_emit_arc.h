@@ -11,7 +11,7 @@ extern "C" {
  * @brief Emit GSAP (Set Arc Parameters, long).
  * Layout: P, Q, R, S — 4 x S16.
  */
-static inline LONG GocaEmitSetArcParams(GOCA_CTX *c, PBYTE buf, ULONG cb, PARCPARAMS pap)
+static inline LONG GocaEmitSetArcParams(GPS *c, PBYTE buf, ULONG cb, PARCPARAMS pap)
 {
     if (!c || !pap || !buf || cb < 10) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GSAP;
@@ -24,7 +24,7 @@ static inline LONG GocaEmitSetArcParams(GOCA_CTX *c, PBYTE buf, ULONG cb, PARCPA
 }
 
 /*! @brief Emit GCFARC (Full Arc at Current Position, long, 2-byte multiplier). */
-static inline LONG GocaEmitFullArc(GOCA_CTX *c, PBYTE buf, ULONG cb, FIXED fxMultiplier)
+static inline LONG GocaEmitFullArc(GPS *c, PBYTE buf, ULONG cb, FIXED fxMultiplier)
 {
     if (!c || !buf || cb < 4) return (LONG)GPI_ALTERROR;
     buf[0] = OCODE_GCFARC;
@@ -38,7 +38,7 @@ static inline LONG GocaEmitFullArc(GOCA_CTX *c, PBYTE buf, ULONG cb, FIXED fxMul
  * Layout: center (2*coordSize), multiplier (U16 = high half of FIXED),
  *         start angle (U32), sweep angle (U32).
  */
-static inline LONG GocaEmitPartialArc(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitPartialArc(GPS *c, PBYTE buf, ULONG cb,
                                        POINTL ptlCenter, FIXED fxMultiplier,
                                        FIXED fxStartAngle, FIXED fxSweepAngle)
 {
@@ -60,7 +60,7 @@ static inline LONG GocaEmitPartialArc(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GCBEZ (Bezier spline at current position, long). */
-static inline LONG GocaEmitPolySpline(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitPolySpline(GPS *c, PBYTE buf, ULONG cb,
                                        LONG lCount, PPOINTL aptl)
 {
     ULONG pointSize, need, pos = 2;
@@ -83,7 +83,7 @@ static inline LONG GocaEmitPolySpline(GOCA_CTX *c, PBYTE buf, ULONG cb,
 }
 
 /*! @brief Emit GCFLT (Fillet at current position, long). */
-static inline LONG GocaEmitPolyFillet(GOCA_CTX *c, PBYTE buf, ULONG cb,
+static inline LONG GocaEmitPolyFillet(GPS *c, PBYTE buf, ULONG cb,
                                        LONG lCount, PPOINTL aptl)
 {
     ULONG pointSize, need, pos = 2;
