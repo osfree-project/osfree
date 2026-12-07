@@ -7,18 +7,21 @@
 PROJ     = pmmerge
 TRGT     = $(PROJ).dll
 DESC     = OS/2 PM Merged Library
-DIRS     = rectangles habmgr messagemgr framemgr windowmgr input load dialogs errors gre
-srcfiles = $(p)init$(e) $(p)framemgr$(SEP)framemgr$(e) $(p)habmgr$(SEP)habmgr$(e) $(p)rectangles$(SEP)rectangles$(e) &
-           $(p)input$(SEP)input$(e) $(p)messagemgr$(SEP)queue$(e) $(p)messagemgr$(SEP)messages$(e) &
-           $(p)gre$(SEP)gre$(e) &
-           $(p)errors$(SEP)errors$(e) $(p)errors$(SEP)f_errors$(e) $(p)windowmgr$(SEP)windowmgr$(e) &
-           $(p)windowmgr$(SEP)WindowClass$(e) $(p)load$(SEP)load$(e) $(p)Fc_config$(e) $(p)util$(e) &
-           $(p)F_debug$(e) $(p)unimpl$(e) # $(p)dialogs$(SEP)windlgbox$(e)
-ADD_COPT = -i=$(MYDIR)..$(SEP)include  -sg -of+
+DIRS     = habmgr #rectangles messagemgr framemgr windowmgr input load dialogs errors gre
+srcfiles = $(p)init$(e) $(p)habmgr$(SEP)habmgr$(e) $(p)unimpl$(e)
+
+#$(p)framemgr$(SEP)framemgr$(e)  $(p)rectangles$(SEP)rectangles$(e) &
+#           $(p)input$(SEP)input$(e) $(p)messagemgr$(SEP)queue$(e) $(p)messagemgr$(SEP)messages$(e) &
+#           $(p)gre$(SEP)gre$(e) &
+#           $(p)errors$(SEP)errors$(e) $(p)errors$(SEP)f_errors$(e) $(p)windowmgr$(SEP)windowmgr$(e) &
+#           $(p)windowmgr$(SEP)WindowClass$(e) $(p)load$(SEP)load$(e) $(p)Fc_config$(e) $(p)util$(e) &
+#           $(p)F_debug$(e)  # $(p)dialogs$(SEP)windlgbox$(e)
+
+ADD_COPT = -i=$(MYDIR)..$(SEP)include -i=$(MYDIR)..$(SEP)..$(SEP)include -sg -of+
 # ADD_LINKOPT  = segment   type DATA nonshared lib os2386.lib lib clib3r.lib
 DLL     = 1
 DLLOPT  = initinstance terminstance
-OPTIONS = manyautodata, caseexact, start=dll_initterm
+OPTIONS = manyautodata, caseexact
 UNI2H = 1
 
 IMPORTS = &
@@ -35,7 +38,30 @@ IMPORTS = &
           RectUnion utlapi.10,                  &
           RectSubtract utlapi.11,               &
           RectMakeRect utlapi.12,               &
-          RectMakePoints utlapi.13
+          RectMakePoints utlapi.13, &
+    Fc_SesPostCommand          PMCLIENT.1, &
+    Fc_SesPostData             PMCLIENT.2, &
+    Fc_SesGetData              PMCLIENT.3, &
+    Fc_SesSendCommand          PMCLIENT.4, &
+    Fc_SesSendCommandData      PMCLIENT.5, &
+    Fc_SesConnect              PMCLIENT.6, &
+    Fc_SesDisconnect           PMCLIENT.7, &
+#                F_DbgInit        PMDEBUG.1, &
+#                F_DbgSetLevels   PMDEBUG.2, &
+#                F_DbgRotate      PMDEBUG.3, &
+#                F_DbgSetWireSink PMDEBUG.4, &
+                F_DbgPrint       PMDEBUG.5, &
+#                F_DbgTrace       PMDEBUG.6, &
+#                F_DbgFatal       PMDEBUG.7, &
+#                F_DbgFatalf      PMDEBUG.8, &
+#                F_DbgAssert      PMDEBUG.9, &
+#                F_DbgCtxEnter    PMDEBUG.10, &
+#                F_DbgCtxExit     PMDEBUG.11, &
+#                F_DbgSetShuttingDown PMDEBUG.12, &
+#                F_DbgSetConfig   PMDEBUG.13, &
+#                F_DbgFlush       PMDEBUG.14, &
+                F_DbgCtxEnterf   PMDEBUG.15, &
+                F_DbgCtxExitf    PMDEBUG.16
 
 EXPORTS = &
 # pmshapi
@@ -1298,5 +1324,3 @@ $(PATH)gre$(SEP)gre.obj: $(MYDIR)gre$(SEP)gre.cpp
 .cpp: $(MYDIR)errors
 .cpp: $(MYDIR)gre
 
-#TARGETS = subdirs $(PATH)$(PROJ).dll
-#TARGET = all

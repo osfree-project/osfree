@@ -1,476 +1,527 @@
-/*
- $Id: F_hab.cpp,v 1.2 2002/11/10 15:20:04 evgen2 Exp $
-*/
-/* F_hab.cpp */
-/* functions for HAB management */
-/* ver 0.02 6.09.2002       */
-/* DEBUG: section 4     client HAB manager */
+/*! @file habmgr.cpp
+    @brief Client-side WinInitialize / WinTerminate.
 
-#include <stdio.h>
-#include <malloc.h>
-#include <builtin.h>
-#include <time.h>
+    Two PM-API entry points. Both delegate to PMCLIENT.DLL (Fc_Ses*)
+    and to the WIN wire class (win_wire.h). No local HAB table: the
+    server owns anchor blocks, the client only keeps the HAB value and
+    passes it back on WinTerminate.
 
-#include <FreePM.hpp>
-//#include <habmgr.hpp>
-#include <F_hab.hpp>
-#include <pmclient.h>
+    Wire contract (sync path 0x0001-0x000F in HandleWinCall):
 
-#include "FreePM_err.hpp"
-#include "F_def.hpp"
-#include "debug.h"
+        NWinInitialize    data = client tid
+                          reply = 4 bytes, iHab (0 = rejected)
+        NWinTerminate     data = iHab
+                          reply = 4 bytes, BOOL (1 = destroyed)
+        NWinGetLastError  data = iHab
+                          reply = 4 bytes, PMERR_* (0 = no error)
 
-//#define debug(...)
+    Transport errors surface as (APIRET)-1 from Fc_SesSendCommand.
 
-class _FreePM_HAB  _hab;
-int _FreePM_id_index = 0;
+    Per-thread model: Fc_SesConnect() opens the calling thread's slot.
+    A thread may call WinInitialize at most once between WinTerminate
+    calls; the second call returns NULLHANDLE because Fc_SesConnect
+    rejects an already-active slot.
 
-
-/***********************************/
-
-/*
- HAB - "Handle Anchor Block"
- HAB handles thread-specific info:
-- last PM error per thread
-- whats else ?
-
+    flOptions is accepted for API compatibility but not sent over the
+    wire: in PM it is always 0, and the server does not read it.
 */
 
-extern "C" APIRET APIENTRY InitSrvConn(char *remotemachineName, ULONG *obj);
-extern "C" APIRET APIENTRY CloseSrvConn (void);
-int QueryThreadOrdinal(int &tid);
+#define INCL_PM
+#include "F_platform.h"
+#include "F_cmd.h"
+#include "F_debug.h"
+#include "pmclient.h"
+#include <string.h>
 
+extern "C" {
 
-/* return:
--1 - not found,
-else iHAB if mode = 0(Q_ORDINAL_HAB), and index if mode = 1(Q_ORDINAL_INDEX);
-*/
-int _FreePM_HAB::QueryOrdinalUsed(int ordinal, int mode)
-{  int i,rc = -1;
-    for(i = 0; i < n; i++)
-    {  if(hab[i].used)
-       {  if(hab[i].ordinal == ordinal)
-          {  if(mode) rc = i;
-             else     rc = hab[i].iHAB;
-             break;
-          }
-       }
-    }
-    return rc;
-}
+#define DBG_TAG "PMMERGE"
 
-
-/*  return:
-  -1 - iHAB not found
-   0 - free
-   else index+1
-*/
-
-int _FreePM_HAB::QueryHABexist(int iHAB)
-{  int i,rc = -1;
-   for(i=0;i<n;i++)
-   {  if(iHAB == hab[i].iHAB)
-      { if(hab[i].used)   rc = i+1;
-        else              rc = 0;
-        break;
-      }
-   }
-   return rc;
-}
-
-/* GetCurrentHAB
-Return:
--2 - thread not initialized to FreePM (PMERR_INVALID_HAB)
- else iHAB
-*/
-int _FreePM_HAB::GetCurrentHAB(void)
-{   int ordinal,tid,rc, iHAB;
-
-    ordinal = QueryThreadOrdinal(tid);
-    rc = QueryOrdinalUsed(ordinal,Q_ORDINAL_HAB);
-    if(rc == -1)
-       return -2;
-    return rc;
-}
-
-int _FreePM_HAB::GetCurrentHABindex(void)
-{   int ordinal,tid,rc, iHAB;
-
-    ordinal = QueryThreadOrdinal(tid);
-    rc = QueryOrdinalUsed(ordinal,Q_ORDINAL_INDEX);
-    if(rc == -1)
-       return -2;
-    return rc;
-}
-
-/*
-  return:
--1 = no space for HAB info, increase  FREEPMS_MAX_NUM_THREADS
- 0 = Ok
-*/
-int _FreePM_HAB::AddHAB(int ordinal, int iHAB,  int clientId)
-{   int i,isfree=0;
-
-
-    for(i = 0; i < n; i++)
-    {  if(!hab[i].used)
-       {  isfree = 1;
-          break;
-       }
-    }
-    if(!isfree)
-    { if(n < FREEPMS_MAX_NUM_THREADS)
-      { isfree = 1;
-        i = n++;
-      } else
-          return -1;
-    }
-    debug(4, 1)("AddHAB  ordinal=%x, iHAB=%x, clientId=%x, index=%i\n", ordinal, iHAB,  clientId, i );
-    hab[i].used = 1;
-    hab[i].clientId = clientId;
-    hab[i].iHAB     = iHAB;
-    hab[i].ordinal  = ordinal;
-    hab[i].Access   = UNLOCKED;
-    hab[i].lastError = 0;
-    hab[i].pQueue = NULL;
-    hab[i].msgSendTo = 0;
-    hab[i].nHwnd     = 0;
-    hab[i].lAllocpHwnd = 0;
-    hab[i].pHwnd  = NULL;
-    hab[i].numWinClasses = 0;
-    hab[i].pWinClassList = NULL;
-    hab[i].lAllocWinClasses = 16;
-
-    return 0;
-}
-
-/*  return:
- -1 - ordinal not found
-  0 - Ok
-*/
-int _FreePM_HAB::DelHAB(int iHAB)
-{  int i,is=0, rc;
-
-   rc = QueryHABexist(iHAB);
-   if(rc <= 0)  /* already free(0) or not found(-1) */
-       return rc;
-   i = rc -1;
-
-/* test for semaphor ?? hab[i].Access */
-    debug(4, 1)("DelHAB  iHAB=%x, index=%i\n",  iHAB,  i );
-    hab[i].used = 0;
-    hab[i].ordinal = 0;
-    hab[i].Access  = UNLOCKED;
-    if(hab[i].pQueue)
-    {  delete hab[i].pQueue;
-       hab[i].pQueue = NULL;
-    }
-    return 0;
-}
-
-/* returns:
- -1 - iHAB not found
- -2 - ordinal not used
-  0 - Ok
-*/
-int _FreePM_HAB::SetError(int iHAB, int err)
-{  int rc=0, rc1,i;
-   rc1 = QueryHABexist(iHAB);
-   if(rc1 == -1)      rc = -1;
-   else if(rc1 == 0)  rc = -2;
-   else
-   {  i = rc1 - 1;
-      hab[i].lastError = err;
-   }
-
-   return rc;
-}
-
-int _FreePM_HAB::SetError(int err)
-{  int  rc=0, rc1,i;
-   rc1 = GetCurrentHABindex();
-   if(rc1 == -2) rc = -1;
-   else  hab[rc1].lastError = err;
-   return rc;
-}
-
-
-/* returns:
- -1 - bad iHAB
- -2 - ordinal not used
-else
- lastError
-*/
-int _FreePM_HAB::QueryError(int iHAB)
-{  int rc,rc1;
-
-   rc1 = QueryHABexist(iHAB);
-   if(rc1 == -1)      rc = -1;
-   else if(rc1 == 0)  rc = -2;
-   else rc = hab[rc1-1].lastError;
-   return rc;
-}
-
-/* добавить хендл окна к списку окон клиентской задачи */
-/* return:
-    -1 - PMERR_INVALID_HWND
-    -2 - thread not initialized to FreePM (PMERR_INVALID_HAB)
-*/
-int _FreePM_HAB::AddHwnd(HWND hwnd, FPM_Window *pw)
-{   int ordinal,tid,rc, iHAB;
-    int i,n;
-/* сначала проверим, нет ли уже этого окна в списке */
-    rc = QueryHwnd(hwnd);
-    if(rc > 0)
-       return -1;
-    ordinal = QueryThreadOrdinal(tid);
-    rc = QueryOrdinalUsed(ordinal,Q_ORDINAL_HAB);
-    if(rc == -1)
-       return -2;
-    iHAB = rc;
-    rc = AddHwnd(hwnd, iHAB, pw);
-
-    return rc;
-}
-
-/* Add hwnd to local hab's hwnd list
-   return:
-    -1 - PMERR_INVALID_HWND (already in list)
-    -2 - bad iHAB
-   else hwnd index
-*/
-
-int _FreePM_HAB::AddHwnd(HWND hwnd, int iHAB, FPM_Window *pw)
-{   int i,rc,n,rcS;
-
-    rc = QueryHABexist(iHAB);
-    if(rc <= 0)  /* already free(0) or not found(-1) */
-       return -2;
-    i = rc - 1;
-   do
-   {  rcS =  __lxchg(&hab[i].Access,LOCKED);
-      if(rcS) DosSleep(0);
-   } while(rcS);     // доступ закрыт
-/* проверим, нет ли уже этого окна в списке */
-    rc = QueryHwnd(hwnd);
-    if(rc <= 0)
-    {
-       if(hab[i].nHwnd+1 >= hab[i].lAllocpHwnd)
-       {   hab[i].lAllocpHwnd += 256;
-           if(hab[i].pHwnd == NULL)
-                       hab[i].pHwnd = (_FreePM_hwnd *) calloc(hab[i].lAllocpHwnd, sizeof(_FreePM_hwnd));
-           else
-                       hab[i].pHwnd = (_FreePM_hwnd *) realloc((void *)hab[i].pHwnd, hab[i].lAllocpHwnd * sizeof(_FreePM_hwnd));
-       }
-       hab[i].pHwnd[hab[i].nHwnd].hwnd = hwnd;
-       hab[i].pHwnd[hab[i].nHwnd].pw = pw;
-       rc = hab[i].nHwnd++;
-
-    } else {
-       rc = -1;
-    }
-    __lxchg(&hab[i].Access,UNLOCKED);
-    return rc;
-}
-
-/* Return:
-   iHab+1 if hwnd is in _FreePM_hwnd hab[].pHwnd[]  list, else
-   0
- */
-int _FreePM_HAB::QueryHwnd(HWND hwnd)
-{   int rc, indwind;
-    rc = QueryIndexesHwnd(hwnd,indwind);
-    if(rc > 0)
-         return   hab[rc-1].iHAB + 1;
-   return 0;
-}
-
-int _FreePM_HAB::QueryIndexesHwnd(HWND hwnd, int &indwind)
-{   int i,j,is,rc;
-    is = 0;
-    for(i=0;i<n;i++)
-    {  if(hab[i].pHwnd == NULL) continue;
-       for(j=0;j < hab[i].nHwnd;j++)
-       { if(hab[i].pHwnd[j].hwnd == hwnd)
-         {  indwind = j;
-            return   i + 1;
-         }
-       }
-    }
-   return 0;
-}
-
-/* Return:
-   -1 - PMERR_INVALID_HWND
-   -2  - bad iHAB
-   i(nd)+1 in _FreePM_hwnd list pHwnd[] - if hwnd is in HAB, else
-   0
- */
-int _FreePM_HAB::QueryHwnd(HWND hwnd, int iHAB)
-{  int rc,i, ind;
-   rc = QueryHABexist(iHAB);
-   if(rc != 1)
-        return -2;
-   ind = rc - 1;
-   if(hab[ind].pHwnd == NULL)
-           return -1;
-    for(i=0;i < hab[ind].nHwnd;i++)
-    { if(hab[ind].pHwnd[i].hwnd == hwnd)
-                   return i+1;
-    }
-    return 0;
-}
-
-/*  удалить окно из списка окон клиентской задачи */
-/* Return:
-   -1 - PMERR_INVALID_HWND
-   -2 - thread not initialized to FreePM (PMERR_INVALID_HAB)
-    0 - Ok
- */
-int _FreePM_HAB::DelHwnd(HWND hwnd)
-{   int i,rc;
-    int ordinal,tid,iHAB;
-    rc = QueryHwnd(hwnd);
-    if(rc <= 0)
-       return -1;
-
-    ordinal = QueryThreadOrdinal(tid);
-    rc = QueryOrdinalUsed(ordinal,Q_ORDINAL_HAB);
-    if(rc == -1)
-       return -2;
-    iHAB = rc;
-    rc = DelHwnd(hwnd, iHAB);
-
-    return rc;
-}
-
-int _FreePM_HAB::DelHwnd(HWND hwnd, int iHAB)
-{   int i,rc,rc1,ind, rcS;
-
-     rc1 = QueryHABexist(iHAB);
-     if(rc1 != 1)
-        return -2;
-     ind = rc1 - 1;
-   do
-   {  rcS =  __lxchg(&hab[ind].Access,LOCKED);
-      if(rcS) DosSleep(0);
-   } while(rcS);     // доступ закрыт
-
-    rc = QueryHwnd(hwnd,iHAB);
-    if(rc > 0)
-    {
-        for(i=rc-1;i<hab[ind].nHwnd-1;i++)
-        {   hab[ind].pHwnd[i] = hab[ind].pHwnd[i+1];
-        }
-        hab[ind].nHwnd--;
-    }
-    __lxchg(&hab[ind].Access,UNLOCKED);
-    return 0;
-}
-
-
-/*** WinInitialize/WinTerminate Interface declarations ******************/
-
-/* WinInitialize
-Input:
-  flOptions (ULONG) - input  Initialization options.
-
-     0       The initial state for newly created windows is that all messages for the window are available for
-             processing by the application.
-             This is the only option available in PM.
-
-Output:
-  hab (HAB) - returns   Anchor-block handle.
-
-     NULLHANDLE         An error occurred.
-     Other              Anchor-block handle.
-Errors:
-    PMERR_ALREADY_INITIALIZED
-    FPMERR_INITSERVER_CONNECTION
-*/
-
-extern "C" HAB APIENTRY Win32Initialize(ULONG flOptions)
+HAB APIENTRY Win32Initialize(ULONG flOptions)
 {
-  int ordinal, tid, rc, iHAB, len, inf[2];
+    PTIB ptib;
+    PPIB ppib;
+    ULONG iHab;
 
-  // Get ordinal number of thread
-  ordinal = QueryThreadOrdinal(tid);
+    F_DbgEnterContext("flOptions=%lu)", flOptions);
 
-  // Check, is this thread alredy initialized?
-  rc = _hab.QueryOrdinalUsed(ordinal, Q_ORDINAL_HAB);
-  if(rc != -1)
-  {
-    _hab.SetError(rc, PMERR_ALREADY_INITIALIZED);
-    return NULLHANDLE;
-  }
+    if (Fc_SesConnect(NULL) != 0) {
+        F_DbgExitContext("NULLHANDLE (Fc_SesConnect failed)");
+        return NULLHANDLE;
+    }
 
-  // If we executed in this thread first time, register at server
-  /* Connect to server */
-  rc = InitSrvConn(NULL, &client_obj);
+    DosGetInfoBlocks(&ptib, &ppib);
+    if (ptib->tib_ptib2->tib2_ultid == 0) {
+        Fc_SesDisconnect();
+        F_DbgExitContext("NULLHANDLE (tid=0)");
+        return NULLHANDLE;
+    }
 
-  if(rc)
-  {
-    debug(2, 0)(__FUNCTION__": got no connection!\n");
-    _hab.SetError(FPMERR_INITSERVER_CONNECTION);
-    return NULLHANDLE;
-  }
+    iHab = Fc_SesSendCommand(F_CMD_WIN(NWinInitialize), ptib->tib_ptib2->tib2_ultid);
+    if (iHab == 0 || iHab == (ULONG)-1) {
+        Fc_SesDisconnect();
+        F_DbgExitContext("NULLHANDLE (NWinInitialize, tid=%lu, rc=0x%lx)",
+                      ptib->tib_ptib2->tib2_ultid, (unsigned long)iHab);
+        return NULLHANDLE;
+    }
 
-  // Query HAB information from server
-  rc = F_SendCmdToServer(client_obj, F_CMD_GET_IHAB,  0);
-  rc = F_RecvDataFromServer(client_obj, inf, &len, sizeof(inf));
-
-  if(rc)
-  {
-    debug(2, 0)(__FUNCTION__": got no hab!\n");
-    _hab.SetError(FPMERR_INITSERVER_CONNECTION);
-    return NULLHANDLE;
-  }
-
-  // inf[0] = HAB, inf[1] - ClientId
-  // Register hab in local HAB list
-  rc =  _hab.AddHAB(ordinal,inf[0],inf[1]);
-
-  if(rc)
-    iHAB = NULLHANDLE;
-  else
-    iHAB = inf[0];
-
-  debug(2, 0)(__FUNCTION__": successful\n");
-
-  return iHAB;
+    F_DbgExitContext("HAB=%lu (tid=%lu)", (unsigned long)iHab, ptib->tib_ptib2->tib2_ultid);
+    return (HAB)iHab;
 }
 
-// Returns:
-//   TRUE - ok
-//   FALSE - failed
-// Errors:
-//    PMERR_INVALID_HAB
-extern "C" BOOL APIENTRY Win32Terminate(HAB ihab)
+BOOL APIENTRY WinTerminate(HAB hab)
 {
-  int rc;
+    ULONG rc;
 
-  debug(2, 0)("WinTerminate called\n");
-  rc =  _hab.QueryHABexist(ihab);
-  if(rc != 1)
-  {
-     _hab.SetError(PMERR_INVALID_HAB);
-     debug(2, 0)("WARNING: "__FUNCTION__": bad ihab %x\n",ihab);
-     return FALSE;
-  }
+    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
 
-  // Inform server we terinate this thread
-  rc = F_SendCmdToServer(client_obj, F_CMD_CLIENT_EXIT, ihab);
+    rc = Fc_SesSendCommand(F_CMD_WIN(NWinTerminate), (ULONG)hab);
+    Fc_SesDisconnect();
 
-  // Close connection with server
-  rc = CloseSrvConn();
-
-  // Delete HAB for this thread
-  _hab.DelHAB(ihab);
-  debug(2, 0)("WinTerminate(): successful\n");
-
-  return TRUE;
+    F_DbgExitContext("%s (rc=0x%lx)", (rc == 1) ? "TRUE" : "FALSE", (unsigned long)rc);
+    return (rc == 1) ? TRUE : FALSE;
 }
 
+/*!
+ * @brief Open a device context for a window.
+ * @param [in] hwnd  Window handle.
+ * @return Valid HDC on success, NULLHANDLE on error (invalid hwnd
+ *         or transport failure).
+ */
+HDC APIENTRY WinOpenWindowDC(HWND hwnd)
+{
+    HDC hdc;
 
+    F_DbgEnterContext("hwnd=%lu", (unsigned long)hwnd);
 
+    hdc = (HDC)Fc_SesSendCommand(F_CMD_WIN(NWinOpenWindowDC), (ULONG)hwnd);
+    if (hdc == (HDC)-1)
+        hdc = NULLHANDLE;
 
+    F_DbgExitContext("HDC=%lu", (unsigned long)hdc);
+    return hdc;
+}
+
+/* ---- Window lifecycle proxies (PMMERGE) ---- */
+
+/*! @brief 16-byte wire response header. */
+struct FPM_RESP_HEADER {
+    ULONG ulStatus;
+    ULONG ulResult;
+    ULONG cbPayload;
+    ULONG ulLastError;
+};
+
+/*! @brief Send one async WIN command with payload; return server ulResult. */
+static ULONG SendWinAsync(ULONG fnCode, ULONG data, const void *args, ULONG cbArgs)
+{
+    struct FPM_RESP_HEADER resp;
+    LONG  received = 0;
+    ULONG cb = cbArgs;
+
+    if (Fc_SesPostCommand(F_CMD_WIN(fnCode), data) != 0) return 0;
+    if (Fc_SesPostData(&cb, sizeof(cb)) != 0) return 0;
+    if (cb > 0 && args && Fc_SesPostData((PVOID)args, cb) != 0) return 0;
+
+    if (Fc_SesGetData(&resp, &received, sizeof(resp)) != 0) return 0;
+    if (received < (LONG)sizeof(resp)) return 0;
+    if (resp.ulStatus != 0) return 0;
+    return resp.ulResult;
+}
+
+/*!
+ * @brief Send one async WIN command; copy the reply payload back
+ *        into `args` in place.
+ *
+ * The counterpart of SendWinAsync for commands whose server-side
+ * reply includes an updated copy of the input argument structure
+ * (currently NWinGetMsg, whose out QMSG is written back into
+ * WinGetMsg_Args.qmsg). Uses cbArgs on the way out and
+ * FPM_RESP_HEADER.cbPayload on the way back, matching HandleWinCall's
+ * "in-place payload" contract.
+ *
+ * @param [in]     fnCode  NWin* opcode (async, no NWIN_SYNC_FLAG).
+ * @param [in]     data    Primary handle for Fc_SesPostCommand.
+ * @param [in,out] args    Input payload; receives the reply payload
+ *                         when cbPayload > 0.
+ * @param [in]     cbArgs  Size of `args` in bytes.
+ * @return Server ulResult; 0 on transport error or cbPayload too large.
+ * @retval 0  Transport error, status != 0, or reply larger than cbArgs.
+ * @retval >0 Server ulResult (BOOL, handle, or MRESULT).
+ */
+static ULONG SendWinAsyncData(ULONG fnCode, ULONG data,
+                               void *args, ULONG cbArgs)
+{
+    struct FPM_RESP_HEADER resp;
+    LONG  received = 0;
+    LONG  len      = 0;
+    ULONG cb       = cbArgs;
+
+    if (Fc_SesPostCommand(F_CMD_WIN(fnCode), data) != 0) return 0;
+    if (Fc_SesPostData(&cb, sizeof(cb)) != 0) return 0;
+    if (cb > 0 && args && Fc_SesPostData(args, cb) != 0) return 0;
+
+    if (Fc_SesGetData(&resp, &received, sizeof(resp)) != 0) return 0;
+    if (received < (LONG)sizeof(resp)) return 0;
+    if (resp.ulStatus != 0) return 0;
+
+    if (resp.cbPayload > 0) {
+        if (!args || resp.cbPayload > cbArgs) return 0;
+        if (Fc_SesGetData(args, &len, (LONG)resp.cbPayload) != 0) return 0;
+    }
+    return resp.ulResult;
+}
+
+/*!
+ * @brief Create a window.
+ *
+ * Wire: hwndParent in `data`, variable-length payload.
+ * Class/name lengths are explicit (no NUL in payload). pCtlData and
+ * pPresParams are marshalled as opaque blobs; their own header (first
+ * 2 bytes USHORT for ctlData, first 4 bytes ULONG for presParams)
+ * gives the size, per WinCreateWindow contract.
+ */
+HWND APIENTRY WinCreateWindow(HWND hwndParent, PCSZ pszClass, PCSZ pszName,
+                              ULONG flStyle,
+                              LONG x, LONG y, LONG cx, LONG cy,
+                              HWND hwndOwner, HWND hwndInsertBehind,
+                              ULONG id, PVOID pCtlData, PVOID pPresParams)
+{
+    BYTE   buf[1024];
+    WinCreateWindow_Args *a = (WinCreateWindow_Args *)buf;
+    ULONG  off, cbClass, cbName;
+    ULONG  cbCtlData    = 0;
+    ULONG  cbPresParams = 0;
+    BYTE   flPresent    = 0;
+    HWND   hwnd;
+
+    F_DbgEnterContext("class=%s title=%s style=0x%lx",
+                            pszClass ? pszClass : "(null)",
+                            pszName  ? pszName  : "(null)",
+                            (unsigned long)flStyle);
+
+    cbClass = pszClass ? (ULONG)strlen(pszClass) : 0;
+    cbName  = pszName  ? (ULONG)strlen(pszName)  : 0;
+    if (cbClass > 255) cbClass = 255;
+    if (cbName  > 255) cbName  = 255;
+
+    if (pCtlData) {
+        cbCtlData = (ULONG)(*(USHORT *)pCtlData);
+        if (cbCtlData > 0) flPresent |= WCRF_HAS_CTLDATA;
+    }
+    if (pPresParams) {
+        cbPresParams = *(ULONG *)pPresParams;
+        if (cbPresParams > 0) flPresent |= WCRF_HAS_PRESPARAMS;
+    }
+
+    if (sizeof(WinCreateWindow_Args)
+            + cbClass + cbName
+            + ((flPresent & WCRF_HAS_CTLDATA)    ? 2 + cbCtlData    : 0)
+            + ((flPresent & WCRF_HAS_PRESPARAMS) ? 4 + cbPresParams : 0)
+        > sizeof(buf)) {
+        F_DbgExitContext("NULLHANDLE (payload too large)");
+        return NULLHANDLE;
+    }
+
+    a->cbClass          = cbClass;
+    a->cbName           = cbName;
+    a->flStyle          = flStyle;
+    a->x = x; a->y = y; a->cx = cx; a->cy = cy;
+    a->hwndOwner        = hwndOwner;
+    a->hwndInsertBehind = hwndInsertBehind;
+    a->id               = id;
+    a->flPresent        = flPresent;
+
+    off = sizeof(WinCreateWindow_Args);
+    if (cbClass) { memcpy(buf + off, pszClass, cbClass); off += cbClass; }
+    if (cbName)  { memcpy(buf + off, pszName,  cbName);  off += cbName;  }
+
+    if (flPresent & WCRF_HAS_CTLDATA) {
+        *(USHORT *)(buf + off) = (USHORT)cbCtlData;
+        off += 2;
+        memcpy(buf + off, pCtlData, cbCtlData);
+        off += cbCtlData;
+    }
+    if (flPresent & WCRF_HAS_PRESPARAMS) {
+        *(ULONG *)(buf + off) = cbPresParams;
+        off += 4;
+        memcpy(buf + off, pPresParams, cbPresParams);
+        off += cbPresParams;
+    }
+
+    hwnd = (HWND)SendWinAsync(NWinCreateWindow, (ULONG)hwndParent, buf, off);
+
+    F_DbgExitContext("hwnd=%lu", (unsigned long)hwnd);
+    return hwnd;
+}
+
+BOOL APIENTRY WinShowWindow(HWND hwnd, BOOL fShow)
+{
+    WinShowWindow_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hwnd=%lu fShow=%d",
+                            (unsigned long)hwnd, (int)fShow);
+    a.hwnd  = hwnd;
+    a.fShow = fShow ? TRUE : FALSE;
+    rc = SendWinAsync(NWinShowWindow, 0, &a, sizeof(a));
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+BOOL APIENTRY WinSetWindowPos(HWND hwnd, HWND hwndInsertBehind,
+                              LONG x, LONG y, LONG cx, LONG cy, ULONG fl)
+{
+    WinSetWindowPos_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hwnd=%lu fl=0x%lx",
+                            (unsigned long)hwnd, (unsigned long)fl);
+    a.hwnd             = hwnd;
+    a.hwndInsertBehind = hwndInsertBehind;
+    a.x = x; a.y = y; a.cx = cx; a.cy = cy;
+    a.fl = fl;
+    rc = SendWinAsync(NWinSetWindowPos, 0, &a, sizeof(a));
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+BOOL APIENTRY WinDestroyWindow(HWND hwnd)
+{
+    ULONG rc;
+
+    F_DbgEnterContext("hwnd=%lu", (unsigned long)hwnd);
+    rc = Fc_SesSendCommand(F_CMD_WIN(NWinDestroyWindow), (ULONG)hwnd);
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+HMQ APIENTRY WinCreateMsgQueue(HAB hab, LONG cmsg)
+{
+    (void)cmsg;  /* PM v3+: lQueuesize is ignored */
+    return (HMQ)Fc_SesSendCommand(F_CMD_WIN(NWinCreateMsgQueue), (ULONG)hab);
+}
+
+BOOL APIENTRY WinDestroyMsgQueue(HMQ hmq)
+{
+    return (BOOL)Fc_SesSendCommand(F_CMD_WIN(NWinDestroyMsgQueue), (ULONG)hmq);
+}
+
+/*!
+ * @brief Post a message to a window's message queue.
+ *
+ * WinPostMsg returns immediately; the message is placed on the queue
+ * owned by the HAB that created the window. The server-side queue
+ * (Fs_Queue, one per HAB) is where the QMSG is stored.
+ *
+ * Wire: async NWinPostMsg, hwnd in `data`, WinPostMsg_Args as
+ * payload. Uses SendWinAsync so the cbArgs prefix goes on the wire,
+ * matching what HandleWinCall's async path expects.
+ *
+ * @param [in] hwnd  Target window handle.
+ * @param [in] msg   Message id (WM_USER and above for user messages).
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return TRUE if the message was queued, FALSE otherwise.
+ * @retval TRUE   Message queued.
+ * @retval FALSE  Message not queued (unknown hwnd, no queue on the
+ *                owning HAB, or transport error).
+ */
+BOOL WinPostMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
+{
+    WinPostMsg_Args a;
+    ULONG rc;
+
+    a.hwnd = hwnd;
+    a.msg  = msg;
+    a.mp1  = mp1;
+    a.mp2  = mp2;
+
+    rc = SendWinAsync(NWinPostMsg, (ULONG)hwnd, &a, sizeof(a));
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+/*!
+ * @brief Retrieve the next message from the calling thread's queue.
+ *
+ * Blocks until a message is available (the server side blocks on
+ * Fs_Queue::Get via an event semaphore). Returns FALSE if WM_QUIT was
+ * received; per EDM2 WinGetMsg, WM_QUIT terminates the loop without
+ * being delivered to the caller.
+ *
+ * Message filtering (hwndFilter / msgFirst / msgLast) is accepted for
+ * API compatibility but not applied yet.
+ *
+ * @param [in]  hab        Anchor block of the calling thread.
+ * @param [out] pqmsg      Receives the extracted message.
+ * @param [in]  hwndFilter Window filter (0 = any window).
+ * @param [in]  msgFirst   First message id (0 = WM_FIRST).
+ * @param [in]  msgLast    Last message id (0 = WM_LAST).
+ * @return TRUE if a message was retrieved, FALSE otherwise.
+ * @retval TRUE   Message delivered into *pqmsg.
+ * @retval FALSE  pqmsg == NULL, no queue on the calling HAB, transport
+ *                error, or WM_QUIT was received (no message delivered).
+ */
+BOOL APIENTRY WinGetMsg(HAB hab, PQMSG pqmsg, HWND hwndFilter,
+                        ULONG msgFirst, ULONG msgLast)
+{
+    WinGetMsg_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hab=%lu filter=%lu first=0x%lx last=0x%lx",
+                      (unsigned long)hab, (unsigned long)hwndFilter,
+                      (unsigned long)msgFirst, (unsigned long)msgLast);
+
+    if (!pqmsg) {
+        F_DbgExitContext("FALSE (pqmsg NULL)");
+        return FALSE;
+    }
+
+    a.iHab       = (ULONG)hab;
+    a.hwndFilter = hwndFilter;
+    a.msgFirst   = msgFirst;
+    a.msgLast    = msgLast;
+    /* a.qmsg is out; zero it so a failed Get is observably "no message". */
+    a.qmsg.hwnd       = NULLHANDLE;
+    a.qmsg.msg        = 0;
+    a.qmsg.mp1        = 0;
+    a.qmsg.mp2        = 0;
+    a.qmsg.time       = 0;
+    a.qmsg.ptl.x      = 0;
+    a.qmsg.ptl.y      = 0;
+
+    rc = SendWinAsyncData(NWinGetMsg, 0, &a, sizeof(a));
+    if (rc != 1) {
+        F_DbgExitContext("FALSE (rc=0x%lx)", (unsigned long)rc);
+        return FALSE;
+    }
+
+    *pqmsg = a.qmsg;
+    F_DbgExitContext("TRUE (hwnd=%lu, msg=0x%lx)",
+                     (unsigned long)a.qmsg.hwnd,
+                     (unsigned long)a.qmsg.msg);
+    return TRUE;
+}
+
+/*!
+ * @brief Dispatch a message to its target window's procedure.
+ *
+ * Sends the QMSG to the server, which calls the server-side default
+ * window procedure (Fs_WndList::DefWindowProc) and returns the
+ * message result. Until per-class Server*WndProc implementations
+ * appear (Phase 5 / D3), every message goes through the default
+ * handler. The server-side default is the analogue of PMWIN's
+ * WinDefWindowProc.
+ *
+ * @param [in] hab    Anchor block of the calling thread.
+ * @param [in] pqmsg  Message to dispatch.
+ * @return Message result (MRESULT); 0 on transport error.
+ * @retval 0  Transport error, or handled with a zero result.
+ * @retval !=0 Message result returned by the window procedure.
+ */
+MRESULT APIENTRY WinDispatchMsg(HAB hab, PQMSG pqmsg)
+{
+    WinDispatchMsg_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
+
+    if (!pqmsg) {
+        F_DbgExitContext("0 (pqmsg NULL)");
+        return 0;
+    }
+
+    a.iHab = (ULONG)hab;
+    a.qmsg = *pqmsg;
+
+    rc = SendWinAsync(NWinDispatchMsg, 0, &a, sizeof(a));
+    F_DbgExitContext("0x%lx (hwnd=%lu, msg=0x%lx)",
+                     (unsigned long)rc,
+                     (unsigned long)pqmsg->hwnd,
+                     (unsigned long)pqmsg->msg);
+    return (MRESULT)rc;
+}
+
+/*!
+ * @brief Begin a paint cycle for a window.
+ *
+ * DEVIATION FROM OS/2 PM: real PM returns a cached micro presentation
+ * space (GPIT_MICRO) with no segment store and no retained mode.
+ * FreePM's minimal server has only Normal PS (see the server-side
+ * NWinBeginPaint comment and spec3 зA4), so this call creates a fresh
+ * Normal PS on the window's DC and WinEndPaint destroys it.
+ *
+ * Consequence: GpiOpenSegment / GpiSetDrawingMode(DM_RETAIN) /
+ * GpiBeginElement succeed where they should return GPI_ERROR for a
+ * micro PS. Accepted as a known deviation until micro PS support is
+ * added.
+ *
+ * The returned rcl is the full window rectangle in device
+ * coordinates; no update-region tracking is performed yet.
+ *
+ * @param [in]  hwnd  Target window.
+ * @param [in]  hps   Ignored (PM allows NULLHANDLE here; cached PS
+ *                    is not supported).
+ * @param [out] prcl  Receives the invalid rectangle (full window).
+ *                    May be NULL.
+ * @return HPS on success, NULLHANDLE on error.
+ * @retval NULLHANDLE  hwnd not found, no DC, or PS allocation failed.
+ * @retval !=NULLHANDLE Fresh Normal PS.
+ */
+HPS APIENTRY WinBeginPaint(HWND hwnd, HPS hps, PRECTL prcl)
+{
+    WinBeginPaint_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hwnd=%lu", (unsigned long)hwnd);
+
+    a.hwnd = hwnd;
+    a.hps  = hps;
+    /* rcl is out; zero it so a failed call is observably "no rect". */
+    a.rcl.xLeft   = 0;
+    a.rcl.yBottom = 0;
+    a.rcl.xRight  = 0;
+    a.rcl.yTop    = 0;
+
+    rc = SendWinAsyncData(NWinBeginPaint, (ULONG)hwnd, &a, sizeof(a));
+    if (rc == 0) {
+        F_DbgExitContext("NULLHANDLE (rc=0)");
+        return NULLHANDLE;
+    }
+
+    if (prcl) *prcl = a.rcl;
+
+    F_DbgExitContext("hps=%p (rcl={%ld,%ld,%ld,%ld})",
+                     (void*)a.hps,
+                     (long)a.rcl.xLeft, (long)a.rcl.yBottom,
+                     (long)a.rcl.xRight, (long)a.rcl.yTop);
+    return a.hps;
+}
+
+/*!
+ * @brief End a paint cycle; destroys the PS returned by WinBeginPaint.
+ *
+ * See WinBeginPaint for the deviation from PM (Normal PS instead of
+ * cached micro PS).
+ *
+ * @param [in] hps  PS returned by WinBeginPaint.
+ * @return TRUE on success, FALSE on error (unknown HPS, transport
+ *         failure).
+ * @retval TRUE   PS destroyed.
+ * @retval FALSE  PS not destroyed.
+ */
+BOOL APIENTRY WinEndPaint(HPS hps)
+{
+    WinEndPaint_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hps=%p", (void*)hps);
+
+    a.hps = hps;
+
+    rc = SendWinAsync(NWinEndPaint, (ULONG)hps, &a, sizeof(a));
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+}
