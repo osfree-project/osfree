@@ -380,7 +380,7 @@ typedef enum _GOCA_EC_CATEGORY {
     @action  Standard action: use the highest precision the character set can
              support.
     @see     AFPC-0008-03, p. 172. */
-#define GOCA_EC_PRECISION_UNSUPPORTED   0xC302  /* Std: highest precision   */
+#define GOCA_EC_PRECISION_UNSUPPORTED   PMERR_INV_CHAR_MODE_ATTR  /* Std: highest precision   */
 
 /*! @brief The encoding is Unicode, but the code points are not valid
            Unicode data.
@@ -448,14 +448,14 @@ typedef enum _GOCA_EC_CATEGORY {
              GEPTH) where it is architecturally invalid.
     @action  Drawing process check.
     @see     SC31-6804, p. 229. */
-#define GOCA_EC_ORDER_INVALID_IN_PATH   0xD002  /* Drawing check            */
+#define GOCA_EC_ORDER_INVALID_IN_PATH   PMERR_INV_IN_PATH  /* Drawing check            */
 
 /*! @brief PTHID is zero.
     @details The path identifier (PTHID) is zero, which is not a valid path
              identifier.
     @action  Drawing process check.
     @see     SC31-6804, p. 229. */
-#define GOCA_EC_PATH_ID_ZERO            0xD003  /* Drawing check            */
+#define GOCA_EC_PATH_ID_ZERO            PMERR_INV_PATH_ID  /* Drawing check            */
 
 /* ======================================================================== */
 /*  Process Color / Gradient Color Specification                            */
@@ -595,7 +595,7 @@ typedef enum _GOCA_EC_CATEGORY {
              where it is not permitted.
     @action  Drawing process check.
     @see     SC31-6804, p. 168. */
-#define GOCA_EC_INVALID_VECTOR_SYMBOL   0x000F  /* Drawing check            */
+#define GOCA_EC_INVALID_VECTOR_SYMBOL   PMERR_INV_IN_VECTOR_SYMBOL  /* Drawing check            */
 
 /*! @brief End of Symbol Definition executed outside a symbol definition.
     @details An End of Symbol Definition order appears when no symbol
@@ -619,9 +619,9 @@ typedef enum _GOCA_EC_CATEGORY {
 /*  Element (GBEL / GEEL)                                                   */
 /* ======================================================================== */
 
-#define GOCA_EC_ELEMENT_NESTED          0xD200  /* Drawing check            */
-#define GOCA_EC_ELEMENT_UNCLOSED        0xD201  /* Drawing check            */
-#define GOCA_EC_ORDER_INVALID_IN_ELEMENT 0xD202 /* Drawing check            */
+#define GOCA_EC_ELEMENT_NESTED           PMERR_ALREADY_IN_ELEMENT  /* Drawing check            */
+#define GOCA_EC_ELEMENT_UNCLOSED         PMERR_ELEMENT_INCOMPLETE  /* Drawing check            */
+#define GOCA_EC_ORDER_INVALID_IN_ELEMENT PMERR_INV_IN_ELEMENT /* Drawing check            */
 
 /* ======================================================================== */
 /*  Escape / Registered Identifier                                          */
@@ -758,3 +758,9 @@ const char *GocaEcName(USHORT usEC);
 #endif
 
 #endif /* GOCA_EXCEPTIONS_H */
+
+
+
+
+
+

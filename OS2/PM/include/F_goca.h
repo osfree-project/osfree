@@ -39,6 +39,7 @@ Exceeding the limit raises GOCA_EC_STACK_OVERFLOW.
 #define GOCA_STACK_ATTR       0   /*!< Primitive attributes, selected by masks. */
 #define GOCA_STACK_CURPOS     1   /*!< Current position.                        */
 #define GOCA_STACK_ARCPARAMS  2   /*!< Arc parameters.                          */
+#define GOCA_STACK_VIEWWINDOW 3
 #define GOCA_STACK_PICKID  4
 
 /*!
@@ -75,6 +76,7 @@ typedef struct _GOCA_STACK_ENTRY {
         ARCPARAMS ap;          /*!< Saved arc parameters.       */
         LONG lPickId;
     } u;
+    RECTL     rclViewWindow;
 
 
 } GOCA_STACK_ENTRY;

@@ -403,6 +403,11 @@ static LONG GocaPop(GOCA_CTX *c)
     case GOCA_STACK_PICKID:
         c->lPickId = e->u.lPickId;
         break;
+    case GOCA_STACK_VIEWWINDOW:
+        if (!GreSetViewingLimits(c->hdc, &e->rclViewWindow)) {
+            return GocaGreError(c);
+        }
+        break;
     case GOCA_STACK_ATTR:
         if (e->usLine) {
             GreSetAttributes(c->hdc, PRIM_LINE,
@@ -1989,6 +1994,34 @@ static LONG GocaPushPickId(GOCA_CTX *c)
 }
 
 /*!
+@brief Push the current viewing window onto the Segment Call Stack.
+Saves the current viewing limits (GreGetViewingLimits) in a
+GOCA_STACK_VIEWWINDOW entry so that a subsequent GPOP restores them.
+Called only by GPSVW (Push and Set Viewing Window).
+@param [in] c  GOCA context.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK              State pushed.
+@retval GOCA_EC_STACK_OVERFLOW Stack depth exceeds GOCA_STACK_DEPTH.
+*/
+static LONG GocaPushViewWindow(GOCA_CTX *c)
+{
+    GOCA_STACK_ENTRY *e;
+
+    GocaCallEnter("c=%p", c);
+
+    e = GocaStackPush(c);
+    if (!e) {
+        GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+    }
+
+    e->uchKind = GOCA_STACK_VIEWWINDOW;
+    GreGetViewingLimits(c->hdc, &e->rclViewWindow);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
 @brief GSCE (0x17) / GPSCE (0x57) Set Character Extra.
 Layout per os2tk45 pmgpi and pmord.h (ORDER_GSCE):
 (len, flags, res, inc)
@@ -2785,6 +2818,120 @@ static LONG DoSetIndividualAttribute(GOCA_CTX *c, const BYTE *p)
     return GOCA_OK;
 }
 
+/*!
+@brief GSVW (0x27) / GPSVW (0x67) Set Viewing Window.
+Layout per os2tk45 pmgpi:
+(len, flag, mask, ww[n])
+flag bit 0 (0x80) REPLACE: B'1' replaces the current viewing window
+with the specified boundaries; B'0' intersects the specified
+boundaries with the current window. flag bits 1-7 (0x7F) are
+reserved and must be zero.
+mask bits select which window boundaries are present in ww[]:
+XL (0x20), XR (0x10), YB (0x08), YT (0x04). mask bits 0-1 (0xC0)
+and 6-7 (0x03) are reserved and must be zero.
+ww[] contains n GROSOL values in the order XL, XR, YB, YT, where n
+is the number of set bits in mask. n = (LEN - 2) / coordSize.
+Boundaries not specified in mask retain their current value.
+The viewing window is mapped to GreSetViewingLimits (model-space
+clip rectangle, EDM2).
+@param [in] c  GOCA context.
+@param [in] p  Pointer to the order.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK                    Order processed.
+@retval GOCA_EC_INVALID_LENGTH     Operand length inconsistent with mask.
+@retval GOCA_EC_RESERVED_NOT_ZERO  Reserved flag or mask bits non-zero.
+@see os2tk45 pmgpi, "Set Viewing Window (GSVW) Order".
+@see EDM2, "GreSetViewingLimits".
+*/
+static LONG DoSetViewingWindow(GOCA_CTX *c, const BYTE *p)
+{
+    UCHAR  fbFlag, fbMask;
+    ULONG  nValues, off, len;
+    RECTL  rclCur, rclNew;
+    BOOL   bReplace;
+
+    GocaCallEnter("p=%p", p);
+
+    len    = p[1];
+    fbFlag = p[2];
+    fbMask = p[3];
+
+    if ((fbFlag & 0x7Fu) != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+    if ((fbMask & 0xC3u) != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* Count window values from mask bits */
+    nValues = 0;
+    if (fbMask & 0x20u) nValues++;
+    if (fbMask & 0x10u) nValues++;
+    if (fbMask & 0x08u) nValues++;
+    if (fbMask & 0x04u) nValues++;
+
+    if (len != 2u + nValues * (ULONG)c->coordSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    bReplace = (fbFlag & GSVW_REPLACE) != 0;
+
+    /* Get current viewing limits as the base */
+    GreGetViewingLimits(c->hdc, &rclCur);
+    rclNew = rclCur;
+
+    /* Read window values in order XL, XR, YB, YT */
+    off = 4;
+    if (fbMask & 0x20u) {
+        LONG xl = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+        if (bReplace) {
+            rclNew.xLeft = xl;
+        } else {
+            if (xl > rclNew.xLeft) rclNew.xLeft = xl;
+        }
+    }
+    if (fbMask & 0x10u) {
+        LONG xr = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+        if (bReplace) {
+            rclNew.xRight = xr;
+        } else {
+            if (xr < rclNew.xRight) rclNew.xRight = xr;
+        }
+    }
+    if (fbMask & 0x08u) {
+        LONG yb = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+        if (bReplace) {
+            rclNew.yBottom = yb;
+        } else {
+            if (yb > rclNew.yBottom) rclNew.yBottom = yb;
+        }
+    }
+    if (fbMask & 0x04u) {
+        LONG yt = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+        if (bReplace) {
+            rclNew.yTop = yt;
+        } else {
+            if (yt < rclNew.yTop) rclNew.yTop = yt;
+        }
+    }
+
+    GocaTrace(c, "[GOCA]   GSVW: (%ld,%ld)-(%ld,%ld) mask=%02X replace=%d\n",
+              (long)rclNew.xLeft, (long)rclNew.yBottom,
+              (long)rclNew.xRight, (long)rclNew.yTop,
+              (unsigned)fbMask, (int)bReplace);
+
+    if (!GreSetViewingLimits(c->hdc, &rclNew)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
 /* ======================================================================== */
 /*  Initialisation                                                          */
 /* ======================================================================== */
@@ -3462,6 +3609,14 @@ LONG GocaParseStream(GOCA_CTX *c)
                 rc = DoSetStrokeLineWidth(c, p);
                 break;
 
+            case OCODE_GPSVW:
+                rc = GocaPushViewWindow(c);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSVW:
+                rc = DoSetViewingWindow(c, p);
+                break;
+
             case OCODE_GPSPIK:
                 rc = GocaPushPickId(c);
                 if (rc != GOCA_OK) break;
@@ -3948,6 +4103,8 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GSIA:     return "GSIA";
         case OCODE_GPSIA:    return "GPSIA";
         case OCODE_GSCE:     return "GSCE";
+        case OCODE_GSVW:    return "GSVW";
+        case OCODE_GPSVW:   return "GPSVW";
         case OCODE_GSCBE:    return "GSCBE";
         case OCODE_GPSCBE:   return "GPSCBE";
         case OCODE_GCALLS:   return "GCALLS";
