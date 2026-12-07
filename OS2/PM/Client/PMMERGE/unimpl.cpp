@@ -2555,8 +2555,6 @@ APIRET APIENTRY Win32GetPhysKeyState(void)
 }
 
 
-//APIRET APIENTRY Win32GetPS(void);
-
 
 APIRET APIENTRY Win32GetScreenPS(void)
 {
@@ -2781,12 +2779,6 @@ APIRET APIENTRY Win32NextChar(void)
 
 
 APIRET APIENTRY Win32OpenClipbrd(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32OpenWindowDC(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3315,9 +3307,6 @@ APIRET APIENTRY Win32SendDlgItemMsg(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32SendMsg(void);
 
 
 APIRET APIENTRY Win32SetAccelTable(void)
