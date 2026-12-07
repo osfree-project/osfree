@@ -19,27 +19,56 @@
 #include "F_debug.h"
 
 /*!
- * @brief Full-bundle attribute masks for GreGetAttributes / GreSetAttributes.
- * Each mask covers every attribute bit of the corresponding primitive bundle
- * as defined in <pmgpi.h>, so a segment call saves and restores the complete
- * bundle, including the background colour, text alignment and the character
- * extra and break-extra increments.
- */
+* @def LINE_ATTRIBUTES
+* @brief Full line-bundle attribute mask for GreGetAttributes / GreSetAttributes.
+* Covers every attribute bit of LINEBUNDLE as defined in <pmgpi.h>, so a
+* segment call saves and restores the complete bundle, including the
+* background colour and the geometric line width.
+*/
 #define LINE_ATTRIBUTES   (LBB_COLOR | LBB_BACK_COLOR | \
                            LBB_MIX_MODE | LBB_BACK_MIX_MODE | \
                            LBB_WIDTH | LBB_GEOM_WIDTH | \
                            LBB_TYPE | LBB_END | LBB_JOIN)
+/*!
+* @def CHAR_ATTRIBUTES
+* @brief Full character-bundle attribute mask for GreGetAttributes / GreSetAttributes.
+* Covers every attribute bit of CHARBUNDLE as defined in <pmgpi.h>, so a
+* segment call saves and restores the complete bundle, including the
+* background colour, the text alignment and the character extra and
+* break-extra increments.
+*/
 #define CHAR_ATTRIBUTES   (CBB_COLOR | CBB_BACK_COLOR | \
                            CBB_MIX_MODE | CBB_BACK_MIX_MODE | \
                            CBB_SET | CBB_MODE | CBB_BOX | \
                            CBB_ANGLE | CBB_SHEAR | CBB_DIRECTION | \
                            CBB_TEXT_ALIGN | CBB_EXTRA | CBB_BREAK_EXTRA)
+/*!
+* @def MARKER_ATTRIBUTES
+* @brief Full marker-bundle attribute mask for GreGetAttributes / GreSetAttributes.
+* Covers every attribute bit of MARKERBUNDLE as defined in <pmgpi.h>, so a
+* segment call saves and restores the complete bundle, including the
+* background colour and the marker cell.
+*/
 #define MARKER_ATTRIBUTES (MBB_COLOR | MBB_BACK_COLOR | \
                            MBB_MIX_MODE | MBB_BACK_MIX_MODE | \
                            MBB_SET | MBB_SYMBOL | MBB_BOX)
+/*!
+* @def AREA_ATTRIBUTES
+* @brief Full area-bundle attribute mask for GreGetAttributes / GreSetAttributes.
+* Covers every attribute bit of AREABUNDLE as defined in <pmgpi.h>, so a
+* segment call saves and restores the complete bundle, including the
+* background colour and the pattern reference point.
+*/
 #define AREA_ATTRIBUTES   (ABB_COLOR | ABB_BACK_COLOR | \
                            ABB_MIX_MODE | ABB_BACK_MIX_MODE | \
                            ABB_SET | ABB_SYMBOL | ABB_REF_POINT)
+/*!
+* @def IMAGE_ATTRIBUTES
+* @brief Full image-bundle attribute mask for GreGetAttributes / GreSetAttributes.
+* Covers every attribute bit of IMAGEBUNDLE as defined in <pmgpi.h>, so a
+* segment call saves and restores the complete bundle, including the
+* background colour.
+*/
 #define IMAGE_ATTRIBUTES  (IBB_COLOR | IBB_BACK_COLOR | \
                            IBB_MIX_MODE | IBB_BACK_MIX_MODE)
 
