@@ -169,6 +169,10 @@ static const ULONG            g_mandatoryDisplaySlots[] = {
 /*! @brief Number of entries in g_mandatorySlots[]. */
 #define MANDATORY_COUNT ((int)(sizeof(g_mandatorySlots) / sizeof(g_mandatorySlots[0])))
 
+/*! @brief Number of entries in g_mandatoryDisplaySlots[]. */
+#define MANDATORY_DISPLAY_COUNT \
+    ((int)(sizeof(g_mandatoryDisplaySlots) / sizeof(g_mandatoryDisplaySlots[0])))
+
 /* ======================================================================== */
 /*  Forward declarations                                                  */
 /* ======================================================================== */
@@ -1164,14 +1168,14 @@ static DISPATCHER g_tblDriver = {
     /* 0x2C 0x402C */ (PFN)SaveScreenBits, // Mandatory for display, simulate for others
     /* 0x2D 0x402D */ (PFN)RestoreScreenBits, // Mandatory for display, simulate for others
     /* 0x2E 0x602E */ NULL, // Mandatory
-    /* 0x2F 0x402F */ (PFN)GreDeviceSetCursor, // Mandatory for display, simulate for others
+    /* 0x2F 0x402F */ (PFN)DeviceSetCursor, // Mandatory for display, simulate for others
     /* 0x30 0x6030 */ NULL, // Mandatory
     /* 0x31 0x6031 */ NULL, // Mandatory
-    /* 0x32 0x4032 */ (PFN)GreSetColorCursor, // Mandatory for display, simulate for others
+    /* 0x32 0x4032 */ (PFN)SetColorCursor, // Mandatory for display, simulate for others
     /* 0x33 -------- */ NULL,
     /* 0x34 -------- */ NULL,
-    /* 0x35 0x5035 */ (PFN)GreCharString, // Mandatory, can chain
-    /* 0x36 0x7036 */ (PFN)GreCharStringPos, // Mandatory, can chain
+    /* 0x35 0x5035 */ (PFN)CharString, // Mandatory, can chain
+    /* 0x36 0x7036 */ (PFN)CharStringPos, // Mandatory, can chain
     /* 0x37 0x5037 */ NULL, // Mandatory
     /* 0x38 0x5038 */ NULL, // Mandatory
     /* 0x39 0x5039 */ NULL, // Mandatory
@@ -1180,7 +1184,7 @@ static DISPATCHER g_tblDriver = {
     /* 0x3C 0x403C */ (PFN)GreDrvCharStr,
     /* 0x3D 0x403D */ (PFN)GreDrvScrollRect,
     /* 0x3E 0x403E */ (PFN)GreDrvUpdateCursor,
-    /* 0x3F 0x403F */ (PFN)GreDeviceSetPointer,
+    /* 0x3F 0x403F */ (PFN)DeviceSetPointer,
     /* 0x40 -------- */ NULL,
     /* 0x41 -------- */ NULL,
     /* 0x42 -------- */ NULL,
@@ -1203,28 +1207,28 @@ static DISPATCHER g_tblDriver = {
     /* 0x53 0x4053 */ (PFN)GreDrvDrawRawPath,
     /* 0x54 0x4054 */ (PFN)GreDrvDrawCookedPath,
     /* 0x55 0x6055 */ (PFN)GreDrvAreaSetAttributes,
-    /* 0x56 0x4056 */ (PFN)GrePolygonSet,
+    /* 0x56 0x4056 */ (PFN)PolygonSet,
     /* 0x57 0x4057 */ (PFN)GreDrvPathToRegion,
-    /* 0x58 0x4058 */ (PFN)GreDrvDrawRLE,
-    /* 0x59 0x4059 */ (PFN)GreDevicePolygonSet,
+    /* 0x58 0x4058 */ (PFN)DrawRLE,
+    /* 0x59 0x4059 */ (PFN)DevicePolygonSet,
     /* 0x5A -------- */ NULL,
     /* 0x5B -------- */ NULL,
-    /* 0x5C 0x405C */ (PFN)GrePolygon3d,
-    /* 0x5D 0x405D */ (PFN)GreGetRegionBox,
-    /* 0x5E 0x405E */ (PFN)GreGetRegionRects,
-    /* 0x5F 0x405F */ (PFN)GreOffsetRegion,
-    /* 0x60 0x4060 */ (PFN)GrePtInRegion,
-    /* 0x61 0x4061 */ (PFN)GreRectInRegion,
-    /* 0x62 0x4062 */ (PFN)GreCreateRectRegion,
-    /* 0x63 0x4063 */ (PFN)GreDestroyRegion,
-    /* 0x64 0x4064 */ (PFN)GreSetRectRegion,
-    /* 0x65 0x4065 */ (PFN)GreCombineRegion,
-    /* 0x66 0x4066 */ (PFN)GreCombineRectRegion,
-    /* 0x67 0x4067 */ (PFN)GreCombineShortLineRegion,
-    /* 0x68 0x4068 */ (PFN)GreEqualRegion,
-    /* 0x69 0x4069 */ (PFN)GrePaintRegion,
-    /* 0x6A 0x406A */ (PFN)GreSetRegionOwner,
-    /* 0x6B 0x406B */ (PFN)GreFrameRegion,
+    /* 0x5C 0x405C */ (PFN)Polygon3d,
+    /* 0x5D 0x405D */ (PFN)GetRegionBox,
+    /* 0x5E 0x405E */ (PFN)GetRegionRects,
+    /* 0x5F 0x405F */ (PFN)OffsetRegion,
+    /* 0x60 0x4060 */ (PFN)PtInRegion,
+    /* 0x61 0x4061 */ (PFN)RectInRegion,
+    /* 0x62 0x4062 */ (PFN)CreateRectRegion,
+    /* 0x63 0x4063 */ (PFN)DestroyRegion,
+    /* 0x64 0x4064 */ (PFN)SetRectRegion,
+    /* 0x65 0x4065 */ (PFN)CombineRegion,
+    /* 0x66 0x4066 */ (PFN)CombineRectRegion,
+    /* 0x67 0x4067 */ (PFN)CombineShortLineRegion,
+    /* 0x68 0x4068 */ (PFN)EqualRegion,
+    /* 0x69 0x4069 */ (PFN)PaintRegion,
+    /* 0x6A 0x406A */ (PFN)SetRegionOwner,
+    /* 0x6B 0x406B */ (PFN)FrameRegion,
     /* 0x6C -------- */ NULL,
     /* 0x6D -------- */ NULL,
     /* 0x6E 0x406E */ (PFN)GreDrvGetClipBox,
@@ -1246,7 +1250,7 @@ static DISPATCHER g_tblDriver = {
     /* 0x7E 0x407E */ (PFN)GreDrvSelectPathRegion,
     /* 0x7F 0x407F */ (PFN)GreDrvRegionSelectBitmap,
     /* 0x80 0x4080 */ (PFN)GreDrvCopyClipRegion,
-    /* 0x81 0x4081 */ (PFN)GreDrvSetupDC,
+    /* 0x81 0x4081 */ (PFN)SetupDC,
     /* 0x82 -------- */ NULL,
     /* 0x83 0x4083 */ (PFN)GreDrvGetPageUnits,
     /* 0x84 0x4084 */ (PFN)GreDrvSetPageUnits,
@@ -1281,7 +1285,7 @@ static DISPATCHER g_tblDriver = {
     /* 0xA1 0x40A1 */ (PFN)GreDrvDeviceSetAVIOFont,
     /* 0xA2 0x60A2 */ (PFN)GreDrvDeviceSetAttributes,
     /* 0xA3 0x60A3 */ (PFN)GreDrvDeviceSetGlobalAttribute,
-    /* 0xA4 0x40A4 */ (PFN)GreDrvNotifyClipChange,
+    /* 0xA4 0x40A4 */ (PFN)NotifyClipChange,
     /* 0xA5 0x40A5 */ (PFN)GreDrvNotifyTransformChange,
     /* 0xA6 0x40A6 */ (PFN)GreDrvRealizeFont,
     /* 0xA7 0x40A7 */ (PFN)GreDrvErasePS,
@@ -1347,8 +1351,8 @@ static DISPATCHER g_tblDriver = {
 /* ======================================================================== */
 
 static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
-    /* 0x00 */ (PFN)GreOpenDC,
-    /* 0x01 */ (PFN)GreCloseDC,
+    /* 0x00 */ (PFN)OpenDC,
+    /* 0x01 */ (PFN)CloseDC,
     /* 0x02 */ (PFN)GreIntResetDCStub,
     /* 0x03 */ (PFN)GreIntGetHandleStub,
     /* 0x04 */ (PFN)GreIntSetHandleStub,
@@ -1536,6 +1540,22 @@ static BOOL LoadGre2Sdl(void)
             nBad++;
         }
     }
+
+   /* GRE2SDL is a display driver, so the display-mandatory slots
+     * also apply.  If this mini-server ever loads a non-display
+     * driver, guard this loop with the appropriate device-type flag
+     * from fsDeviceFlags. */
+    for (i = 0; i < MANDATORY_DISPLAY_COUNT; i++) {
+        ULONG fc = g_mandatoryDisplaySlots[i];
+        if (g_tblDriver[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
+            F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                       "[GRE] GRE2SDL: display-mandatory NGre 0x%04lx(%s) "
+                       "not hooked by driver",
+                       (unsigned long)fc, GreFuncName(fc));
+            nBad++;
+        }
+    }
+
     if (nBad > 0) {
         F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                    "[GRE] GRE2SDL: %d mandatory slot(s) missing, "

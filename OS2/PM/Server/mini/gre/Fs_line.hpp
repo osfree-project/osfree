@@ -85,7 +85,7 @@ public:
      *          accepted and returns GPI_OK.  Real decoding is a documented
      *          gap and belongs to a future SOFTDRAW integration.
      */
-    LONG DrawRLE(const RLEHDR *pRLEHDR);
+//    LONG DrawRLE(const RLEHDR *pRLEHDR);
 
     /*!
      * @brief Draw a set of closed polygons.
@@ -114,8 +114,8 @@ public:
      * @par Simulation support
      * "This function is simulated by a handling routine in the graphics engine."
      */
-    LONG PolygonSet(LONG flModel, ULONG flOptions,
-                    const POLYGON *paPolygon, LONG cPolygons);
+//    LONG PolygonSet(LONG flModel, ULONG flOptions,
+//                    const POLYGON *paPolygon, LONG cPolygons);
 
     /*!
      * @brief Draw one or more Bezier splines.

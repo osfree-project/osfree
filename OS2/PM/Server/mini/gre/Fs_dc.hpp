@@ -9,6 +9,9 @@
 #include "Fs_line.hpp"
 #include "Fs_palette.hpp"
 #include "Fs_bitmaps.hpp"
+#include "Fs_winpointers.hpp"
+#include "Fs_strings.hpp"
+#include "Fs_polygon.hpp"
 
 /*!
  * @class Fs_Dc
@@ -87,6 +90,7 @@ public:
      * @retval FALSE  Slot free.
      */
     BOOL IsUsed() const { return m_bUsed; }
+
 
     /*!
      * @brief HDC value.
@@ -591,6 +595,9 @@ public:
      */
     BOOL InitRegionState();
 
+    Fs_Polygon &GetPolygon() { return m_polygon; }
+
+
 private:
     /*!
      * @brief Recompute DC region = device ∩ visible ∩ clip.
@@ -624,6 +631,7 @@ private:
     Fs_Arc        m_Arc;     /*!< Arc state. */
     Fs_Line       m_Line;    /*!< Line state. */
     Fs_Palette    m_Palette; /*!< Palette state. */
+    Fs_Polygon m_polygon;
 
     struct SaveState {
         Fs_Region *pClipRgn;   /*!< Deep copy of clip region at save time. */
@@ -739,5 +747,237 @@ private:
     ULONG m_ulNextHdc;       /*!< Monotonic HDC counter (starts at 1). */
     HMTX  m_hmtx;            /*!< Registry mutex (may be NULL). */
 };
+
+
+
+/*!
+ * @brief Default GreSetupDC implementation in GRE.
+ *
+ * If the presentation driver does not override slot 0x81 in
+ * FillLogicalDeviceBlock, GRE simulates the operation through the
+ * mandatory driver hooks GreDeviceSetDCOrigin (0x40BB) and
+ * GreNotifyClipChange (0x40A4). If the driver does override the slot,
+ * this function is never invoked.
+ *
+ * @param [in] hdc         Device context handle.
+ * @param [in] hrgnVis     Visible region handle (not used; region
+ *                         support is a separate step).
+ * @param [in] xOrg        DC origin X.
+ * @param [in] yOrg        DC origin Y.
+ * @param [in] prclBounds  Visible bounds rectangle (may be NULL).
+ * @param [in] flFlags     SETUPDC_* flags.
+ * @param [in] pInstance   Driver instance (passed by Gre32Entry8).
+ * @param [in] fnCode      NGreSetupDC (0x4081).
+ * @return GPI_OK on success, GPI_ERROR otherwise.
+ * @retval GPI_OK    All requested suboperations succeeded.
+ * @retval GPI_ERROR At least one mandatory Gre hook returned failure.
+ */
+static ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
+                                    ULONG xOrg, ULONG yOrg,
+                                    ULONG prclBounds, ULONG flFlags,
+                                    ULONG pInstance, ULONG fnCode);
+
+/*!
+ * @brief GRE-side default implementation of GreNotifyClipChange.
+ *
+ * This is the "default dispatch table" entry that a presentation
+ * driver is expected to save (in FillLogicalDeviceBlock) and
+ * re-dispatch to after its own processing, per OS/2 PM Ref Vol. 2
+ * ("On completion, the handling routine must re-dispatch this call
+ * to the graphics engine using the pointer supplied in the default
+ * dispatch table").
+ *
+ * The minimal GRE keeps no DC-side clip state: the driver is
+ * responsible for caching the rectangles.  The default entry
+ * therefore only accepts the notification and reports success, which
+ * matches the documented contract for drivers that do not cache
+ * clip rectangles ("should return TRUE, if there are no errors").
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] prclBound  Bounding rectangle of the new clip region
+ *                        in screen coordinates.
+ * @param [in] cRect      Number of rectangles in the new clip region.
+ * @param [in] idClipPath Current ClipPath ID.
+ * @param [in] pInstance  Per-DC instance data (driver-owned).
+ * @param [in] fnCode     NGreNotifyClipChange.
+ * @return GPI_OK unconditionally.
+ * @retval GPI_OK Notification accepted.
+ */
+static ULONG __cdecl NotifyClipChange(ULONG hdc, ULONG prclBound,
+                                             ULONG cRect, ULONG idClipPath,
+                                             ULONG pInstance, ULONG fnCode);
+
+/*!
+ * @brief GreOpenDC — create an output device context (DC).
+ *
+ * @param [in] hdc        Device context handle. When ulType is OD_MEMORY,
+ *                        the new DC is compatible with bitmaps that are
+ *                        used with this device context. If this is NULL,
+ *                        compatibility with the display is assumed.
+ * @param [in] ulType     Type of DC being opened:
+ *                        - OD_QUEUED: DC for a hardcopy device for which
+ *                          output is to be queued by the spooler
+ *                        - OD_DIRECT: DC for a device for which output is
+ *                          not to be queued by the spooler
+ *                        - OD_INFO: similar to OD_DIRECT except that it is
+ *                          only used to retrieve information such as font
+ *                          metrics. Drawing can be done to a presentation
+ *                          space associated with such a DC but no output
+ *                          medium is updated
+ *                        - OD_MEMORY: the new DC is a memory DC used to
+ *                          contain a bitmap. The hdc parameter identifies
+ *                          the device with which the bitmap is to be
+ *                          compatible
+ * @param [in] pszToken   This parameter is ignored by the graphics engine.
+ * @param [in] cData      Number of elements in the data structure.
+ * @param [in] pszData    Pointer to a DEVOPENDATA structure:
+ *                        - pszLogAddress: pointer to logical address
+ *                          (e.g., LPT1Q)
+ *                        - pszDriverName: pointer to presentation driver
+ *                          name (e.g., LASERJET)
+ *                        - pdriv: pointer to a DRIVDATA structure
+ *                        - pszDataType: pointer to data type of queued file
+ *                        - pszComment: pointer to description of the file
+ *                        - pszQueueProcName: pointer to queue processor name
+ *                        - pszQueueProcParams: pointer to queue processor
+ *                          parameters
+ *                        - pszSpoolerParams: pointer to spooler parameters
+ *                        - pszNetworkParams: pointer to networking parameters
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreOpenDC.
+ *
+ * @return Handle of the new device context (HDC), or DEV_ERROR if an error
+ *         occurs.
+ * @retval HDC        Handle to the newly created device context.
+ * @retval DEV_ERROR  Error occurred during DC creation.
+ *
+ * @par EDM2 Reference
+ * GreOpenDC (https://www.edm2.com/index.php/GreOpenDC):
+ * "GreOpenDC creates an output device context (DC)."
+ * "The new device context inherits the current code page of the process
+ * that created it."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the graphics engine calls WinSetErrorInfo to
+ * post the condition. Reasons for failure of this function include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_HDC_BUSY
+ * - PMERR_HUGE_FONTS_NOT_SUPPORTED
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_BACKGROUND_COL_ATTR
+ * - PMERR_INV_BACKGROUND_MIX_ATTR
+ * - PMERR_INV_BITMAP_DIMENSION
+ * - PMERR_INV_CHAR_DIRECTION_ATTR
+ * - PMERR_INV_CHAR_MODE_ATTR
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_INV_COLOR_ATTR
+ * - PMERR_INV_COORD_SPACE
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_DC_DATA
+ * - PMERR_INV_DC_TYPE
+ * - PMERR_INV_DRIVER_NAME
+ * - PMERR_INV_HBITMAP
+ * - PMERR_INV_HDC
+ * - PMERR_INV_HRGN
+ * - PMERR_INV_ID
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_INV_INFO_TABLE
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_INV_LINE_TYPE_ATTR
+ * - PMERR_INV_MIX_ATTR
+ * - PMERR_INV_PATTERN_REF_PT_ATTR
+ * - PMERR_INV_PATTERN_SET_ATTR
+ * - PMERR_INV_PATTERN_SET_FONT
+ * - PMERR_INV_RECT
+ * - PMERR_INV_REGION_CONTROL
+ * - PMERR_INV_SCAN_START
+ *
+ * Refer to the "Error Explanations" section in the Presentation Manager
+ * Programming Reference for further explanation.
+ *
+ * @par Remarks
+ * "Subsequent calls to DosSetCp do not alter the code page of an existing
+ * DC."
+ * "Default VIO and KBD code pages are always in the last code page set by
+ * any application process."
+ *
+ */
+static HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
+                                    PSZ   pszToken, LONG lCount,
+                                    PDEVOPENDATA pdop, PVOID pInstance,
+                                    ULONG fnCode);
+
+
+
+/*!
+ * @brief GreCloseDC - closes a device context.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGreCloseDC.
+ *
+ * @return Boolean success indicator.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreCloseDC (https://www.edm2.com/index.php/GreCloseDC):
+ * "GreCloseDC closes a device context."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call WinSetErrorInfo
+ * to post the condition. Error codes for conditions that the handling
+ * routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_BITMAP_DIMENSION
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_DC_TYPE
+ * - PMERR_INV_HBITMAP
+ * - PMERR_INV_HDC
+ * - PMERR_INV_HRGN
+ * - PMERR_INV_ID
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_INV_INFO_TABLE
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_INV_RECT
+ * - PMERR_INV_REGION_CONTROL
+ * - PMERR_INV_SCAN_START
+ *
+ * Refer to the "Error Explanations" section of the Presentation Manager
+ * Programming Reference for further explanation.
+ *
+ * @par Remarks
+ * "If the device context is a memory DC that has a bit map selected, the
+ * engine deselects the bit map before destroying the DC."
+ * "This function deletes any visible regions and clip regions selected into
+ * the DC."
+ *
+ */
+static BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode);
 
 #endif /* FS_DC_HPP */

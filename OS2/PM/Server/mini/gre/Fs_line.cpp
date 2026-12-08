@@ -85,6 +85,7 @@ LONG Fs_Line::Bezier(const POINTL &p0, const POINTL &p1,
  * @warning RLE decoding into SCANDATA is not implemented.  The call is
  *          accepted and returns GPI_OK.  Real decoding is a gap.
  */
+#if 0
 LONG Fs_Line::DrawRLE(const RLEHDR *pRLEHDR)
 {
     if (!pRLEHDR) return GPI_ERROR;
@@ -95,6 +96,7 @@ LONG Fs_Line::DrawRLE(const RLEHDR *pRLEHDR)
      * the documented engine path — TODO when SOFTDRAW integration lands. */
     return GPI_OK;
 }
+#endif
 
 /*!
  * @brief Draw a set of closed polygons.
@@ -111,6 +113,7 @@ LONG Fs_Line::DrawRLE(const RLEHDR *pRLEHDR)
  * @par EDM2 Reference
  * GrePolygonSet — see header.
  */
+#if 0
 LONG Fs_Line::PolygonSet(LONG flModel, ULONG flOptions,
                          const POLYGON *paPolygon, LONG cPolygons)
 {
@@ -141,6 +144,7 @@ LONG Fs_Line::PolygonSet(LONG flModel, ULONG flOptions,
     }
     return GPI_OK;
 }
+#endif
 
 /*!
  * @brief Draw one or more Bezier splines.

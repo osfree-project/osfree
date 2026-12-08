@@ -7,3 +7,66 @@
   if (!pDc) return GPI_ERROR not required for most cases, but for chained functions better to check
   Review mandatory functions based on https://cyberkinetica.homeunix.net/os2tk45/ddk_pdrref/
 BOXPARAMS and BOXDATA is same structure.
+
+
+## План работ по `gre.cpp` / диспетчеризации GRE
+
+### 1. Обязательные (mandatory) слоты — завершить
+
+- [x] Добавить проверку `g_mandatoryDisplaySlots` в `LoadGre2Sdl` (сделано в предыдущем шаге).
+- [ ] Реализовать условную проверку для двух исключений, отмеченных `@todo` в шапке `g_mandatorySlots`:
+  - `NGrePolyShortLine` (0x401B) — обязателен, **кроме** драйверов, которые хукают `GrePolyLine` и все симулируемые `GreArcxxx`.
+  - `NGrePolyScanline` (0x401C) — обязателен, **кроме** драйверов, которые хукают `GreDrawRLE`, `GreEndArea`, `GreFillPath`.
+- [ ] Сверить полный список mandatory (общие + display + hardcopy) с `PDRREF` (cyberkinetica), как указано в `notes.txt`.
+- [ ] Завести `g_mandatoryHardcopySlots[]` по образцу display-массива и подключить его к проверке (сейчас hardcopy-ветки нет).
+
+### 2. Битые/недореализованные слоты в `g_tblDriver`
+
+- [ ] `GreDrvDrawRLE` (0x58) — используется в инициализаторе, но определение в файле отсутствует. Проверить наличие в подключаемых заголовках; если нет — добавить `GRE_DRV_N` с корректной арностью.
+- [ ] `GreDrvClipPathCurves` (0x7D) — помечен как real, но игнорирует `pPath`/`pPipeline` и возвращает `pDc ? TRUE : FALSE`. Либо реализовать по PDRREF, либо явно оформить как заглушку.
+- [ ] `GreDrvCombineShortLineRegion` (0x67) — по предыдущему анализу всегда возвращает `RGN_ERROR`. Уточнить контракт и реализовать/задокументировать.
+- [ ] `GreDrvRegionSelectBitmap` (0x7F) — игнорирует `hbm`. Уточнить по PDRREF, нужен ли параметр.
+- [ ] `GreDrvDeviceCreatePalette` (0xD5) — игнорирует `hpal`. Уточнить контракт.
+
+### 3. Несогласованность имён
+
+- [x] В `g_tblDriver` часть слотов ссылается на «голые» имена (`Arc`, `Bitblt`, `PolySpline`, `PolygonSet`, `GetRegionBox`, …) — проверить, что все они определены (в этом файле или в подключаемых заголовках) и имеют arity, совпадающую с `Gre32EntryN`.
+- [x] `GreSetColorCursor` (0x32) — единственный вызов с префиксом `Gre`, а не `GreDrv`/стаб. Убедиться, что это осознанно.
+
+### 4. Внутренняя таблица `g_tblInternal`
+
+- [ ] Слоты `0x29`, `0x2A` — сейчас безымянно забиты `GreIntGetHandleStub`. По PDRREF определить реальные NGre и завести именованные стабы.
+- [ ] Слоты `0x4A–0x4F` — аналогично, после `0x49 GreQueryDefaultPaletteInfo`.
+- [ ] `0x6C`, `0x6D` — уточнить назначение.
+- [ ] Хвост `0x6F..0xFF` — заменить единый `GreIntGetHandleStub` на явные `/* reserved */` либо на `NULL` с трактовкой в `GetHandler`.
+- [ ] Filler `GreIntGetHandleStub` объявлен с arity 4; при вызове из `Gre32Entry5..10` `fnCode` попадёт не в тот формальный параметр — развести на `GRE_STUB_N` по фактической арности либо сделать variadic-обёртку.
+
+### 5. Мёртвый код и мелкие баги
+
+- [ ] `GetHandler`: убрать `if (!(fnCode & 0x0200UL) && slot >= MAXTABLEENTRIES) return NULL;` — при `MAXTABLEENTRIES == 256` и `slot = fnCode & 0xFF` условие всегда ложно.
+- [ ] `Gre32Entry2`: не подставляет `pInstance` (нет проверки `fnCode & 0x4000`). Пока безопасно (нет arity-2 драйверных функций), но зафиксировать это комментарием или добавить assert при загрузке драйвера.
+- [ ] `NewDc`: жёсткие `640x480x32` в `g_greDcs.Create(...)` — заменить на параметры, получаемые от драйвера/системы.
+- [ ] Разнобой возвратов при `!pDc`: где `FALSE`, где `GPI_ERROR`, где `RGN_ERROR`, где `0UL`. Согласно `notes.txt` — привести драйверные функции к `GPI_ERROR`.
+
+### 6. Типы и приведение
+
+- [ ] Сверить типы возврата в диспетчерах (`BOOL`/`LONG`/`ULONG`) с прототипами `GreDrv*` и с `PFN_GREn`. Расхождения (`return (ULONG)FALSE` из `BOOL`-функции и т.п.) — привести к единому виду.
+- [ ] Проверить, что все `GRE_DRV_N` / `GRE_STUB_N` имеют N, равное числу фактических аргументов (до `fnCode`) — расхождение = порча стека при вызове через `PFN_GREn`.
+
+### 7. Документация
+
+- [ ] Для каждой real-функции добавить Doxygen-блок по образцу `gre_arcs.cpp` (`@brief`, `@param`, `@return`, `@retval`, `@par EDM2 Reference`, `@par Support`, `@par Possible Errors`, `@par Remarks`).
+- [ ] Для заглушек — единый маркер `(stub)` в `@brief` и явное указание возврата `GPI_ERROR`.
+- [ ] Отметить в шапке `gre.cpp`, что `g_mandatoryDisplaySlots` теперь используется, и где ставить guard для non-display драйверов.
+
+### 8. Структурная унификация (из `notes.txt`)
+
+- [ ] Проверить и унифицировать `BOXPARAMS` и `BOXDATA` — по `notes.txt` это одна и та же структура.
+
+### Приоритет
+
+1. П.1 (исключения mandatory), П.2 (`GreDrvDrawRLE`), П.5 (`GetHandler`, `NewDc`) — блокируют корректную загрузку драйвера.
+2. П.4 (filler + именованные стабы) — блокирует отладку внутренних вызовов.
+3. П.6 (arity) — потенциальная порча стека.
+4. П.3, П.5 (возвраты), П.8 — чистота и консистентность.
+5. П.7 (Doxygen) — по мере готовности кода.

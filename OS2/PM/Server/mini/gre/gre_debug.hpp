@@ -6,7 +6,7 @@
  * @brief Driver function names (0x40xx / 0x50xx / 0x60xx / 0x70xx),
  *        indexed by fnCode & 0xFF. NULL for unused low bytes.
  */
-static const char * const g_drvNames[GRE_DISPATCH_SIZE] = {
+static const char * const g_drvNames[MAXTABLEENTRIES] = {
     /* 0x00 */ "GreGetArcParameters",
     /* 0x01 */ "GreSetArcParameters",
     /* 0x02 */ "GreArc",
@@ -229,40 +229,7 @@ static const char * const g_drvNames[GRE_DISPATCH_SIZE] = {
     /* 0xDB */ "GreQueryHWPaletteInfo",
     /* 0xDC */ "GreUpdateColors",
     /* 0xDD */ "GreQueryPaletteRealization",
-    /* 0xDE */ "GreGetVisRects",
-    /* 0xDF */ NULL,
-    /* 0xE0 */ NULL,
-    /* 0xE1 */ NULL,
-    /* 0xE2 */ NULL,
-    /* 0xE3 */ NULL,
-    /* 0xE4 */ NULL,
-    /* 0xE5 */ NULL,
-    /* 0xE6 */ NULL,
-    /* 0xE7 */ NULL,
-    /* 0xE8 */ NULL,
-    /* 0xE9 */ NULL,
-    /* 0xEA */ NULL,
-    /* 0xEB */ NULL,
-    /* 0xEC */ NULL,
-    /* 0xED */ NULL,
-    /* 0xEE */ NULL,
-    /* 0xEF */ NULL,
-    /* 0xF0 */ NULL,
-    /* 0xF1 */ NULL,
-    /* 0xF2 */ NULL,
-    /* 0xF3 */ NULL,
-    /* 0xF4 */ NULL,
-    /* 0xF5 */ NULL,
-    /* 0xF6 */ NULL,
-    /* 0xF7 */ NULL,
-    /* 0xF8 */ NULL,
-    /* 0xF9 */ NULL,
-    /* 0xFA */ NULL,
-    /* 0xFB */ NULL,
-    /* 0xFC */ NULL,
-    /* 0xFD */ NULL,
-    /* 0xFE */ NULL,
-    /* 0xFF */ NULL
+    /* 0xDE */ "GreGetVisRects"
 };
 
 /*!
