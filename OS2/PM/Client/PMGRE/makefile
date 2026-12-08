@@ -1,15 +1,13 @@
 #
-# A Makefile for pmdrag.dll
-# (c) osFree project,
-# author, date
+# A Makefile for pmgre.dll
+# (c) osFree project
 #
 
 PROJECT      = pmgre
-DESCRIPTION  = gre
+DESCRIPTION  = Presentation Manager Graphics Engine
 TARGET_CLASS = LIBRARY
-SOURCES      = stub
-DLLOPT  = initinstance terminstance
-OPTIONS = manyautodata
+DLLOPT       = initinstance terminstance
+OPTIONS      = manyautodata
 IMPORTS = INNERGREENTRY      PMMERGE.2035,  &
           GREINITIALIZE      PMMERGE.2036,  &
           GREENTRY2          PMMERGE.2037,  &
@@ -34,34 +32,12 @@ IMPORTS = INNERGREENTRY      PMMERGE.2035,  &
           PMWINGREENTRY8     PMMERGE.2056,  &
           PMWINGREENTRY9     PMMERGE.2057,  &
           PMWINGREENTRY10    PMMERGE.2058,  &
-          GETDRIVERINFO32    PMMERGE.5046,  &
-          SETDRIVERINFO32    PMMERGE.5098,  &
-          POSTDEVICEMODES32  PMMERGE.5073,  &
-          POSTESCAPE32       PMMERGE.5460,  &
-          GRE32ENTRY2        PMMERGE.5049,  &
-          GRE32ENTRY3        PMMERGE.5050,  &
-          GRE32ENTRY4        PMMERGE.5051,  &
-          GRE32ENTRY5        PMMERGE.5052,  &
-          GRE32ENTRY6        PMMERGE.5053,  &
-          GRE32ENTRY7        PMMERGE.5054,  &
-          GRE32ENTRY8        PMMERGE.5055,  &
-          GRE32ENTRY9        PMMERGE.5056,  &
-          GRE32ENTRY10       PMMERGE.5048,  &
-          INNERGRE32ENTRY2   PMMERGE.5060,  &
-          INNERGRE32ENTRY3   PMMERGE.5061,  &
-          INNERGRE32ENTRY4   PMMERGE.5062,  &
-          INNERGRE32ENTRY5   PMMERGE.5063,  &
-          INNERGRE32ENTRY6   PMMERGE.5064,  &
-          INNERGRE32ENTRY7   PMMERGE.5065,  &
-          INNERGRE32ENTRY8   PMMERGE.5066,  &
-          INNERGRE32ENTRY9   PMMERGE.5067,  &
-          INNERGRE32ENTRY10  PMMERGE.5059,  &
           SSALLOCSEG         PMMERGE.2059,  &
           SSALLOCHUGE        PMMERGE.2060,  &
           SSFREESEG          PMMERGE.2061,  &
           SSFLUSHSEGS        PMMERGE.2062,  &
-          SSALLOCMEM         PMMERGE.5104,  &
-          SSFREEMEM          PMMERGE.5105,  &
+          RAMSEMREQUEST16    PMMERGE.2063,  &
+          RAMSEMCLEAR16      PMMERGE.2064,  &
           DEVMODE_CALL_16    PMMERGE.4000,  &
           DEVNAME_CALL_16    PMMERGE.4001,  &
           DISPATCH16GATE10   PMMERGE.4002,  &
@@ -81,13 +57,35 @@ IMPORTS = INNERGREENTRY      PMMERGE.2035,  &
           PFN8R2             PMMERGE.4019,  &
           PFN9R2             PMMERGE.4020,  &
           DELETEBITMAP16CALL PMMERGE.4021,  &
-          RAMSEMREQUEST32    PMMERGE.5097,  &
+          GETDRIVERINFO32    PMMERGE.5046,  &
+          GRE32ENTRY10       PMMERGE.5048,  &
+          GRE32ENTRY2        PMMERGE.5049,  &
+          GRE32ENTRY3        PMMERGE.5050,  &
+          GRE32ENTRY4        PMMERGE.5051,  &
+          GRE32ENTRY5        PMMERGE.5052,  &
+          GRE32ENTRY6        PMMERGE.5053,  &
+          GRE32ENTRY7        PMMERGE.5054,  &
+          GRE32ENTRY8        PMMERGE.5055,  &
+          GRE32ENTRY9        PMMERGE.5056,  &
+          INNERGRE32ENTRY10  PMMERGE.5059,  &
+          INNERGRE32ENTRY2   PMMERGE.5060,  &
+          INNERGRE32ENTRY3   PMMERGE.5061,  &
+          INNERGRE32ENTRY4   PMMERGE.5062,  &
+          INNERGRE32ENTRY5   PMMERGE.5063,  &
+          INNERGRE32ENTRY6   PMMERGE.5064,  &
+          INNERGRE32ENTRY7   PMMERGE.5065,  &
+          INNERGRE32ENTRY8   PMMERGE.5066,  &
+          INNERGRE32ENTRY9   PMMERGE.5067,  &
+          POSTDEVICEMODES32  PMMERGE.5073,  &
           RAMSEMCLEAR32      PMMERGE.5096,  &
-          RAMSEMREQUEST16    PMMERGE.2063,  &
-          RAMSEMCLEAR16      PMMERGE.2064,  &
-          GREMEMPTRS         PMMERGE.6200,  &
+          RAMSEMREQUEST32    PMMERGE.5097,  &
+          SETDRIVERINFO32    PMMERGE.5098,  &
+          SSALLOCMEM         PMMERGE.5104,  &
+          SSFREEMEM          PMMERGE.5105,  &
+          SETDEVICESURFACE   PMMERGE.5108,  &
+          POSTESCAPE32       PMMERGE.5460,  &
           GRENLS             PMMERGE.6100,  &
-          SETDEVICESURFACE   PMMERGE.5108
+          GREMEMPTRS         PMMERGE.6200
 EXPORTS = INNERGREENTRY      .00003,  &
           GREINITIALIZE      .00004,  &
           GREENTRY2          .00012,  &
