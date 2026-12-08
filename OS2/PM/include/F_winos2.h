@@ -998,6 +998,11 @@ typedef struct _IMAGEBUNDLE {
   #define BA_ALTERNATE       0L
   #define BA_WINDING         2L
 
+  #define IBB_COLOR                  0x0001L
+  #define IBB_BACK_COLOR             0x0002L
+  #define IBB_MIX_MODE               0x0004L
+  #define IBB_BACK_MIX_MODE          0x0008L
+
   #define CHS_CLIP           0x0010L
 
   /* ==================================================================
@@ -2134,6 +2139,23 @@ typedef ULONG ERRORID, *PERRORID;
 #define CHS_LEAVEPOS    0x0008
 #define CHS_UNDERSCORE 0x0200
 #define CHS_STRIKEOUT  0x0400
+
+#ifdef INCL_WINERRORS
+
+typedef struct _ERRINFO {
+    USHORT  cbFixedErrInfo;
+    ERRORID idError;
+    USHORT  cDetailLevel;
+    USHORT  offaoffszMsg;
+    USHORT  offBinaryData;
+} ERRINFO, *PERRINFO;
+
+BOOL     APIENTRY WinFreeErrorInfo(PERRINFO);
+PERRINFO APIENTRY WinGetErrorInfo(HAB);
+ERRORID  APIENTRY WinGetLastError(HAB);
+
+#endif
+
 
 #ifdef __cplusplus
   }

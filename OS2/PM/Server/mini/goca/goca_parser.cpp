@@ -10,6 +10,7 @@
 
 #define INCL_PM
 #define INCL_GPIERRORS
+#define INCL_WINERRORS
 #define INCL_DDIDEFS
 #include <F_platform.h>
 #include <string.h>

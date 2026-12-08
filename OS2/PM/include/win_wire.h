@@ -2,9 +2,7 @@
  * @file win_wire.h
  * @brief Wire codes + argument structures for F_CMD_CLASS_WIN.
  *
- * Covers every 32-bit (non-RESIDENT) Win* export from PMWIN.DLL.
- * RESIDENT entries are 16-bit twins; 16-bit thunks, when added, map
- * into the same 32-bit entry points.
+ * Covers every 32-bit Win* export from PMWIN.DLL.
  *
  * Handles live in the *_Args structure, not in a separate command
  * handle (unlike GPI, where every Gpi* function has hps as first arg
