@@ -300,6 +300,17 @@ EXTERN USHORT APIENTRY16 SEGSGWNEXTORDERF(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiPathToRegion.
+ *
+ * Converts the current path into a region. The current path is
+ * destroyed after the conversion.
+ *
+ * @param [in] hps  Presentation-space handle (HPS).
+ * @return Region handle or error indicator.
+ * @retval NULLHANDLE  Error occurred.
+ * @retval Other       Valid region handle (HRGN).
+ */
 EXTERN USHORT APIENTRY16 GPIPATHTOREGION(void)
 {
 #ifdef BIT32
@@ -311,6 +322,20 @@ EXTERN USHORT APIENTRY16 GPIPATHTOREGION(void)
 
 //BOOL    WINAPI FloodFill(HDC, int, int, COLORREF);
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiFloodFill.
+ *
+ * Fills an enclosed area of the presentation space with the current
+ * area attributes, starting from a specified seed point and bounded
+ * by a specific color.
+ *
+ * @param [in] hps  Presentation-space handle (HPS).
+ * @param [in] pptlStart  Seed point (PPOINTL). The starting point for
+ *                         the flood fill operation in world coordinates.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPIFLOODFILL(void)
 {
 #ifdef BIT32
@@ -321,6 +346,26 @@ EXTERN USHORT APIENTRY16 GPIFLOODFILL(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiDrawBits.
+ *
+ * Draws a bit-mapped image from a memory buffer to the presentation
+ * space, applying any necessary color conversions and geometric
+ * transformations.
+ *
+ * @param [in] hps        Presentation-space handle (HPS).
+ * @param [in] pBits      Pointer to the bitmap bits (PVOID).
+ * @param [in] pbmi2      Pointer to the bitmap information structure (PBITMAPINFO2).
+ * @param [in] cPts       Number of points (LONG).
+ * @param [in] aptlPts    Array of points (PPOINTL) defining the destination
+ *                        area in world coordinates.
+ * @param [in] flOptions  Options flags (ULONG). Controls the drawing
+ *                        operation (e.g., DBM_NORMAL, DBM_HALFTONE).
+ * @return Correlation/error indicator.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_HITS  Correlate hit(s).
+ * @retval GPI_ERROR Error.
+ */
 EXTERN USHORT APIENTRY16 GPIDRAWBITS(void)
 {
 #ifdef BIT32
@@ -437,6 +482,18 @@ EXTERN USHORT APIENTRY16 GPIQUERYPALETTE(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiQueryPaletteInfo.
+ *
+ * Retrieves information about the current logical palette associated
+ * with the presentation space.
+ *
+ * @param [in]  hps   Presentation-space handle (HPS).
+ * @param [out] pInfo Buffer to receive the palette information structure.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPIQUERYPALETTEINFO(void)
 {
 #ifdef BIT32
@@ -447,6 +504,18 @@ EXTERN USHORT APIENTRY16 GPIQUERYPALETTEINFO(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiQueryCharExtra.
+ *
+ * Returns the current character extra value, as set by the
+ * GpiSetCharExtra call. The character extra value specifies the
+ * additional space added to each character cell.
+ *
+ * @param [in] hps  Presentation-space handle (HPS).
+ * @return Current character extra value or error indicator.
+ * @retval >=0           Character extra value (FIXED).
+ * @retval GPI_ALTERROR  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPIQUERYCHAREXTRA(void)
 {
 #ifdef BIT32
@@ -457,6 +526,20 @@ EXTERN USHORT APIENTRY16 GPIQUERYCHAREXTRA(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiSetCharExtra.
+ *
+ * Sets the character extra value for subsequent character string operations.
+ * This value specifies the additional space to be added to each character
+ * cell in the presentation page coordinate system.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Character extra value (FIXED). The additional space to
+ *                be added to each character cell.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPISETCHAREXTRA(void)
 {
 #ifdef BIT32
@@ -467,6 +550,18 @@ EXTERN USHORT APIENTRY16 GPISETCHAREXTRA(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiQueryCharBreakExtra.
+ *
+ * Returns the current character break extra value, as set by the
+ * GpiSetCharBreakExtra call. This value specifies the additional
+ * space to be added at character break points.
+ *
+ * @param [in] hps  Presentation-space handle (HPS).
+ * @return Current character break extra value or error indicator.
+ * @retval >=0           Character break extra value (FIXED).
+ * @retval GPI_ALTERROR  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPIQUERYCHARBREAKEXTRA(void)
 {
 #ifdef BIT32
@@ -477,6 +572,20 @@ EXTERN USHORT APIENTRY16 GPIQUERYCHARBREAKEXTRA(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiSetCharBreakExtra.
+ *
+ * Sets the character break extra value for subsequent character string
+ * operations. This value specifies the additional space to be added
+ * at character break points in the presentation page coordinate system.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Character break extra value (FIXED). The additional space
+ *                to be added at character break points.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPISETCHARBREAKEXTRA(void)
 {
 #ifdef BIT32
@@ -487,6 +596,19 @@ EXTERN USHORT APIENTRY16 GPISETCHARBREAKEXTRA(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiFrameRegion.
+ *
+ * Draws a frame (outline) around the specified region using the
+ * current line attributes.
+ *
+ * @param [in] a  Presentation-space handle (HPS).
+ * @param [in] b  Region handle (HRGN). The handle of the region to be
+ *                framed.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPIFRAMEREGION(void)
 {
 #ifdef BIT32
@@ -498,6 +620,16 @@ EXTERN USHORT APIENTRY16 GPIFRAMEREGION(void)
 
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiSetDcOwner.
+ *
+ * Sets the ownership of a device context to the current process.
+ *
+ * @param [in] hdc  Device context handle (HDC).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPISETDCOWNER(void)
 {
 #ifdef BIT32
@@ -531,6 +663,16 @@ EXTERN USHORT APIENTRY16 GPISETBITMAPOWNER(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiSetRegionOwner.
+ *
+ * Sets the ownership of a region to the current process.
+ *
+ * @param [in] hrgn  Region handle (HRGN).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPISETREGIONOWNER(void)
 {
 #ifdef BIT32
@@ -541,6 +683,19 @@ EXTERN USHORT APIENTRY16 GPISETREGIONOWNER(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiInstallIFIFont.
+ *
+ * Installs an Installable Font Interface (IFI) font from the specified
+ * file into the system.
+ *
+ * @param [in] hab        Anchor-block handle (HAB).
+ * @param [in] pszFile    Filename (PCSZ). Fully-qualified name of the
+ *                        font resource file to be installed.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPIINSTALLIFIFONT(void)
 {
 #ifdef BIT32
