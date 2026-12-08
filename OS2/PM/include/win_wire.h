@@ -15,8 +15,6 @@
 #ifndef WIN_WIRE_H
 #define WIN_WIRE_H
 
-//#include "F_platform.h"
-
 /*!
  * @def NWIN_SYNC_FLAG
  * @brief High bit of a WIN fnCode: marks a sync command (SendCommand).

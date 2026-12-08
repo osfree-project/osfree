@@ -416,6 +416,38 @@ typedef struct _DMARKERBUNDLE
    
 #endif /* INCL_DDIBUNDLES */
 
+typedef struct _HWSETPTRIN {
+  ULONG      ulLength;    /*  Size of the HWSETPTRIN data structure, in bytes. */
+  PBYTE      pbANDMask;   /*  Pointer to AND bit-mask pointer. */
+  PBYTE      pbXORMask;   /*  Pointer to XOR bit-mask pointer. */
+  PBYTE      pbBits;      /*  Pointer to color pointer image. */
+  ULONG      ulBpp;       /*  Color pointer bits per pel. */
+  ULONG      ulWidth;     /*  Pointer width in pels. */
+  ULONG      ulHeight;    /*  Pointer height in pels. */
+  POINTL     ptlHotspot;  /*  Pointer to hot spot coordinate. */
+} HWSETPTRIN, * PHWSETPTRIN;
+
+typedef struct _POINTERINFO {
+  ULONG       fPointer;        /*  Bit-map size indicator. */
+  LONG        xHotSpot;        /*  X-coordinate of action point. */
+  LONG        yHotSpot;        /*  Y-coordinate of action point. */
+  HBITMAP     hbmPointer;      /*  Bit-map handle of pointer. */
+  HBITMAP     hbmColor;        /*  Bit-map handle of color bit map. */
+  HBITMAP     hbmMiniPointer;  /*  Bit-map handle of a pointer to a mini bit map. */
+  HBITMAP     hbmMiniColor;    /*  Bit-map handle of mini color bit map. */
+} POINTERINFO, * PPOINTERINFO;
+
+#ifdef INCL_GRE_STRINGS
+
+typedef struct _CHARMETRICS
+{
+      LONG     lA;
+      ULONG    ulB;
+      LONG     lC;
+      RECTL    rclBoundBox;
+} CHARMETRICS, *PCHARMETRICS;
+
+#endif
 
 #ifdef __cplusplus
       }
