@@ -1,7 +1,10 @@
 #define INCL_DOSERRORS
 #define INCL_DOSMODULEMGR
 #define INCL_WINLOAD
-#include <os2.h>
+#include <F_platform.h>
+
+extern "C"
+{
 
 HLIB APIENTRY Win32LoadLibrary(HAB hab, PCSZ pszLibName)
 {
@@ -43,3 +46,5 @@ BOOL  APIENTRY Win32DeleteProcedure(HAB a, PFNWP b)
 {
   return TRUE;
 };
+
+}

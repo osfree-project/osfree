@@ -5,7 +5,7 @@
 #ifndef GPI_WIRE_H_INCLUDED
 #define GPI_WIRE_H_INCLUDED
 
-#include "F_platform.h"
+//#include "F_platform.h"
 
 #define NGpiCreatePS                     0x00000001L
 #define NGpiDestroyPS                    0x00000002L

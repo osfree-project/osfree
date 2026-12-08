@@ -6,19 +6,13 @@
 #include <string.h>
 #include <stdio.h>
 
-// FreePM includes
-//#include "FreePM.hpp"
-//#include "FreePM_err.hpp"
-#include "Fc_config.hpp"
-//#include "F_def.hpp"
-
 // OS/2 includes
-#define  INCL_DOSMISC
-#define  INCL_DOSMODULEMGR
-#include <os2.h>
+#define  INCL_BASE
+#include <F_platform.h>
 
+//#include "Fc_config.hpp"
 
-class F_ClientConfig FPM_config;
+//class F_ClientConfig FPM_config;
 
 // DosLogWrite ordinal
 #define LOG_ORD 1112

@@ -2,13 +2,8 @@
  * @file gpi_entry.cpp
  * @brief Client-side dispatcher and per-PS state table.
  */
-#define INCL_GPI
-#define INCL_GPIERRORS
-#include "F_platform.h"
-#include "F_cmd.h"
-#include "gpi_entry.h"   /* also defines GPI_CLIENT and includes gpi_ps.h */
-#include "pmclient.h"
-#include "F_debug.h"
+
+#include "pmgpi.hpp"
 
 #ifdef __cplusplus
 extern "C" {

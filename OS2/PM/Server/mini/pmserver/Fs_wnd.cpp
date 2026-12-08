@@ -2,11 +2,7 @@
  * @file Fs_wnd.cpp
  * @brief Fs_Wnd and Fs_WndList implementation.
  */
-#include "Fs_wnd.hpp"
-#include "F_debug.h"
-
-#define INCL_GREALL
-#include "pmddi.h"
+#include "pmserver.hpp"
 
 #include <string.h>
 

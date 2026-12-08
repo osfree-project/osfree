@@ -1,14 +1,11 @@
 /*!
- * @file gpi_manual.c
+ * @file gpi_manual.cpp
  * @brief Hand-written client-side PMGPI proxies.
  */
-#define INCL_PM
-#define INCL_GPIERRORS
+
+#include "pmgpi.hpp"
+
 #include <string.h>
-#include "F_platform.h"
-#include "F_cmd.h"
-#include "gpi_entry.h"
-#include "F_debug.h"
 
 /*!
  * @def GPICallEnter

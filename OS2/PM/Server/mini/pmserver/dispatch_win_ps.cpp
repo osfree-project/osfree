@@ -11,15 +11,8 @@
  * Sync path in HandleWinCall: HWND travels in `data`, no payload, and
  * the reply is a bare 4-byte ulResult (the HDC).
  */
-#include "Fs_server.hpp"
-#include "F_debug.h"
+#include "pmserver.hpp"
 
-#define INCL_GREALL
-//#include "pmddi.h"
-
-/* Server-side PS helpers (GpiPsCreate / GpiPsFind / GpiPsDestroy). */
-#define GPI_SERVER
-#include "gpi_ps.h"
 
 /*!
  * @brief Dispatch NWin* commands in the PS / DC domain (0x0060..0x007F).

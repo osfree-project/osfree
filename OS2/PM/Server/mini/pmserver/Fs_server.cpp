@@ -8,11 +8,8 @@
 
 #include <process.h>
 
-#include "Fs_server.hpp"
-#include "F_debug.h"
+#include "pmserver.hpp"
 
-#define INCL_GREALL
-#include "pmddi.h"
 
 /*!
  * @def SERVER_RETURN

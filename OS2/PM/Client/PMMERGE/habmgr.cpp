@@ -26,6 +26,7 @@
     wire: in PM it is always 0, and the server does not read it.
 */
 
+#define INCL_BASE
 #define INCL_PM
 #include "F_platform.h"
 #include "F_cmd.h"

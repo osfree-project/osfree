@@ -17,11 +17,7 @@
  * No mouse: WM_BUTTONDOWN / WM_MOUSEMOVE / WM_BUTTONUP are not handled
  * here yet (drag & drop and the close-button hit test are later).
  */
-#include "Fs_wnd.hpp"
-#include "F_debug.h"
-
-#define INCL_GREALL
-#include "pmddi.h"
+#include "pmserver.hpp"
 
 #include <string.h>
 

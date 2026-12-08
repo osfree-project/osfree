@@ -3,6 +3,8 @@
 */
 #include <stdio.h>
 
+#define INCL_BASE
+#include "F_platform.h"
 #include "F_wire.hpp"
 #include "F_debug.h"
 

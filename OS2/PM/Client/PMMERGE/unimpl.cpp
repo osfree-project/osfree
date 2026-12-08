@@ -1,23 +1,17 @@
 extern "C" {
 
-
-#define INCL_DOSMODULEMGR
-#include <os2.h>
+#define INCL_BASE
+#define INCL_PM
+#define INCL_WINSYS
+#include <F_platform.h>
 
 #include <stdio.h>
 #include <stdarg.h>
-
-
 
 APIRET unimplemented(char * x)
 {
     printf("%s is not yet implemented!\n", x);
     return 0;
-}
-
-BOOL    APIENTRY Win32ShowWindow(HWND hwnd, BOOL fShow)
-{
-    return unimplemented(__FUNCTION__);
 }
 
 
@@ -40,84 +34,6 @@ BOOL   APIENTRY Win32SetMultWindowPos(HAB hab,
     return unimplemented(__FUNCTION__);
 }
 
-/////////////////////////////WinSetWindowPos//////////////////////////////////////
-/*
- If a window created with the CS_SAVEBITS style is reduced, the screen image saved is used to redraw
- the area uncovered when the window size changes, if those bits are still valid.
-
- If the CS_SIZEREDRAW style is present, the entire window area is assumed invalid if sized. Otherwise,
- WM_CALCVALIDRECTS is sent to the window to inform the window manager which bits it may be
- possible to preserve.
-
- Messages sent from WinSetWindowPos and WinSetMultWindowPos have specific orderings within the
- window-positioning process.  The process begins with redundancy checks and precalculations on every
- window for each requested operation. For example, if SWP_SHOW is present but the window is already
- visible, SWP_SHOW is turned off. If SWP_SIZE is present, and the new size is equal to the old size,
- SWP_SIZE is turned off.
-
- If the operations create new results, the information is calculated and stored (for instance, when sizing or
- moving, the new window rectangle is stored for later use).  It is at this point that the
- WM_ADJUSTWINDOWPOS message is sent to any window that is sizing or moving.  It is also at this
- point that the WM_CALCVALIDRECTS message is sent to any window that is sizing and does not have
- the CS_SIZEREDRAW window style.
-
- When all the new window states are calculated, the window-management process begins.  Window areas
- that can be preserved are moved from the old to the new positions, window areas that are invalidated by
- these operations are calculated and distributed as update regions. When this is finished, and before any
- synchronous-paint windows are repainted, the WM_SIZE message is sent to any windows that have
- changed size. Next, all the synchronous-paint windows that can be are repainted, and the process is
- complete.
-
- If a synchronous-paint parent window has a size-sensitive area displayed that includes synchronous-paint
- child windows, the parent needs to reposition those windows when it receives the WM_SIZE message.
- Their invalid regions are added to the parent's invalid region, resulting in one update after the parent's
- WM_SIZE message, rather than many independent (and later, duplicated) updates.
-
- Note:  Some windows will not be positioned precisely to the parameters of this function, but according to
-        the behavior of their window procedure.  For example, frame windows without a style creation flag
-        of FCF_NOBYTEALIGN will not position to any specific screen coordinate. Similarly, frame windows
-        with zero size and position are created by the WinCreateStdWindow function and therefore these
-        values are treated as a special case by the frame window procedure.
-
-  Messages sent by this function are:
-
-  WM_ACTIVATE             Sent if a different window becomes the active window. See also
-                          WinSetActiveWindow.
-
-  WM_ADJUSTWINDOWPOS Not sent if SWP_NOADJUST is specified.  The message contains an SWP
-                          structure that has been filled in by this function with the proposed move/size data.
-                          The window can adjust this new position by changing the contents of the SWP
-                          structure. If hwnd specifies a frame window, this function recalculates the sizes and
-                          positions of the frame controls. If the new window rectangle for any frame control is
-                          empty, instead of resizing or repositioning that control, it is hidden if SWP_HIDE is
-                          specified. This eliminates needless processing of windows that are not visible. The
-                          window rectangle of the control in question is left in its original state.  For example,
-                          if WinSetWindowPos is issued to change the size of a standard-frame window to
-                          an empty rectangle, and WinQueryWindowRect is issued against the client window,
-                          the rectangle returned is not an empty rectangle, but the original client rectangle
-                          before WinSetWindowPos was issued.
-
-  WM_CALCVALIDRECTS Sent to determine the area of a window that may be possible to preserve as the
-                          window is sized.
-
-  WM_SIZE                 Sent if the size of the window has changed, after the change has been made.
-
-  WM_MOVE                 Sent when a window with CS_MOVENOTIFY class style moves its absolute
-                          position.
-*/
-///////////////////////////////////////////////////////////////////
-
-
-BOOL   APIENTRY Win32SetWindowPos(HWND hwnd,
-                                HWND hwndInsertBehind,
-                                LONG x,
-                                LONG y,
-                                LONG cx,
-                                LONG cy,
-                                ULONG fl)
-{
-    return unimplemented(__FUNCTION__);
-}
 
 BOOL   APIENTRY Win32SetOwner(HWND hwnd,
                             HWND hwndNewOwner)
@@ -150,7 +66,7 @@ LONG    APIENTRY Win32MultWindowFromIDs(HWND hwndParent,
 HWND    APIENTRY Win32QueryWindow(HWND hwnd,
                                 LONG cmd)
 {
-    return unimplemented(__FUNCTION__);
+    return (HWND)unimplemented(__FUNCTION__);
 }
 
 BOOL    APIENTRY Win32IsWindow(HAB hab,
@@ -168,19 +84,19 @@ BOOL    APIENTRY Win32IsWindow(HAB hab,
 */
 HDC     APIENTRY Win32QueryWindowDC(HWND hwnd)
 {
-    return unimplemented(__FUNCTION__);
+    return (HDC)unimplemented(__FUNCTION__);
 }
 
 
 HWND    APIENTRY Win32WindowFromDC(HDC hdc)
 {
-    return unimplemented(__FUNCTION__);
+    return (HWND)unimplemented(__FUNCTION__);
 }
 
 HWND    APIENTRY Win32WindowFromID(HWND hwndParent,
                                  ULONG id)
 {
-    return unimplemented(__FUNCTION__);
+    return (HWND)unimplemented(__FUNCTION__);
 }
 
 LONG    APIENTRY Win32QueryWindowTextLength(HWND hwnd)
@@ -223,10 +139,10 @@ BOOL    APIENTRY Win32EnableWindow(HWND hwnd,  BOOL fEnable)
     return unimplemented(__FUNCTION__);
 }
 
-BOOL    APIENTRY Win32EndPaint(HPS hps)
-{
-    return unimplemented(__FUNCTION__);
-}
+//BOOL    APIENTRY Win32EndPaint(HPS hps)
+//{
+//    return unimplemented(__FUNCTION__);
+//}
 
 BOOL    APIENTRY Win32ReleasePS(HPS hps)
 {
@@ -2349,10 +2265,10 @@ APIRET APIENTRY Win32BeginEnumWindows(void)
 }
 
 
-APIRET APIENTRY Win32BeginPaint(void)
-{
-    return unimplemented(__FUNCTION__);
-}
+//APIRET APIENTRY Win32BeginPaint(void)
+//{
+//    return unimplemented(__FUNCTION__);
+//}
 
 
 APIRET APIENTRY Win32BroadcastMsg(void)
@@ -2778,10 +2694,10 @@ APIRET APIENTRY Win32GetMinPosition(void)
     return unimplemented(__FUNCTION__);
 }
 
-APIRET APIENTRY Win32GetMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
+//APIRET APIENTRY Win32GetMsg(void)
+//{
+//    return unimplemented(__FUNCTION__);
+//}
 
 
 APIRET APIENTRY Win32GetNextWindow(void)
@@ -3028,7 +2944,10 @@ APIRET APIENTRY Win32NextChar(void)
 }
 
 
-//APIRET APIENTRY Win32OffsetRect(void);
+APIRET APIENTRY Win32OffsetRect(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 
 APIRET APIENTRY Win32OpenClipbrd(void)
@@ -3073,8 +2992,10 @@ APIRET APIENTRY Win32ProcessDlg(void)
 }
 
 
-//APIRET APIENTRY Win32PtInRect(void);
-
+APIRET APIENTRY Win32PtInRect(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 APIRET APIENTRY Win32QueryAccelTable(void)
 {
@@ -3577,7 +3498,10 @@ APIRET APIENTRY Win32SetAccelTableValue(void)
 }
 
 
-//APIRET APIENTRY Win32SetActiveWindow(void);
+APIRET APIENTRY Win32SetActiveWindow(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 
 APIRET APIENTRY Win32SetCapture(void)
@@ -3880,8 +3804,10 @@ APIRET APIENTRY Win32SubstituteStrings(void)
 }
 
 
-//APIRET APIENTRY Win32SubtractRect(void);
-
+APIRET APIENTRY Win32SubtractRect(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 APIRET APIENTRY Win32SwitchProgramRegister(void)
 {
@@ -3940,8 +3866,10 @@ APIRET APIENTRY Win32TranslateAccel(void)
 }
 
 
-//APIRET APIENTRY Win32UnionRect(void);
-
+APIRET APIENTRY Win32UnionRect(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 APIRET APIENTRY Win32UpdateWindow(void)
 {
@@ -4326,12 +4254,10 @@ APIRET APIENTRY WinQueryDesktopWorkArea(void)
     return unimplemented(__FUNCTION__);
 }
 
-
 LONG APIENTRY WinQueryControlColors(const HWND hwnd, const LONG clrType, const ULONG flCtlColor, const ULONG cCtlColor, CTLCOLOR * pCtlColor)
 {
     return unimplemented(__FUNCTION__);
 }
-
 
 LONG APIENTRY WinSetControlColors(const HWND hwnd, const LONG clrType, const ULONG flCtlColor, const ULONG cCtlColor, const PCTLCOLOR pCtlColor)
 {
@@ -4860,6 +4786,10 @@ APIRET APIENTRY Win16DefWindowProc(void)
     return unimplemented(__FUNCTION__);
 }
 
+APIRET APIENTRY Win32DefWindowProc(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 APIRET APIENTRY Win16DeleteAtom(void)
 {
@@ -5838,6 +5768,10 @@ APIRET APIENTRY Win16SendMsg(void)
     return unimplemented(__FUNCTION__);
 }
 
+APIRET APIENTRY Win32SendMsg(void)
+{
+    return unimplemented(__FUNCTION__);
+}
 
 APIRET APIENTRY Win16SetAccelTable(void)
 {

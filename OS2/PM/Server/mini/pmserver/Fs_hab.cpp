@@ -3,17 +3,7 @@
  * @brief Fs_Hab and Fs_HabList implementation.
  */
 #include <time.h>
-#include "Fs_hab.hpp"
-#include "F_debug.h"
-
-/* GpiPsDestroyByHab lives in gpi_ps.h (server side). */
-#define GPI_SERVER
-#include "gpi_ps.h"
-
-#include "Fs_queue.hpp"
-
-#define INCL_WINERRORS
-#include "F_platform.h"
+#include "pmserver.hpp"
 
 
 /* ======================================================================== */

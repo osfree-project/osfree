@@ -5,12 +5,6 @@
 #ifndef FS_THREAD_HPP
 #define FS_THREAD_HPP
 
-#define INCL_BASE
-#include "F_platform.h"
-#include "Fs_config.hpp"
-#include "Fs_connection.hpp"
-#include "Fs_hab.hpp"
-
 class Fs_Process;
 
 class Fs_Thread {

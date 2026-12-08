@@ -10,7 +10,7 @@
  * All stubs ignore pRecvobj / fnCode / data / pArgs / cbArgs and
  * return 0 with *pcbPayload = 0.
  */
-#include "Fs_server.hpp"
+#include "pmserver.hpp"
 
 /*!
  * @def WIN_DOMAIN_STUB

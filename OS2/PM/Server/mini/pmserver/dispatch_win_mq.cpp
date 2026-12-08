@@ -34,9 +34,7 @@
  * NWinGetMsg plus the PM_REMOVE flag).
  */
 
-#include "Fs_server.hpp"
-#include "Fs_queue.hpp"
-#include "F_debug.h"
+#include "pmserver.hpp"
 
 /*!
  * @brief Dispatch NWin* commands in the message-queue domain

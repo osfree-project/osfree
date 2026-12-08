@@ -81,6 +81,7 @@ BOOL APIENTRY GpiQueryArcParams(HPS, PARCPARAMS);
 #endif
 
 #ifdef INCL_DDIDEFS /* if only DDI required then enable DDI part of GPI */
+
    /* return codes for GpiPtVisible */
    #define PVIS_ERROR                      0L
    #define PVIS_INVISIBLE                  1L
@@ -91,7 +92,19 @@ BOOL APIENTRY GpiQueryArcParams(HPS, PARCPARAMS);
    #define RVIS_INVISIBLE                  1L
    #define RVIS_PARTIAL                    2L
    #define RVIS_VISIBLE                    3L
+
 #endif
+
+#ifdef INCL_WINSYS
+
+typedef struct _CTLCOLOR
+{
+      LONG clrIndex;
+      LONG clrValue;
+} CTLCOLOR, * PCTLCOLOR;
+
+#endif
+  
 
 #ifdef __cplusplus
   }

@@ -3,6 +3,7 @@
 */
 #include <string.h>
 
+#include "F_platform.h"
 #include "F_wire.hpp"
 
 /*! @brief Pack (cmd, par) into an 8-byte header.

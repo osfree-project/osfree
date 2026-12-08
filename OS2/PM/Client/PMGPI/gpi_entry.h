@@ -5,14 +5,6 @@
 #ifndef GPI_ENTRY_H_INCLUDED
 #define GPI_ENTRY_H_INCLUDED
 
-#define INCL_BASE
-#define INCL_GPI
-#include "F_platform.h"
-
-#ifndef GPI_CLIENT
-#define GPI_CLIENT
-#endif
-#include "gpi_ps.h"
 
 #ifdef __cplusplus
 extern "C" {

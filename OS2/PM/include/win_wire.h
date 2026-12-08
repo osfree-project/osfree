@@ -15,7 +15,7 @@
 #ifndef WIN_WIRE_H
 #define WIN_WIRE_H
 
-#include "F_platform.h"
+//#include "F_platform.h"
 
 /*!
  * @def NWIN_SYNC_FLAG

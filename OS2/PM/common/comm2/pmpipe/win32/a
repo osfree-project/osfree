@@ -1,0 +1,31 @@
+Win64 build host
+root=C:\devl\osfree\
+CD       OS2\PM\common\comm2\pmpipe\win32\ 
+CXX      Fc_trn.obj 
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(34): Error! E498: col(42) syntax error before 'ULONG'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(34): Note! N393: col(42) included from C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(10)
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(34): Note! N393: col(42) included from C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\shared\Fc_trn.cpp(6)
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(42): Error! E498: col(36) syntax error before 'ULONG'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(46): Error! E357: col(29) virtual function may only be declared in a class
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(46): Error! E330: col(31) function cannot be initialized
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_link.hpp(47): Error! E121: col(2) syntax error
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(48): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(49): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(50): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(51): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(52): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(54): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(55): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(56): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(57): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(60): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(61): Error! E498: col(8) syntax error before 'EXPENTRY'; probable cause: incorrectly spelled type name
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\include\F_wire.hpp(73): Error! E121: col(1) syntax error
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\..\..\include\F_debug.h(79): Error! E224: col(24) 'APIENTRY' is a variable of type void
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\..\..\include\F_debug.h(79): Error! E006: col(15) syntax error; probable cause: missing ';'
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\..\..\include\F_debug.h(82): Error! E224: col(29) 'APIENTRY' is a variable of type void
+C:\devl\osfree\OS2\PM\common\comm2\pmpipe\win32\..\..\..\..\include\F_debug.h(82): Error! E133: col(29) too many errors: compilation aborted
+Error(E42): Last command making (C:\devl\osfree\build\OS2\PM\common\comm2\pmpipe\win32\Fc_trn.obj) returned a bad status
+Should this file be deleted [Yes/No] ? Error(E02): Make execution terminated
+Error(E42): Last command making (targets) returned a bad status
+Error(E02): Make execution terminated

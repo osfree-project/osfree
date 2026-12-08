@@ -16,12 +16,10 @@
          a known limitation of the single-function design.
 */
 
+#include "pmgpi.hpp"
+
 #include <stdio.h>
 #include <stdarg.h>
-
-#define INCL_BASE
-#define INCL_PM
-#include <F_platform.h>
 
 
 /*!
@@ -125,30 +123,6 @@ void log(const char *fmt, ...)
   _db_print(buf);
 }
 
-/*!
-   @file
-
-   @brief Diagnostic helper for unimplemented GPI stubs.
-
-   Provides a best-effort implementation of {@c unimplemented()} that
-   logs the offending function name via the unified debug system and
-   returns GPI_ERROR (-1) so that callers can distinguish "not
-   implemented" from a successful (0) result.
-
-   @note Returning GPI_ERROR is the correct convention for LONG- and
-         HBITMAP-returning stubs. BOOL-returning stubs will see the
-         value as TRUE (non-zero); a full fix requires separate
-         unimplemented_bool() / unimplemented_long() helpers. This is
-         a known limitation of the single-function design.
-*/
-
-#define INCL_DOSMODULEMGR
-#include <F_platform.h>
-#include "F_debug.h"
-
-#ifndef GPI_ERROR
-#define GPI_ERROR (-1)
-#endif
 
 /*!
    @brief Report that a GPI entry point has no implementation yet.

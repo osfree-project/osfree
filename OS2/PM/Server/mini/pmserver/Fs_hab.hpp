@@ -21,13 +21,6 @@
 #ifndef FS_HAB_HPP
 #define FS_HAB_HPP
 
-#define INCL_BASE
-#define INCL_GPIERRORS
-#define INCL_PM
-#include "F_platform.h"
-#include "Fs_config.hpp"
-#include "Fs_queue.hpp"
-
 /* Phase 4 forward declaration. Not implemented yet. */
 class Fs_ClassInfo;
 

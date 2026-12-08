@@ -13,6 +13,7 @@
 #ifndef GOCA_PARSER_H
 #define GOCA_PARSER_H
 
+#include "F_debug.h"
 #include "F_goca.h"
 
 /* GRE feature set must precede pmddim.h */

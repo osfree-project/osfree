@@ -7,17 +7,6 @@
 #define FS_SERVER_HPP
 
 #include <time.h>
-#define INCL_BASE
-#define INCL_GPIERRORS
-#define INCL_PM
-#include "F_platform.h"
-#include "Fs_config.hpp"
-#include "Fs_process.hpp"
-#include "Fs_connection.hpp"
-#include "Fs_thread.hpp"
-#include "Fs_hab.hpp"
-#include "Fs_wnd.hpp"
-#include "F_cmd.h"
 
 /*! @brief Server configuration, defined in pmserver.cpp.
     Read from fpmsrv.ini before Fs_Server is constructed; Fs_Server's

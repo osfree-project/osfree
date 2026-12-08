@@ -8,16 +8,18 @@
  */
 
 
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+
 #define INCL_PM
 #define INCL_GPIERRORS
 #define INCL_WINERRORS
 #define INCL_DDIDEFS
-#include <F_platform.h>
-#include <string.h>
-#include <stdio.h>
-#include <stdarg.h>
+#define INCL_BASE
+#include "F_platform.h"
+
 #include "goca_parser.hpp"
-#include "F_debug.h"
 
 /*!
 * @def LINE_ATTRIBUTES

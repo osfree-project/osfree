@@ -15,15 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
-
-#define INCL_BASE
-#define INCL_PM
-#include "F_platform.h"
-#include "F_config.h"
-#include "F_cmd.h"
-#include "F_debug.h"
-#include "Fs_config.hpp"
-#include "Fs_server.hpp"
+#include "pmserver.hpp"
 
 /*!
  * @def DBG_TAG

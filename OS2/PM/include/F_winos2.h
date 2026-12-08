@@ -7,6 +7,10 @@
       extern "C" {
 #endif
 
+#ifdef INCL_PM
+#define INCL_WINSYS
+#endif
+
   /* ---------- Базовые типы ---------- */
   typedef unsigned long DWORD;
   typedef unsigned int  UINT;
@@ -56,11 +60,13 @@
   typedef void *HDC;
   typedef void *HPS;
   typedef void *HWND;
+  typedef HWND *PHWND;
   typedef void *HBITMAP;
   typedef void *HRGN;
   typedef void *HPAL;
   typedef void *HMF;
   typedef void *HMODULE;
+  typedef HMODULE  HLIB;
   typedef void *HANDLE;
   typedef void *HMQ;
   typedef HANDLE HMTX;
@@ -72,6 +78,8 @@
   typedef char         *PSZ;
   typedef void         *PBUNDLE;
   typedef HRGN         *PHRGN;
+
+#define NO_ERROR                        0
 
   /* ---------- Конвенции вызова ---------- */
   /* Custom calling convention: __stdcall stack cleanup, no name
@@ -2156,6 +2164,20 @@ ERRORID  APIENTRY WinGetLastError(HAB);
 
 #endif
 
+typedef MRESULT (_stdcall FNWP)(HWND,ULONG,MPARAM,MPARAM);
+typedef FNWP *PFNWP;
+
+typedef struct _SWP {
+    ULONG fl;
+    LONG  cy;
+    LONG  cx;
+    LONG  y;
+    LONG  x;
+    HWND  hwndInsertBehind;
+    HWND  hwnd;
+    ULONG ulReserved1;
+    ULONG ulReserved2;
+} SWP, *PSWP;
 
 #ifdef __cplusplus
   }

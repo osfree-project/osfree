@@ -2,7 +2,7 @@
 /*| Interface with PM client        |*/
 /*+---------------------------------+*/
 
-#include "F_platform.h"
+//#include "F_platform.h"
 
 #ifdef __cplusplus
       extern "C" {

@@ -2,12 +2,8 @@
  * @file gpi_proxies.c
  * @brief Auto-generated client-side PMGPI proxies.
  */
-#define INCL_GPI
-#define INCL_GPIERRORS
-#include "F_platform.h"
-#include "F_cmd.h"
-#include "gpi_entry.h"
-#include "F_debug.h"
+
+#include "pmgpi.hpp"
 
 /*!
  * @def GPICallEnter

@@ -15,7 +15,7 @@
 #define F_DEBUG_H
 
 #include "F_config.h"
-#include "F_platform.h"
+//#include "F_platform.h"
 
 /*! @brief Size of the formatted-message buffer. */
 #define F_DBG_BUFSIZE       512

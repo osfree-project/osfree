@@ -1,9 +1,9 @@
 /*! @file test_pmpipe.cpp
     @brief Transport-level tests for PMPIPE.DLL.
 */
-#ifndef INCL_DOSERRORS
-  #define INCL_DOSERRORS
-#endif
+#define INCL_DOSERRORS
+#define INCL_PM
+#define INCL_WINSYS
 
 #include <stdio.h>
 #include <stdlib.h>

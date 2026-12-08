@@ -7,11 +7,7 @@
  * title, parent, Z-order, class, ctlData and presParams. No rendering:
  * the client draws via Gpi* on the PS created for this window's DC.
  */
-#include "Fs_server.hpp"
-#include "F_debug.h"
-
-#define INCL_GREALL
-#include "pmddi.h"
+#include "pmserver.hpp"
 
 #include <string.h>
 

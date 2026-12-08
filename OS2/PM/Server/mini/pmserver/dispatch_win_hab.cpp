@@ -21,11 +21,7 @@
  * 4-byte ulResult, matching Fc_TrnSendCommand's contract (Fc_trn.cpp).
  */
 
-#define INCL_BASE
-#define INCL_PM
-#include "F_platform.h"
-#include "Fs_server.hpp"
-#include "F_debug.h"
+#include "pmserver.hpp"
 
 /*!
  * @brief Dispatch NWin* HAB lifecycle commands.
