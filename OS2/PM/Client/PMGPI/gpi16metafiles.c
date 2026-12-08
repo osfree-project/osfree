@@ -194,7 +194,67 @@ EXTERN BOOL APIENTRY16 GPISETMETAFILEBITS(HMF a, LONG b, LONG c, PBYTE d)
 #endif
 }
 
+/*!
+ * @brief 16-bit PM GPI forwarder for GpiOpenMetaFile (PMGPI ordinal 242).
+ *
+ * This function is undocumented in the IBM PM GPI Reference. Based on
+ * naming convention, it opens a metafile for recording GOCA orders on
+ * a given HDC, and is the counterpart of GpiCloseMetaFile. The 16-bit
+ * prototype in this file is a placeholder and does not match the real
+ * PM GPI signature (marked "fix prototype !!!").
+ *
+ * @note Undocumented by IBM. Prototype is incomplete in this codebase.
+ * @return Unimplemented-stub error code in both BIT32 and 16-bit paths.
+ * @retval (unspecified)  The function currently returns unimplemented(FUNCTION)
+ *                        regardless of build target.
+ */
+EXTERN USHORT APIENTRY16 GPIOPENMETAFILE(void)
+{
+#ifdef BIT32
+	return unimplemented(__FUNCTION__);
+#else
+	return unimplemented(__FUNCTION__);
+#endif
+}
+
+/*!
+ * @brief 16-bit PM GPI forwarder for GpiCloseMetaFile (PMGPI ordinal 243).
+ *
+ * This function is undocumented in the IBM PM GPI Reference. According
+ * to EDM2, the documented (but unverified) signature is
+ * `HMF GpiCloseMetafile(HDC hdc)` — it closes a metafile previously
+ * opened by GpiOpenMetaFile and returns the HMF handle. The 16-bit
+ * prototype in this file is a placeholder and does not match the real
+ * PM GPI signature (marked "fix prototype !!!").
+ *
+ * @note Undocumented by IBM. Prototype is incomplete in this codebase.
+ * @return Unimplemented-stub error code in both BIT32 and 16-bit paths.
+ * @retval (unspecified)  The function currently returns unimplemented(FUNCTION)
+ *                        regardless of build target.
+ */
+EXTERN USHORT APIENTRY16 GPICLOSEMETAFILE(void)
+{
+#ifdef BIT32
+	return unimplemented(__FUNCTION__);
+#else
+	return unimplemented(__FUNCTION__);
+#endif
+}
+
 #if APILEVEL > 1
+/*!
+ * @brief 16-bit forwarder for GpiSuspendPlay.
+ *
+ * Suspends the playing of a metafile into the specified presentation
+ * space. This allows an application to perform other drawing operations
+ * or modify the presentation space state before resuming the metafile
+ * playback.
+ *
+ * @param [in] hps  Presentation-space handle (HPS).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPISUSPENDPLAY(HPS hps)
 {
 #ifdef BIT32
@@ -204,6 +264,17 @@ EXTERN BOOL APIENTRY16 GPISUSPENDPLAY(HPS hps)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiResumePlay.
+ *
+ * Resumes the playing of a metafile that was previously suspended by
+ * a call to GpiSuspendPlay.
+ *
+ * @param [in] hps  Presentation-space handle (HPS).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPIRESUMEPLAY(HPS hps)
 {
 #ifdef BIT32

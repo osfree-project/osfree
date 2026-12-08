@@ -343,6 +343,21 @@ EXTERN BOOL APIENTRY16 GPIUNLOADFONTS(HAB a, PSZ b)
 }
 
 #if APILEVEL > 1
+/*!
+ * @brief 16-bit forwarder for GpiLoadPublicFonts.
+ *
+ * Loads one or more public fonts from the specified resource file.
+ * Public fonts are available to all presentation spaces created by
+ * any process in the system, unlike private fonts loaded via
+ * GpiLoadFonts which are restricted to the loading process.
+ *
+ * @param [in] a  Anchor-block handle (HAB).
+ * @param [in] b  Filename (PCSZ). Fully-qualified name of the font
+ *                resource file.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPILOADPUBLICFONTS(HAB a, PCSZ b)
 {
 #ifdef BIT32
@@ -352,6 +367,19 @@ EXTERN BOOL APIENTRY16 GPILOADPUBLICFONTS(HAB a, PCSZ b)
 #endif
 }
 
+/*!
+ * @brief 16-bit forwarder for GpiUnloadPublicFonts.
+ *
+ * Unloads public fonts that were previously loaded from the specified
+ * resource file by the GpiLoadPublicFonts call.
+ *
+ * @param [in] a  Anchor-block handle (HAB).
+ * @param [in] b  Filename (PCSZ). Fully-qualified name of the font
+ *                resource file to be unloaded.
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN BOOL APIENTRY16 GPIUNLOADPUBLICFONTS(HAB a, PCSZ b)
 {
 #ifdef BIT32

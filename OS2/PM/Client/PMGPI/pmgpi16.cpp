@@ -83,7 +83,20 @@
 #include "gpi16metafiles.c"
 #include "gpi16defaults.c"
 
-// fix prototype !!!
+/*!
+ * @brief 16-bit PM GPI forwarder for GpiVectorSymbol (PMGPI ordinal 241).
+ *
+ * This function is undocumented in the IBM PM GPI Reference. According to
+ * EDM2, GpiVectorSymbol is used to draw a vector symbol (also known as a
+ * marker or symbol defined in a marker set) at a given position. The
+ * 16-bit prototype in this file is a placeholder and does not match the
+ * real PM GPI signature (marked "fix prototype !!!").
+ *
+ * @note Undocumented by IBM. Prototype is incomplete in this codebase.
+ * @return Unimplemented-stub error code in both BIT32 and 16-bit paths.
+ * @retval (unspecified)  The function currently returns unimplemented(FUNCTION)
+ *                        regardless of build target.
+ */
 EXTERN USHORT APIENTRY16 GPIVECTORSYMBOL(void)
 {
 #ifdef BIT32
@@ -93,25 +106,6 @@ EXTERN USHORT APIENTRY16 GPIVECTORSYMBOL(void)
 #endif
 }
 
-// fix prototype !!!
-EXTERN USHORT APIENTRY16 GPIOPENMETAFILE(void)
-{
-#ifdef BIT32
-	return unimplemented(__FUNCTION__);
-#else
-	return unimplemented(__FUNCTION__);
-#endif
-}
-
-// fix prototype !!!
-EXTERN USHORT APIENTRY16 GPICLOSEMETAFILE(void)
-{
-#ifdef BIT32
-	return unimplemented(__FUNCTION__);
-#else
-	return unimplemented(__FUNCTION__);
-#endif
-}
 
 // fix prototype !!!
 EXTERN USHORT APIENTRY16 DEVSTDOPEN(void)
@@ -514,6 +508,19 @@ EXTERN USHORT APIENTRY16 GPISETDCOWNER(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for GpiSetBitmapOwner.
+ *
+ * Sets the ownership of a bitmap, transferring it between the system
+ * and the application. Note: The 16-bit prototype in this file is
+ * incorrectly defined with no parameters (void), which differs from
+ * the standard API that requires a bitmap handle (HBITMAP) and an
+ * owner identifier (LONG).
+ *
+ * @return Success indicator.
+ * @retval TRUE   Successful completion.
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT APIENTRY16 GPISETBITMAPOWNER(void)
 {
 #ifdef BIT32

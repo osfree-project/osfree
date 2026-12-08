@@ -238,6 +238,31 @@ EXTERN USHORT APIENTRY16 DEVQUERYDEVICENAMES(void)
 }
 
 // fix prototype !!!
+/*!
+ * @brief 16-bit forwarder for DevPostEscape.
+ *
+ * Posts an escape command to a queued device context. Unlike DevEscape,
+ * which executes synchronously, DevPostEscape places the escape data
+ * into the spooler queue for asynchronous processing by the presentation
+ * device driver. The 16-bit prototype in this file defines 9 parameters
+ * corresponding to the driver/device identification and escape payload.
+ *
+ * @param [in] a  Driver name (PCSZ). Fully-qualified name of the
+ *                presentation driver.
+ * @param [in] b  Device name (PCSZ). Device-type name (e.g., model number).
+ * @param [in] c  Printer name (PCSZ). Device name defined by the user.
+ * @param [in] d  Data type (PCSZ). Data type (e.g., PM_Q_STD, PM_Q_RAW).
+ * @param [in] e  Escape code (ULONG). The escape function to be performed.
+ * @param [in] f  Input data count (ULONG). Number of bytes in pInData.
+ * @param [in] g  Input data (PBYTE). Buffer containing the input data
+ *                required for this escape.
+ * @param [in] h  Output data count (ULONG). Size of the pOutData buffer.
+ * @param [in] i  Output data (PBYTE). Buffer to receive output from the
+ *                escape (if applicable).
+ * @return Success indicator.
+ * @retval TRUE   Successful completion (posted to queue).
+ * @retval FALSE  Error occurred.
+ */
 EXTERN USHORT   APIENTRY16 DEVPOSTESCAPE(PCSZ a,PCSZ b,PCSZ c,PCSZ d,ULONG e,ULONG f,PBYTE g,ULONG h,PBYTE i)
 {
 #ifdef BIT32
