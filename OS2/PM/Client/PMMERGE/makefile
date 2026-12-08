@@ -7,7 +7,7 @@
 PROJ     = pmmerge
 TRGT     = $(PROJ).dll
 DESC     = OS/2 PM Merged Library
-#DIRS     = habmgr #rectangles messagemgr framemgr windowmgr input load dialogs errors gre
+DIRS     = habmgr windowmgr load #rectangles messagemgr framemgr input dialogs errors gre
 srcfiles = $(p)init$(e) $(p)habmgr$(SEP)habmgr$(e) $(p)windowmgr$(SEP)windowmgr$(e) $(p)load$(SEP)load$(e) $(p)unimpl$(e)
 
 #$(p)framemgr$(SEP)framemgr$(e)  $(p)rectangles$(SEP)rectangles$(e) &
