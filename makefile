@@ -20,6 +20,6 @@ DIRS = msg &
        dual &
        PKGS
 
-       SOM &
+#       SOM &
 
 !include $(%ROOT)tools/mk/all.mk
