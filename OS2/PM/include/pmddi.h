@@ -250,6 +250,18 @@ typedef ULONG (DDI_CALLCONV *PFN_OS2_PM_DRV_ENABLE)(ULONG subfunc,
 #define BLTMODE_ATTRS_PRES              0x00020000L
 #define BBO_TARGWORLD                   0x00000100L
 
+typedef struct _BITBLTPARAMETERS
+{
+   RECTL rclTarg;
+   RECTL rclSrc;
+} BITBLTPARAMETERS, *PBITBLTPARAMETERS;
+
+typedef struct _BITBLTATTRS
+{
+   LONG cSize;
+   LONG lColor;
+   LONG lBackColor;
+} BITBLTATTRS, *PBITBLTATTRS;
 
 typedef struct _SHORTLINEHEADER
 {

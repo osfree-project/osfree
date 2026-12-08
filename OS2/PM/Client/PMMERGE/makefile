@@ -4,6 +4,7 @@
 # author, date
 #
 
+DIRS     = win32
 PROJ     = pmmerge
 TARGET_CLASS  = LIBRARY
 DESC     = OS/2 PM Merged Library

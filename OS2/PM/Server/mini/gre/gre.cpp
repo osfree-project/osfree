@@ -962,13 +962,6 @@ static ULONG __cdecl GreDrvQueryPaletteRealization(ULONG hdc, ULONG ulStart,
 }
 
 /* ======================================================================== */
-/*  Simulated defaults from gre_simulate.hpp                              */
-/*  (GreDrvSetupDC at 0x81, GreDrvNotifyClipChange at 0xA4)               */
-/* ======================================================================== */
-
-//#include "gre_simulate.hpp"
-
-/* ======================================================================== */
 /*  Remaining driver-table stubs (not implemented)                        */
 /* ======================================================================== */
 
@@ -1158,18 +1151,18 @@ static DISPATCHER g_tblDriver = {
     /* 0x1F -------- */ NULL,
     /* 0x20 -------- */ NULL,
     /* 0x21 -------- */ NULL,
-    /* 0x22 0x6022 */ (PFN)GreDrawBits,
+    /* 0x22 0x6022 */ (PFN)DrawBits,
     /* 0x23 0x6023 */ NULL, // Mandatory
     /* 0x24 0x4024 */ NULL, // Mandatory
     /* 0x25 0x4025 */ NULL, // Mandatory
-    /* 0x26 0x6026 */ (PFN)GreBitblt, // Mandatory, can chain
+    /* 0x26 0x6026 */ (PFN)Bitblt, // Mandatory, can chain
     /* 0x27 0x6027 */ NULL, // Mandatory
     /* 0x28 0x4028 */ NULL, // Mandatory
     /* 0x29 0x4029 */ NULL, // Mandatory
-    /* 0x2A 0x602A */ (PFN)GreScanLR,
-    /* 0x2B 0x602B */ (PFN)GreFloodFill,
-    /* 0x2C 0x402C */ (PFN)GreSaveScreenBits, // Mandatory for display, simulate for others
-    /* 0x2D 0x402D */ (PFN)GreRestoreScreenBits, // Mandatory for display, simulate for others
+    /* 0x2A 0x602A */ (PFN)ScanLR,
+    /* 0x2B 0x602B */ (PFN)FloodFill,
+    /* 0x2C 0x402C */ (PFN)SaveScreenBits, // Mandatory for display, simulate for others
+    /* 0x2D 0x402D */ (PFN)RestoreScreenBits, // Mandatory for display, simulate for others
     /* 0x2E 0x602E */ NULL, // Mandatory
     /* 0x2F 0x402F */ (PFN)GreDeviceSetCursor, // Mandatory for display, simulate for others
     /* 0x30 0x6030 */ NULL, // Mandatory

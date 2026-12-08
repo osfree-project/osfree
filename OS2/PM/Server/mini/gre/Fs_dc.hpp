@@ -8,6 +8,7 @@
 #include "Fs_arc.hpp"
 #include "Fs_line.hpp"
 #include "Fs_palette.hpp"
+#include "Fs_bitmaps.hpp"
 
 /*!
  * @class Fs_Dc
