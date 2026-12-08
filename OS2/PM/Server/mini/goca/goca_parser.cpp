@@ -376,17 +376,20 @@ static LONG GocaPushArcParams(GPS *c)
 }
 
 /*!
-@brief Restore one attribute-stack entry (GPOP, X'3F').
-The most recently pushed entry is unstacked and applied to the DC.
-Only the parts recorded by the matching Push are restored. One GPOP
-order restores one entry; a count is expressed by repeating the order.
-@param [in] c  GOCA context.
-@return GOCA_OK.
-@retval GOCA_OK  Entry restored, or the stack was empty.
+* @brief Restore one attribute-stack entry (GPOP, X'3F').
+* The most recently pushed entry is unstacked and applied to the DC.
+* Only the parts recorded by the matching Push are restored. One GPOP
+* order restores one entry; a count is expressed by repeating the order.
+* A GOCA_STACK_VIEWWINDOW entry restores the viewing limits through
+* GreSetViewingLimits.
+* @param [in] c  GOCA context.
+* @return GOCA_OK, or the error code posted by GreSetViewingLimits.
+* @retval GOCA_OK  Entry restored, or the stack was empty.
 */
 static LONG GocaPop(GPS *c)
 {
     GOCA_STACK_ENTRY *e;
+    LONG rc = GOCA_OK;
 
     GocaCallEnter("depth=%u", (unsigned)c->uStackDepth);
 
@@ -400,11 +403,6 @@ static LONG GocaPop(GPS *c)
     switch (e->uchKind) {
     case GOCA_STACK_PICKID:
         c->lPickId = e->u.lPickId;
-        break;
-    case GOCA_STACK_VIEWWINDOW:
-        if (!GreSetViewingLimits(c->hdc, &e->rclViewWindow)) {
-            return GocaGreError(c);
-        }
         break;
     case GOCA_STACK_ATTR:
         if (e->usLine) {
@@ -439,11 +437,16 @@ static LONG GocaPop(GPS *c)
     case GOCA_STACK_ARCPARAMS:
         GreSetArcParameters(c->hdc, &e->u.ap);
         break;
+    case GOCA_STACK_VIEWWINDOW:
+        if (!GreSetViewingLimits(c->hdc, &e->u.rclViewWindow)) {
+            rc = GocaGreError(c);
+        }
+        break;
     }
 
-    GocaCallResult("GOCA_OK (kind=%u depth=%u)",
-                  (unsigned)e->uchKind, (unsigned)c->uStackDepth);
-    return GOCA_OK;
+    GocaCallResult("rc=%ld (kind=%u depth=%u)",
+                   (long)rc, (unsigned)e->uchKind, (unsigned)c->uStackDepth);
+    return rc;
 }
 
 /* ======================================================================== */
@@ -2013,7 +2016,7 @@ static LONG GocaPushViewWindow(GPS *c)
     }
 
     e->uchKind = GOCA_STACK_VIEWWINDOW;
-    GreGetViewingLimits(c->hdc, &e->rclViewWindow);
+    GreGetViewingLimits(c->hdc, &e->u.rclViewWindow);
 
     GocaCallResult("GOCA_OK");
     return GOCA_OK;

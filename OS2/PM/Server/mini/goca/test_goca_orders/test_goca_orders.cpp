@@ -54,9 +54,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
-#define INCL_PM
-#define INCL_GPIERRORS
-#include <F_platform.h>
+#if defined(__OS2__) || defined(__OS2V2__)
+#include <pmerr.h>   /* PMERR_* codes of F_gocaerr.h (the real pmerr.h; the
+                        os2.h chain of some toolkits does not pull it in).
+                        Win32 builds take them from the patched F_winos2.h. */
+#endif
 
 /* glibc's <endian.h> (included by <stdlib.h>) defines BYTE_ORDER as a
    constant; pmord.h needs the macro BYTE_ORDER(oc) and defines it.  Drop the
@@ -379,12 +381,12 @@ static void Put32(STREAM *s, LONG v)
     Put16(s, v & 0xFFFF);
 }
 /* One geometric parameter in the format of the context */
-static void PutCoord(STREAM *s, const GOCA_CTX *c, LONG v)
+static void PutCoord(STREAM *s, const GPS *c, LONG v)
 {
     if (s->cb + 4 > STREAM_MAX) { s->cb += 4; return; }
-    s->cb += GocaPutCoord((GOCA_CTX *)c, s->ab + s->cb, v);
+    s->cb += GocaPutCoord((GPS *)c, s->ab + s->cb, v);
 }
-static void PutPoint(STREAM *s, const GOCA_CTX *c, LONG x, LONG y)
+static void PutPoint(STREAM *s, const GPS *c, LONG x, LONG y)
 {
     PutCoord(s, c, x);
     PutCoord(s, c, y);
@@ -392,7 +394,7 @@ static void PutPoint(STREAM *s, const GOCA_CTX *c, LONG x, LONG y)
 /* Arc multiplier: FIXED (16.16) with LONG coordinates; otherwise FIXED88,
    which the parser reads as a 16-bit value in the coordinate byte order
    shifted left by 8 */
-static void PutMult(STREAM *s, const GOCA_CTX *c, LONG v)
+static void PutMult(STREAM *s, const GPS *c, LONG v)
 {
     if (c->coordSize == GOCA_COORD_LONG) {
         PutCoord(s, c, v);
@@ -404,7 +406,7 @@ static void PutMult(STREAM *s, const GOCA_CTX *c, LONG v)
     }
 }
 /* Arc angle: 32 bits in the byte order of the geometric parameters */
-static void PutAng(STREAM *s, const GOCA_CTX *c, LONG v)
+static void PutAng(STREAM *s, const GPS *c, LONG v)
 {
     if (c->coordEndian == GOCA_ENDIAN_LE) {
         Put8(s, v & 0xFF);
@@ -476,7 +478,7 @@ typedef struct _FIELD { FIELDTYPE type; LONG v; } FIELD;
 #define FFILL(n)     { F_FILL,  (n) }
 #define FEND         { F_END,   0 }
 
-static void PutFields(STREAM *s, const GOCA_CTX *c, const FIELD *pf)
+static void PutFields(STREAM *s, const GPS *c, const FIELD *pf)
 {
     LONG i;
 
@@ -499,7 +501,7 @@ static void PutFields(STREAM *s, const GOCA_CTX *c, const FIELD *pf)
 }
 
 /* One order from its descriptors: 1-byte, 2-byte, long or extended format */
-static void PutOrderFields(STREAM *s, const GOCA_CTX *c, UCHAR uchCode,
+static void PutOrderFields(STREAM *s, const GPS *c, UCHAR uchCode,
                            UCHAR uchQual, const FIELD *pf)
 {
     ULONG off;
@@ -810,7 +812,7 @@ static const ORDERDEF g_aOrder[] = {
 /* ======================================================================== */
 
 static STREAM        g_s;
-static GOCA_CTX      g_c;
+static GPS      g_c;
 static char          g_achCase[160];
 
 static const char *CaseName(const char *psz)
@@ -904,8 +906,8 @@ static void TestOrderGeneric(const PROFILE *pp, const ORDERDEF *po)
 /* ======================================================================== */
 
 typedef struct _CASE CASE;
-typedef void (*BUILDER)(STREAM *s, const GOCA_CTX *c, const CASE *pc);
-typedef void (*CHECKER)(const GOCA_CTX *c, LONG rc, const CASE *pc);
+typedef void (*BUILDER)(STREAM *s, const GPS *c, const CASE *pc);
+typedef void (*CHECKER)(const GPS *c, LONG rc, const CASE *pc);
 
 /* One semantic case: a stream, the expected result and the expected state
    of the DC afterwards.  lParams is split by convention:
@@ -940,7 +942,7 @@ typedef struct _ORDERSPEC { UCHAR uchCode; UCHAR uchQual; const FIELD *pf; } ORD
 /* [0] order code, [1] qualifier, [2] zero bytes added inside the declared
    length, [3] bytes cut from the declared length, [4] GNOP1 orders in
    front; pArg = field list of the operands */
-static void BldF(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldF(STREAM *s, const GPS *c, const CASE *pc)
 {
     UCHAR        uchCode = (UCHAR)pc->lParams[0];
     UCHAR        uchQual = (UCHAR)pc->lParams[1];
@@ -971,7 +973,7 @@ static void BldF(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 }
 
 /* pArg = list of orders, each in the format of the running profile */
-static void BldSeq(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldSeq(STREAM *s, const GPS *c, const CASE *pc)
 {
     const ORDERSPEC *p = (const ORDERSPEC *)pc->pArg;
 
@@ -983,7 +985,7 @@ static void BldSeq(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 
 /* push / set / GPOP: [0] push order, [1] set order, [2] = 1 leaves out the
    GPOP; pArg = operands of the push, pArg2 = operands of the set */
-static void BldPP(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldPP(STREAM *s, const GPS *c, const CASE *pc)
 {
     PutOrderFields(s, c, (UCHAR)pc->lParams[0], 0, (const FIELD *)pc->pArg);
     PutOrderFields(s, c, (UCHAR)pc->lParams[1], 0, (const FIELD *)pc->pArg2);
@@ -991,7 +993,7 @@ static void BldPP(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 }
 
 /* one point as a long order: [0] code, [1] x, [2] y, [3] cut, [4] GNOP1 in front */
-static void BldPoint(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldPoint(STREAM *s, const GPS *c, const CASE *pc)
 {
     FIELD af[3];
     ULONG off;
@@ -1009,7 +1011,7 @@ static void BldPoint(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 
 /* fractional part of a cell size: 16-bit value in the byte order of the
    geometric parameters, one byte (high part) in the 1-byte format */
-static void PutFrac(STREAM *s, const GOCA_CTX *c, LONG v)
+static void PutFrac(STREAM *s, const GPS *c, LONG v)
 {
     if (c->coordSize == GOCA_COORD_BYTE) {
         Put8(s, (v >> 8) & 0xFF);
@@ -1023,7 +1025,7 @@ static void PutFrac(STREAM *s, const GOCA_CTX *c, LONG v)
 
 /* GSCC / GSMC: [0] code, [1] width, [2] height, [3] fractions follow,
    [4] FLAGS (-1 = no flags/reserved pair), [8] reserved byte, [9] pad bytes */
-static void BldCell(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldCell(STREAM *s, const GPS *c, const CASE *pc)
 {
     FIELD af[3];
     ULONG off, i;
@@ -1047,7 +1049,7 @@ static void BldCell(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 
 /* GSPRP: [0] code, [1] x, [2] y, [3] FLAGS, [4] reserved byte,
    [8] pad bytes, [9] cut bytes */
-static void BldRefPt(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldRefPt(STREAM *s, const GPS *c, const CASE *pc)
 {
     ULONG off, i;
 
@@ -1063,7 +1065,7 @@ static void BldRefPt(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 
 /* GCHST / GCCHST: [0] code, [1] x, [2] y (given-position form only),
    [3] characters ('A', 'B', ...), [4] cut bytes */
-static void BldStr(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldStr(STREAM *s, const GPS *c, const CASE *pc)
 {
     ULONG off, i;
 
@@ -1079,7 +1081,7 @@ static void BldStr(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 
 /* GRLINE / GCRLINE: [0] code, [1] x, [2] y (GRLINE start point),
    [3] one-byte offsets, [4] GNOP1 in front; pArg = dx, dy values */
-static void BldRel(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldRel(STREAM *s, const GPS *c, const CASE *pc)
 {
     const LONG *al = (const LONG *)pc->pArg;
     ULONG       off, i;
@@ -1096,7 +1098,7 @@ static void BldRel(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 }
 
 /* stack: [0] GPSCP(10,20) orders, [1] GPOP orders, [4] GNOP1 in front */
-static void BldStack(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldStack(STREAM *s, const GPS *c, const CASE *pc)
 {
     static const FIELD af[] = { FC(10), FC(20), FEND };
     ULONG i;
@@ -1112,7 +1114,7 @@ static void BldStack(STREAM *s, const GOCA_CTX *c, const CASE *pc)
    [3] qualifier, [4] reserved byte | zero bytes inside LENGTH << 8 |
    bytes cut from LENGTH << 16.
    The box of the order is (0,0)-(100,50). */
-static void BldCHSTE(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldCHSTE(STREAM *s, const GPS *c, const CASE *pc)
 {
     static FIELD af[8 + 512];
     ULONG off, i;
@@ -1164,7 +1166,7 @@ static void CheckCpUnchanged(const char *pszWhat)
 }
 
 /* accepted: rc and lError are OK and the whole stream was consumed */
-static void CheckOk(const GOCA_CTX *c, LONG rc)
+static void CheckOk(const GPS *c, LONG rc)
 {
     check(rc == GOCA_OK, Fmt("accepted (returns %s)", EcText(rc)));
     check(c->lError == GOCA_OK, Fmt("lError is %s (expected GOCA_OK)", EcText(c->lError)));
@@ -1174,7 +1176,7 @@ static void CheckOk(const GOCA_CTX *c, LONG rc)
 
 /* rejected with rcExpected; [10] error offset and [11] order code of the
    case (-1 = not checked) */
-static void CheckEc(const GOCA_CTX *c, LONG rc, LONG rcExpected, const CASE *pc)
+static void CheckEc(const GPS *c, LONG rc, LONG rcExpected, const CASE *pc)
 {
     check(rc == rcExpected, Fmt("returns %s (expected %s)", EcText(rc), EcText(rcExpected)));
     check(c->lError == rcExpected,
@@ -1290,7 +1292,7 @@ static void ChkLogPoly(MOCKKIND kind, const POINTL *aptl, LONG n, const char *ps
 #endif /* GOCA_TEST_USE_MOCK */
 
 /* rejected before anything reached the DC */
-static void ChkRejected(const GOCA_CTX *c, LONG rc, LONG rcExpected, const CASE *pc)
+static void ChkRejected(const GPS *c, LONG rc, LONG rcExpected, const CASE *pc)
 {
     CheckEc(c, rc, rcExpected, pc);
     CheckCpUnchanged("current position unchanged");
@@ -1303,7 +1305,7 @@ static void ChkRejected(const GOCA_CTX *c, LONG rc, LONG rcExpected, const CASE 
 /* ---- checkers ----------------------------------------------------------- */
 
 /* accepted and completely ignored */
-static void ChkNoop(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkNoop(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -1314,7 +1316,7 @@ static void ChkNoop(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* [5] rc, [10] offset, [11] order: rejected before anything reached the DC */
-static void ChkEc(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkEc(const GPS *c, LONG rc, const CASE *pc)
 {
     ChkRejected(c, rc, pc->lParams[5], pc);
 }
@@ -1384,7 +1386,7 @@ static ULONG PrimMask(LONG lPrim, int iWhich)
 }
 
 /* a two-byte attribute order: [0] code, [5] value or DEFV, [6] rc */
-static void ChkAttr1(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkAttr1(const GPS *c, LONG rc, const CASE *pc)
 {
     LONG  lPrim;
     ULONG flMask;
@@ -1400,7 +1402,7 @@ static void ChkAttr1(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* push / set / GPOP: [0] push order, [5] value restored by GPOP, [6] rc */
-static void ChkAttrPP(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkAttrPP(const GPS *c, LONG rc, const CASE *pc)
 {
     LONG  lPrim;
     ULONG flMask;
@@ -1419,7 +1421,7 @@ static void ChkAttrPP(const GOCA_CTX *c, LONG rc, const CASE *pc)
 /* colour / mix shorthand order: [0] order, or [0] push and [1] set order in
    the push/set/pop form; [5] value or DEFV, [6] rc, [7] = 1: the image
    bundle must be set as well */
-static void ChkColor4(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkColor4(const GPS *c, LONG rc, const CASE *pc)
 {
     UCHAR uchSet   = (UCHAR)(pc->lParams[1] ? pc->lParams[1] : pc->lParams[0]);
     int   iWhich   = 0;
@@ -1450,7 +1452,7 @@ static void ChkColor4(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* GSAP / GPSAP: [5]..[8] P, Q, R, S; [9] rc */
-static void ChkArcParams(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkArcParams(const GPS *c, LONG rc, const CASE *pc)
 {
     ARCPARAMS ap;
     int       fPP = (pc->pfnBuild == BldPP);
@@ -1474,7 +1476,7 @@ static void ChkArcParams(const GOCA_CTX *c, LONG rc, const CASE *pc)
 
 /* GSCC / GSMC: [0] code, or [0] push and [1] set order in the push/set/pop
    form; [5] width and [6] height as FIXED (-2 = the drawing default), [7] rc */
-static void ChkCell(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkCell(const GPS *c, LONG rc, const CASE *pc)
 {
     UCHAR uchCode   = (UCHAR)pc->lParams[0];
     UCHAR uchSet    = (UCHAR)(pc->lParams[1] ? pc->lParams[1] : pc->lParams[0]);
@@ -1512,7 +1514,7 @@ static void ChkCell(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* GSPRP: [0] code, or [0] push and [1] set order; [5],[6] reference point, [7] rc */
-static void ChkRefPt(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkRefPt(const GPS *c, LONG rc, const CASE *pc)
 {
     POINTL pt;
     int    fPP = (pc->pfnBuild == BldPP);
@@ -1534,7 +1536,7 @@ static void ChkRefPt(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* GSFLW: [5] line width as FIXED or DEFV, [6] rc */
-static void ChkWidth(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkWidth(const GPS *c, LONG rc, const CASE *pc)
 {
     int fPP = (pc->pfnBuild == BldPP);
 
@@ -1550,7 +1552,7 @@ static void ChkWidth(const GOCA_CTX *c, LONG rc, const CASE *pc)
 
 /* current position: [5],[6] position afterwards, [7] rc, [8] GreSetCurrentPosition
    calls in the log: 0 = none, 1 = exactly one to [5],[6], -1 = not checked */
-static void ChkCp(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkCp(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[7] != GOCA_OK) { ChkRejected(c, rc, pc->lParams[7], pc); return; }
     CheckOk(c, rc);
@@ -1570,7 +1572,7 @@ static void ChkCp(const GOCA_CTX *c, LONG rc, const CASE *pc)
    checked, [8] GreSetCurrentPosition before it: 0 = none, 1 = one to the
    start point (10,20), 2 = not checked; [9] current position afterwards:
    0 = last point of the call, 1 = unchanged, 2 = the start point (10,20) */
-static void ChkPoly(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkPoly(const GPS *c, LONG rc, const CASE *pc)
 {
 #ifdef GOCA_TEST_USE_MOCK
     static const MOCKKIND aKind[] = { MK_POLYLINE, MK_POLYMARKER, MK_SPLINE, MK_FILLET };
@@ -1601,7 +1603,7 @@ static void ChkPoly(const GOCA_CTX *c, LONG rc, const CASE *pc)
    to (X+W, Y+1) in the bottom-up PM bitmap and the source is the full
    bitmap), 0 = no GreDrawBits (rejected streams and zero-size images);
    [11] 1 = the current position ends at the image origin */
-static void ChkImg(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkImg(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[5] != GOCA_OK) { ChkRejected(c, rc, pc->lParams[5], pc); return; }
     CheckOk(c, rc);
@@ -1656,7 +1658,7 @@ static void ChkImg(const GOCA_CTX *c, LONG rc, const CASE *pc)
    current position afterwards follows AFPC-0008-03 p.92 and is the same
    in every dialect: GCHST changes it to (XPOS,YPOS), GCCHST leaves it
    unchanged (row mode [7] = 1). */
-static void ChkStr(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkStr(const GPS *c, LONG rc, const CASE *pc)
 {
     int fGiven = ((UCHAR)pc->lParams[0] == OCODE_GCHST);
 
@@ -1700,7 +1702,7 @@ static void ChkStr(const GOCA_CTX *c, LONG rc, const CASE *pc)
    1 = unchanged), [9] rc.  The diagonal corner of the encoded box is
    (50,60) in both forms; the first corner is (10,20) in the given form
    and the current position in the other. */
-static void ChkBox(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkBox(const GPS *c, LONG rc, const CASE *pc)
 {
 #ifdef GOCA_TEST_USE_MOCK
     static const MOCKKIND aBox[] = { MK_NONE, MK_BOXBOUND, MK_BOXINT, MK_BOXBOTH };
@@ -1734,7 +1736,7 @@ static void ChkBox(const GOCA_CTX *c, LONG rc, const CASE *pc)
 
 /* GPARC / GCPARC: [5] given-position form, [6] multiplier, [7] start angle,
    [8] sweep angle, [9] rc; the centre is (50,60), the given start point (10,20) */
-static void ChkParc(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkParc(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[9] != GOCA_OK) { ChkRejected(c, rc, pc->lParams[9], pc); return; }
     CheckOk(c, rc);
@@ -1766,7 +1768,7 @@ static void ChkParc(const GOCA_CTX *c, LONG rc, const CASE *pc)
 
 /* GFARC / GCFARC: [5] given-position form, [6] multiplier, [7] rc; the
    given centre is (50,60) */
-static void ChkFarc(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkFarc(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[7] != GOCA_OK) { ChkRejected(c, rc, pc->lParams[7], pc); return; }
     CheckOk(c, rc);
@@ -1790,7 +1792,7 @@ static void ChkFarc(const GOCA_CTX *c, LONG rc, const CASE *pc)
 /* area sequence: [5] rc, [6] GreBeginArea calls, [7] GreEndArea calls,
    [8] flags of the first GreBeginArea (-1 = not checked), [10] offset,
    [11] order */
-static void ChkArea(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkArea(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[5] == GOCA_OK) {
         CheckOk(c, rc);
@@ -1808,7 +1810,7 @@ static void ChkArea(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* any sequence: [5] rc, [10] offset, [11] order */
-static void ChkSeq(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkSeq(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[5] == GOCA_OK)
         CheckOk(c, rc);
@@ -1822,7 +1824,7 @@ static void ChkSeq(const GOCA_CTX *c, LONG rc, const CASE *pc)
    GreOutlinePath).  The parser returns EC-0001 today, so the rows fail as
    "not-implemented" until the handlers land.  [0] mock kind, [5] path id,
    [6] options. */
-static void ChkPath(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkPath(const GPS *c, LONG rc, const CASE *pc)
 {
     CheckOk(c, rc);
     CheckCpUnchanged("current position unchanged");
@@ -1849,7 +1851,7 @@ static void ChkPath(const GOCA_CTX *c, LONG rc, const CASE *pc)
 /* stack: [4] GNOP1 in front, [5] rc, [6] depth afterwards.  EC-0005 is
    reported at the 65th push, which starts after 64 GPSCP orders of
    (2 + 2 * coordinate size) bytes. */
-static void ChkStack(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkStack(const GPS *c, LONG rc, const CASE *pc)
 {
     if (pc->lParams[5] == GOCA_OK) {
         CheckOk(c, rc);
@@ -1868,7 +1870,7 @@ static void ChkStack(const GOCA_CTX *c, LONG rc, const CASE *pc)
 /* GCHSTE / GCCHSTE: [1] characters, [3] qualifier, [5] GreCharStringPos
    calls, [6] clip rectangle passed, [7] GreBoxBoundary call, [8] GreSetCurrent-
    Position calls, [9] rc */
-static void ChkCHSTE(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkCHSTE(const GPS *c, LONG rc, const CASE *pc)
 {
 #ifdef GOCA_TEST_USE_MOCK
     const MOCKCALL *m;
@@ -2179,7 +2181,7 @@ static const FIELD  f_pt02[]   = { FC(10), FC(20), FC(50), FC(60), FEND };   /* 
 
 /* Builds the stream of the ORDERDEF entry with the name of the case - the
    well-formed operands of the order, encoded in the format of the profile. */
-static void BldOrder(STREAM *s, const GOCA_CTX *c, const CASE *pc)
+static void BldOrder(STREAM *s, const GPS *c, const CASE *pc)
 {
     int i;
 
@@ -2193,7 +2195,7 @@ static void BldOrder(STREAM *s, const GOCA_CTX *c, const CASE *pc)
 
 /* GSIA: the primitive and the mask come from the order operands:
    [5] primitive, [6] mask */
-static void ChkSIA(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkSIA(const GPS *c, LONG rc, const CASE *pc)
 {
     CheckOk(c, rc);
 #ifdef GOCA_TEST_USE_MOCK
@@ -2208,7 +2210,7 @@ static void ChkSIA(const GOCA_CTX *c, LONG rc, const CASE *pc)
 /* GPSIA: push and set one individual attribute: [5] primitive, [6] mask;
    the stream carries no GPOP, so the expected setattr writes are the push
    save and the set (n = 2) */
-static void ChkSIAPP(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkSIAPP(const GPS *c, LONG rc, const CASE *pc)
 {
     CheckOk(c, rc);
 #ifdef GOCA_TEST_USE_MOCK
@@ -2219,7 +2221,7 @@ static void ChkSIAPP(const GOCA_CTX *c, LONG rc, const CASE *pc)
 
 /* arc by three points: exactly one partial-arc call; the centre and the
    angles are the handler's derivation, the row pins the DDI choice */
-static void ChkArcOnce(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkArcOnce(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -2231,7 +2233,7 @@ static void ChkArcOnce(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* escape: one GreEscape with the order ident: [5] ident */
-static void ChkEscape(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkEscape(const GPS *c, LONG rc, const CASE *pc)
 {
     ULONG i;
     int   n = 0;
@@ -2250,7 +2252,7 @@ static void ChkEscape(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* sharp fillet: exactly one GrePolyFilletSharp */
-static void ChkFillets(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkFillets(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -2261,7 +2263,7 @@ static void ChkFillets(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* character string move at the CP: exactly one GreCharString */
-static void ChkCharStr1(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkCharStr1(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -2272,7 +2274,7 @@ static void ChkCharStr1(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* character string move at a given position: exactly one GreCharStringPos */
-static void ChkCharStrPos1(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkCharStrPos1(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -2287,7 +2289,7 @@ static void ChkCharStrPos1(const GOCA_CTX *c, LONG rc, const CASE *pc)
    is never correct for an allocated code.  This is the semantic case of
    every order whose handler is not written yet; it is upgraded to a real
    semantic case when the handler lands. */
-static void ChkAllocated(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkAllocated(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -2299,7 +2301,7 @@ static void ChkAllocated(const GOCA_CTX *c, LONG rc, const CASE *pc)
    ShortTarget of the order code; the value itself is not compared here
    (angle and shear are POINTL bundle fields, the stroke width rides the
    bundle as well) */
-static void ChkAttrSet(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkAttrSet(const GPS *c, LONG rc, const CASE *pc)
 {
     LONG  lPrim;
     ULONG flMask;
@@ -2316,7 +2318,7 @@ static void ChkAttrSet(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* push / set / GPOP without a value comparison (POINTL bundle fields) */
-static void ChkAttrPPNV(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkAttrPPNV(const GPS *c, LONG rc, const CASE *pc)
 {
     LONG  lPrim;
     ULONG flMask;
@@ -2332,7 +2334,7 @@ static void ChkAttrPPNV(const GOCA_CTX *c, LONG rc, const CASE *pc)
 }
 
 /* figure close: no operands, exactly one GreCloseFigure */
-static void ChkFig(const GOCA_CTX *c, LONG rc, const CASE *pc)
+static void ChkFig(const GPS *c, LONG rc, const CASE *pc)
 {
     (void)pc;
     CheckOk(c, rc);
@@ -2900,7 +2902,7 @@ static void TestHelpers(void)
     static const BYTE abM32LE[] = { 0x00, 0x40, 0x01, 0x00 };  /* 1.25, FIXED, little-endian */
     static const BYTE abM32BE[] = { 0x00, 0x01, 0x40, 0x00 };
     const USHORT usProbe = 0x0102;
-    GOCA_CTX  c;
+    GPS  c;
     int       fHostBE = (*(const BYTE *)&usProbe == 0x01);
 
     g_pszCase    = "HELPERS";

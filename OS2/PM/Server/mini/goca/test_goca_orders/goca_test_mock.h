@@ -10,6 +10,7 @@
  *   - the five attribute bundles, each attribute carrying a "drawing
  *     default" bit that GreGetAttributes reports,
  *   - the arc parameters and the area state,
+ *   - DosAllocMem / DosFreeMem for the GCHSTE adx array.
  *
  * The model follows the PM Reference where the parser tests need it:
  * GpiPolyLine, GpiPolyMarker, GpiPolySpline and GpiPolyFillet draw from the
