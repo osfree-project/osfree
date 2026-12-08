@@ -147,22 +147,21 @@ typedef struct _DENPARAMS
     ULONG ulHDC;         /*!< Device context handle. */
 } DENPARAMS, *PDENPARAMS;
 
-/*!
-   @brief GRE transform matrix (XFORM).
 
-   Layout matches the OS/2 GRE XFORM structure used by
-   GreGetModelXform / GreSetModelXform. 9 elements: fxM11..lM33.
+/*!
+@brief GRE transform matrix (XFORM).
+Layout per IBM PMDDI.H: six two-dimensional elements M11, M12, M21,
+M22, M41, M42. The linear part is FIXED (16.16); the translation
+components lM41 and lM42 are LONG.
+@see EDM2, "GreSetModelXform" / "GreGetModelXform".
 */
 typedef struct _XFORM {
     FIXED fxM11;
     FIXED fxM12;
-    LONG  lM13;
     FIXED fxM21;
     FIXED fxM22;
-    LONG  lM23;
-    LONG  lM31;
-    LONG  lM32;
-    LONG  lM33;
+    LONG  lM41;
+    LONG  lM42;
 } XFORM, *PXFORM;
 
 /* ======================================================================== */
@@ -292,6 +291,14 @@ typedef struct _SCANDATA
    ULONG      c;
    RECTL      rclBound;
 } SCANDATA, *PSCANDATA;
+
+   /* SetRandomXform */
+   
+   #define SX_UNITY                        0L
+   #define SX_CAT_AFTER                    1L
+   #define SX_CAT_BEFORE                   2L
+   #define SX_OVERWRITE                    3L
+
    
 #endif  /* INCL_DDIMISC */
 

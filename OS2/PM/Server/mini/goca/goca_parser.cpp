@@ -442,6 +442,19 @@ static LONG GocaPop(GPS *c)
             rc = GocaGreError(c);
         }
         break;
+    case GOCA_STACK_MODELXFORM: {
+        XFORM xf;
+        xf.fxM11 = e->u.xformModel.fxM11;
+        xf.fxM12 = e->u.xformModel.fxM12;
+        xf.fxM21 = e->u.xformModel.fxM21;
+        xf.fxM22 = e->u.xformModel.fxM22;
+        xf.lM41  = e->u.xformModel.lM41;
+        xf.lM42  = e->u.xformModel.lM42;
+        if (!GreSetModelXform(c->hdc, &xf, SX_OVERWRITE)) {
+            rc = GocaGreError(c);
+        }
+        break;
+        }
     }
 
     GocaCallResult("rc=%ld (kind=%u depth=%u)",
@@ -1995,6 +2008,45 @@ static LONG GocaPushPickId(GPS *c)
 }
 
 /*!
+@brief Push the current model transform onto the Segment Call Stack.
+Reads the six two-dimensional elements with GreGetModelXform and stores
+them in a GOCA_STACK_MODELXFORM entry so that one GPOP restores them.
+Called only by GPSTM (Push and Set Model Transform).
+@param [in] c  GOCA context.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK                State pushed.
+@retval GOCA_EC_STACK_OVERFLOW Stack depth exceeds GOCA_STACK_DEPTH.
+*/
+static LONG GocaPushModelXform(GPS *c)
+{
+    GOCA_STACK_ENTRY *e;
+    XFORM xf;
+
+    GocaCallEnter("c=%p", c);
+
+    e = GocaStackPush(c);
+    if (!e) {
+        GOCA_RETURN_ERROR(GOCA_EC_STACK_OVERFLOW);
+    }
+
+    if (!GreGetModelXform(c->hdc, &xf)) {
+        c->uStackDepth--;
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    e->uchKind = GOCA_STACK_MODELXFORM;
+    e->u.xformModel.fxM11 = xf.fxM11;
+    e->u.xformModel.fxM12 = xf.fxM12;
+    e->u.xformModel.fxM21 = xf.fxM21;
+    e->u.xformModel.fxM22 = xf.fxM22;
+    e->u.xformModel.lM41  = xf.lM41;
+    e->u.xformModel.lM42  = xf.lM42;
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
 @brief Push the current viewing window onto the Segment Call Stack.
 Saves the current viewing limits (GreGetViewingLimits) in a
 GOCA_STACK_VIEWWINDOW entry so that a subsequent GPOP restores them.
@@ -2237,6 +2289,7 @@ static GOCA_SEGMENT *GocaFindSegment(GPS *c, ULONG id)
 static LONG GocaSaveCallFrame(GPS *c, GOCA_CALL_FRAME *pFrame)
 {
     LONG lDefs;
+    XFORM xf;
 
     memset(pFrame, 0, sizeof(*pFrame));
 
@@ -2249,6 +2302,17 @@ static LONG GocaSaveCallFrame(GPS *c, GOCA_CALL_FRAME *pFrame)
     if (!GreGetArcParameters(c->hdc, &pFrame->apSavedArcParams)) {
         return GocaGreError(c);
     }
+
+    /* Save model transform */
+    if (!GreGetModelXform(c->hdc, &xf)) {
+        return GocaGreError(c);
+    }
+    pFrame->xformSavedModel.fxM11 = xf.fxM11;
+    pFrame->xformSavedModel.fxM12 = xf.fxM12;
+    pFrame->xformSavedModel.fxM21 = xf.fxM21;
+    pFrame->xformSavedModel.fxM22 = xf.fxM22;
+    pFrame->xformSavedModel.lM41  = xf.lM41;
+    pFrame->xformSavedModel.lM42  = xf.lM42;
 
     /* Save pick identifier (kept in the parser context, not in the DC) */
     pFrame->lSavedPickId = c->lPickId;
@@ -2288,6 +2352,7 @@ static LONG GocaSaveCallFrame(GPS *c, GOCA_CALL_FRAME *pFrame)
     return GOCA_OK;
 }
 
+
 /*!
  * @brief Restore DC state from a call-frame entry.
  *
@@ -2303,6 +2368,8 @@ static LONG GocaSaveCallFrame(GPS *c, GOCA_CALL_FRAME *pFrame)
  */
 static LONG GocaRestoreCallFrame(GPS *c, const GOCA_CALL_FRAME *pFrame)
 {
+    XFORM xf;
+
     /* Restore position */
     if (!GreSetCurrentPosition(c->hdc, &pFrame->ptlSavedPosition)) {
         return GocaGreError(c);
@@ -2310,6 +2377,17 @@ static LONG GocaRestoreCallFrame(GPS *c, const GOCA_CALL_FRAME *pFrame)
 
     /* Restore arc parameters */
     if (!GreSetArcParameters(c->hdc, &pFrame->apSavedArcParams)) {
+        return GocaGreError(c);
+    }
+
+    /* Restore model transform */
+    xf.fxM11 = pFrame->xformSavedModel.fxM11;
+    xf.fxM12 = pFrame->xformSavedModel.fxM12;
+    xf.fxM21 = pFrame->xformSavedModel.fxM21;
+    xf.fxM22 = pFrame->xformSavedModel.fxM22;
+    xf.lM41  = pFrame->xformSavedModel.lM41;
+    xf.lM42  = pFrame->xformSavedModel.lM42;
+    if (!GreSetModelXform(c->hdc, &xf, SX_OVERWRITE)) {
         return GocaGreError(c);
     }
 
@@ -2814,6 +2892,126 @@ static LONG DoSetIndividualAttribute(GPS *c, const BYTE *p)
               (unsigned)bDefault, (unsigned)bSpecial, (unsigned)usMask);
 
     GreSetAttributes(c->hdc, ulPrim, flDefs, usMask, pbun);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
+@brief GSTM (0x24) / GPSTM (0x64) Set Model Transform.
+Layout per os2tk45 pmgpi and pmord.h (ORDERS_GSTM / ORDERL_GSTM):
+(len, res, flags, mask, mx[n])
+res must be zero. flags bits 0-5 (0xFC) are reserved and must be zero;
+bits 6-7 (0x03) carry CM, the matrix control: B'00' unity, B'01'
+concatenate after, B'10' concatenate before, B'11' overwrite. The CM
+values coincide with SX_UNITY, SX_CAT_AFTER, SX_CAT_BEFORE and
+SX_OVERWRITE, so CM is passed to GreSetModelXform unchanged.
+mask is a 16-bit load mask, high byte first, one bit per matrix element
+in row-major order M11 (0x8000) through M44 (0x0001). mx[] holds one
+GROSOL value per set bit, in that order; n is the number of set bits and
+LEN is 4 + n * coordSize.
+The six two-dimensional elements M11, M12, M21, M22, M41 and M42 map to
+the XFORM fields of the same name; the linear part is converted to
+FIXED with MAKEFIXED(v, 0) and the translation is passed as LONG. The
+remaining ten elements address three-dimensional components that have
+no counterpart in the two-dimensional XFORM: they are consumed from the
+stream and discarded. Elements absent from mask retain their current
+value, so the order modifies the current transform as stated in the
+os2tk45 Remarks.
+@param [in] c  GOCA context.
+@param [in] p  Pointer to the order.
+@return GOCA_OK or an exception code.
+@retval GOCA_OK                    Order processed.
+@retval GOCA_EC_INVALID_LENGTH     Operand length inconsistent with mask.
+@retval GOCA_EC_RESERVED_NOT_ZERO  Reserved byte or flag bits non-zero.
+@see os2tk45 pmgpi, "Set Model Transform (GSTM) Order".
+@see EDM2, "GreSetModelXform" / "GreGetModelXform".
+*/
+static LONG DoSetModelTransform(GPS *c, const BYTE *p)
+{
+    UCHAR  uchRes, fbFlags;
+    USHORT fsMask, usBit;
+    ULONG  len, nValues, off, i;
+    LONG   flOptions;
+    LONG   alValue[6];
+    BOOL   abPresent[6];
+    XFORM  xf;
+
+    GocaCallEnter("p=%p", p);
+
+    len = p[1];
+    if (len < 4u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    uchRes  = p[2];
+    fbFlags = p[3];
+    if (uchRes != 0 || (fbFlags & 0xFCu) != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* MASK: GBIT16, high byte first */
+    fsMask = GocaGetU16(p + 4);
+
+    nValues = 0;
+    for (i = 0; i < 16u; i++) {
+        if (fsMask & (USHORT)(0x8000u >> i)) {
+            nValues++;
+        }
+    }
+    if (len != 4u + nValues * (ULONG)c->coordSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    /* Current transform is the base for elements absent from MASK */
+    if (!GreGetModelXform(c->hdc, &xf)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    for (i = 0; i < 6u; i++) {
+        abPresent[i] = FALSE;
+        alValue[i]   = 0;
+    }
+
+    /* MX: one GROSOL per set bit, M11 first */
+    off = 6;
+    for (i = 0; i < 16u; i++) {
+        LONG lVal;
+        usBit = (USHORT)(0x8000u >> i);
+        if (!(fsMask & usBit)) {
+            continue;
+        }
+        lVal = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+        switch (usBit) {
+        case GSTM_M11: alValue[0] = lVal; abPresent[0] = TRUE; break;
+        case GSTM_M12: alValue[1] = lVal; abPresent[1] = TRUE; break;
+        case GSTM_M21: alValue[2] = lVal; abPresent[2] = TRUE; break;
+        case GSTM_M22: alValue[3] = lVal; abPresent[3] = TRUE; break;
+        case GSTM_M41: alValue[4] = lVal; abPresent[4] = TRUE; break;
+        case GSTM_M42: alValue[5] = lVal; abPresent[5] = TRUE; break;
+        default:
+            /* No two-dimensional counterpart: consumed and discarded */
+            break;
+        }
+    }
+
+    if (abPresent[0]) xf.fxM11 = MAKEFIXED(alValue[0], 0);
+    if (abPresent[1]) xf.fxM12 = MAKEFIXED(alValue[1], 0);
+    if (abPresent[2]) xf.fxM21 = MAKEFIXED(alValue[2], 0);
+    if (abPresent[3]) xf.fxM22 = MAKEFIXED(alValue[3], 0);
+    if (abPresent[4]) xf.lM41  = alValue[4];
+    if (abPresent[5]) xf.lM42  = alValue[5];
+
+    /* CM occupies the two low bits and equals SX_* */
+    flOptions = (LONG)(fbFlags & 0x03u);
+
+    GocaTrace("[GOCA]   GSTM: mask=%04X cm=%ld n=%lu\n",
+              (unsigned)fsMask, (long)flOptions, (unsigned long)nValues);
+
+    if (!GreSetModelXform(c->hdc, &xf, flOptions)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
 
     GocaCallResult("GOCA_OK");
     return GOCA_OK;
@@ -3618,6 +3816,14 @@ LONG GocaParseStream(GPS *c)
                 rc = DoSetViewingWindow(c, p);
                 break;
 
+            case OCODE_GPSTM:
+                rc = GocaPushModelXform(c);
+                if (rc != GOCA_OK) break;
+                /* fall through */
+            case OCODE_GSTM:
+                rc = DoSetModelTransform(c, p);
+                break;
+
             case OCODE_GPSPIK:
                 rc = GocaPushPickId(c);
                 if (rc != GOCA_OK) break;
@@ -4104,8 +4310,10 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GSIA:     return "GSIA";
         case OCODE_GPSIA:    return "GPSIA";
         case OCODE_GSCE:     return "GSCE";
-        case OCODE_GSVW:    return "GSVW";
-        case OCODE_GPSVW:   return "GPSVW";
+        case OCODE_GSVW:     return "GSVW";
+        case OCODE_GPSVW:    return "GPSVW";
+        case OCODE_GSTM:     return "GSTM";
+        case OCODE_GPSTM:    return "GPSTM";
         case OCODE_GSCBE:    return "GSCBE";
         case OCODE_GPSCBE:   return "GPSCBE";
         case OCODE_GCALLS:   return "GCALLS";

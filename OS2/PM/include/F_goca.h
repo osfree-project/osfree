@@ -39,6 +39,21 @@ Exceeding the limit raises GOCA_EC_STACK_OVERFLOW.
 #define GOCA_STACK_ARCPARAMS  2   /*!< Arc parameters.                          */
 #define GOCA_STACK_VIEWWINDOW 3   /*!< Viewing window (clip limits).            */
 #define GOCA_STACK_PICKID  4
+#define GOCA_STACK_MODELXFORM 5   /*!< Model transform (six 2-D elements).      */
+
+/*!
+@brief Saved model transform: the six two-dimensional matrix elements.
+Mirrors the GRE XFORM layout without pulling pmddi.h into this header,
+so F_goca.h stays independent of the DDI include order.
+*/
+typedef struct _GOCA_XFORM6 {
+    FIXED fxM11;   /*!< M11, FIXED 16.16. */
+    FIXED fxM12;   /*!< M12, FIXED 16.16. */
+    FIXED fxM21;   /*!< M21, FIXED 16.16. */
+    FIXED fxM22;   /*!< M22, FIXED 16.16. */
+    LONG  lM41;    /*!< M41, translation X. */
+    LONG  lM42;    /*!< M42, translation Y. */
+} GOCA_XFORM6;
 
 /*!
  * @brief One attribute-stack entry.
@@ -74,6 +89,7 @@ typedef struct _GOCA_STACK_ENTRY {
         ARCPARAMS ap;          /*!< Saved arc parameters.       */
         LONG lPickId;
         RECTL     rclViewWindow;   /*!< Saved viewing window.       */
+        GOCA_XFORM6 xformModel;    /*!< Saved model transform.      */
     } u;
 } GOCA_STACK_ENTRY;
 
@@ -143,6 +159,7 @@ typedef struct _GOCA_CALL_FRAME {
     GOCA_COORD_ENDIAN coordEndianSaved;  /*!< Geometric parameter byte order.  */
     ULONG             uStackDepthSaved;  /*!< Attribute stack depth.           */
     BOOL              bInImageSaved;     /*!< Image bracket state.             */
+    GOCA_XFORM6       xformSavedModel;   /*!< Model transform across the call. */
 } GOCA_CALL_FRAME;
 
 /*!
