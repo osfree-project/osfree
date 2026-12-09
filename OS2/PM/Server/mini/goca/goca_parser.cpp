@@ -3134,6 +3134,155 @@ static LONG DoSetViewingWindow(GPS *c, const BYTE *p)
     return GOCA_OK;
 }
 
+/*!
+ * @brief GSTV (0x31) Set Viewing Transform.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h (ORDERS_GSTM / ORDERL_GSTM):
+ * (len, res, flags, mask, mx[n])
+ *
+ * res must be zero. flags bits 0-4 (0xF8) are RES1 and bits 6-7 (0x03)
+ * are RES2, both must be zero; bit 5 (0x04) carries CONTROL:
+ * B'0' concatenates before the drawing default viewing transform,
+ * B'1' concatenates before the current viewing transform.
+ *
+ * mask is a 16-bit load mask, high byte first, one bit per matrix
+ * element in row-major order M11 (0x8000) through M44 (0x0001).
+ * mx[] holds one value per set bit in that order; n is the number of
+ * set bits and LEN is 4 + n * multiplierSize, where multiplierSize is
+ * 4 for GOCA_COORD_LONG and 2 otherwise. Confirmed against a captured
+ * GSTV pair: LONG LEN=0x1C with MASK=0xCC0C and M11=M22=0x00020000,
+ * SHORT LEN=0x10 with the same mask and M11=M22=0x0200, both encoding
+ * a uniform scale of 2.
+ *
+ * The values are fixed-point, not integers, and are read with
+ * GocaGetMult: FIXED 16.16 for LONG, FIXED88 8.8 otherwise, in
+ * coordEndian byte order. The six two-dimensional elements M11, M12,
+ * M21, M22, M41 and M42 map to the XFORM fields of the same name; the
+ * remaining ten address three-dimensional components with no
+ * counterpart in the two-dimensional XFORM and are consumed from the
+ * stream and discarded. Elements absent from mask retain their
+ * current value.
+ *
+ * The drawing default viewing transform is identity, reset at the
+ * start of every drawn segment and at the end of a root segment.
+ * Concatenating before identity yields the supplied matrix itself, so
+ * CONTROL B'0' maps to SX_OVERWRITE and B'1' to SX_CAT_BEFORE.
+ *
+ * A viewing transform order stored in a called segment would destroy
+ * the transform pipeline and is ignored, so this handler returns
+ * GOCA_OK without touching the DC when c->uCallDepth is non-zero.
+ *
+ * GSTV has no Push-and-Set form: 0x31 + 0x40 = 0x71 is GESEG.
+ *
+ * @param [in] c  GOCA context.
+ * @param [in] p  Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                    Order processed, or ignored inside a call.
+ * @retval GOCA_EC_INVALID_LENGTH     Operand length inconsistent with mask.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO  Reserved byte or flag bits non-zero.
+ * @see os2tk45 pmgpi, "Set Viewing Transform (GSTV) Order".
+ * @see EDM2, "GreSetGlobalViewingXform" / "GreGetGlobalViewingXform".
+ */
+static LONG DoSetViewingTransform(GPS *c, const BYTE *p)
+{
+    UCHAR  uchRes, fbFlags;
+    USHORT fsMask, usBit;
+    ULONG  len, nValues, off, i, multSize;
+    LONG   flOptions;
+    FIXED  afxValue[6];
+    BOOL   abPresent[6];
+    XFORM  xf;
+
+    GocaCallEnter("p=%p", p);
+
+    /* A viewing transform order in a called segment is ignored. */
+    if (c->uCallDepth != 0) {
+        GocaCallResult("GOCA_OK (ignored in called segment)");
+        return GOCA_OK;
+    }
+
+    len = p[1];
+    if (len < 4u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    uchRes  = p[2];
+    fbFlags = p[3];
+    if (uchRes != 0 || (fbFlags & 0xFBu) != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* MASK: GBIT16, high byte first */
+    fsMask = GocaGetU16(p + 4);
+
+    nValues = 0;
+    for (i = 0; i < 16u; i++) {
+        if (fsMask & (USHORT)(0x8000u >> i)) {
+            nValues++;
+        }
+    }
+
+    multSize = (c->coordSize == GOCA_COORD_LONG) ? 4u : 2u;
+    if (len != 4u + nValues * multSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    /* Current transform is the base for elements absent from MASK */
+    if (!GreGetGlobalViewingXform(c->hdc, &xf)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    for (i = 0; i < 6u; i++) {
+        abPresent[i] = FALSE;
+        afxValue[i]  = 0;
+    }
+
+    /* MX: one fixed-point value per set bit, M11 first */
+    off = 6;
+    for (i = 0; i < 16u; i++) {
+        FIXED fxVal;
+        usBit = (USHORT)(0x8000u >> i);
+        if (!(fsMask & usBit)) {
+            continue;
+        }
+        fxVal = GocaGetMult(c, p + off);
+        off  += multSize;
+        switch (usBit) {
+        case GSTM_M11: afxValue[0] = fxVal; abPresent[0] = TRUE; break;
+        case GSTM_M12: afxValue[1] = fxVal; abPresent[1] = TRUE; break;
+        case GSTM_M21: afxValue[2] = fxVal; abPresent[2] = TRUE; break;
+        case GSTM_M22: afxValue[3] = fxVal; abPresent[3] = TRUE; break;
+        case GSTM_M41: afxValue[4] = fxVal; abPresent[4] = TRUE; break;
+        case GSTM_M42: afxValue[5] = fxVal; abPresent[5] = TRUE; break;
+        default:
+            /* No two-dimensional counterpart: consumed and discarded */
+            break;
+        }
+    }
+
+    if (abPresent[0]) xf.fxM11 = afxValue[0];
+    if (abPresent[1]) xf.fxM12 = afxValue[1];
+    if (abPresent[2]) xf.fxM21 = afxValue[2];
+    if (abPresent[3]) xf.fxM22 = afxValue[3];
+    if (abPresent[4]) xf.lM41  = (LONG)FIXEDINT(afxValue[4]);
+    if (abPresent[5]) xf.lM42  = (LONG)FIXEDINT(afxValue[5]);
+
+    /* CONTROL B'0': before the identity drawing default = overwrite.
+       CONTROL B'1': before the current viewing transform. */
+    flOptions = (fbFlags & 0x04u) ? SX_CAT_BEFORE : SX_OVERWRITE;
+
+    GocaTrace("[GOCA]   GSTV: mask=%04X control=%u flOpt=%ld n=%lu\n",
+              (unsigned)fsMask, (unsigned)((fbFlags & 0x04u) != 0),
+              (long)flOptions, (unsigned long)nValues);
+
+    if (!GreSetGlobalViewingXform(c->hdc, &xf, flOptions)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
 /* ======================================================================== */
 /*  Initialisation                                                          */
 /* ======================================================================== */
@@ -3827,6 +3976,10 @@ LONG GocaParseStream(GPS *c)
                 rc = DoSetModelTransform(c, p);
                 break;
 
+            case OCODE_GSTV:
+                rc = DoSetViewingTransform(c, p);
+                break;
+
             case OCODE_GPSPIK:
                 rc = GocaPushPickId(c);
                 if (rc != GOCA_OK) break;
@@ -4322,6 +4475,7 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GCALLS:   return "GCALLS";
         case OCODE_GSBCOL:   return "GSBCOL";
         case OCODE_GPSBCOL:  return "GPSBCOL";
+        case OCODE_GSTV:    return "GSTV";
     default:            return "?";
     }
 }
