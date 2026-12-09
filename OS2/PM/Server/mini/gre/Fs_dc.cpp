@@ -1,5 +1,5 @@
-﻿#include "Fs_dc.hpp"
-#include "F_debug.h"
+#include "gre.hpp"
+#include "Fs_dc.hpp"
 #include <string.h>
 
 /*!
@@ -76,8 +76,8 @@ BOOL Fs_Dc::Init(ULONG iHdc, ULONG iHwnd, ULONG iHab,
     m_Area.Init();   m_Area.SetPath(&m_Path);
     m_Arc.Init();    m_Arc.SetPath(&m_Path);
     m_Line.Init();   m_Line.SetPath(&m_Path); m_Line.SetHdc(iHdc);
-    m_polygon.SetPath(&m_path);
-    m_polygon.SetHdc(hdc);
+    m_polygon.SetPath(&m_Path);
+    m_polygon.SetHdc(iHdc);
     m_Palette.Init();
 
     m_pSaveStack  = NULL;
@@ -215,6 +215,7 @@ LONG Fs_Dc::RectVisible(const RECTL &rc) const
     orig.AddRect(nr);
     Fs_Region rem = orig;
     rem.SubtractRegion(m_dcRgn);
+
     if (rem.IsEmpty()) return RVIS_VISIBLE;
     if (rem.Count() == orig.Count() &&
         memcmp(rem.Data(), orig.Data(), rem.Count() * sizeof(RECTL)) == 0)
@@ -804,9 +805,9 @@ int Fs_DcList::CountActive()
  * @retval GPI_OK    All requested suboperations succeeded.
  * @retval GPI_ERROR At least one mandatory Gre hook returned failure.
  */
-static ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
+ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
                                     ULONG xOrg, ULONG yOrg,
-                                    ULONG prclBounds, ULONG flFlags,
+                                    const RECTL * prclBounds, ULONG flFlags,
                                     ULONG pInstance, ULONG fnCode)
 {
     int  ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
@@ -882,7 +883,7 @@ static ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
  * @return GPI_OK unconditionally.
  * @retval GPI_OK Notification accepted.
  */
-static ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
+ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
                                              ULONG cRect, ULONG idClipPath,
                                              ULONG pInstance, ULONG fnCode)
 {
@@ -1004,7 +1005,7 @@ static ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
  * any application process."
  *
  */
-static HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
+HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
                                     PSZ   pszToken, LONG lCount,
                                     PDEVOPENDATA pdop, PVOID pInstance,
                                     ULONG fnCode)
@@ -1087,7 +1088,7 @@ static HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
  * the DC."
  *
  */
-static BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode)
+BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] GreCloseDC(hdc=%lu, fn=0x%lx)",
@@ -1097,4 +1098,23 @@ static BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode)
     ok = DestroyDc(hdc);
     F_DbgCtxExitf(ctx, "%s", (ok ? "TRUE" : "FALSE"));
     return ok;
+}
+
+ULONG __cdecl SetDCOwner(ULONG hdc, ULONG newOwner,
+                                       ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] GreSetDCOwner(hdc=%lu, owner=%lu, fn=0x%lx)",
+                             (unsigned long)hdc, (unsigned long)newOwner,
+                             (unsigned long)fnCode);
+    Fs_Dc *pDc;
+    (void)pInstance;
+    pDc = g_greDcs.Find(hdc);
+    if (!pDc) {
+        F_DbgCtxExitf(ctx, "GPI_ERROR (no DC)");
+        return (ULONG)GPI_ERROR;
+    }
+    pDc->SetHab(newOwner);
+    F_DbgCtxExitf(ctx, "GPI_OK");
+    return (ULONG)GPI_OK;
 }

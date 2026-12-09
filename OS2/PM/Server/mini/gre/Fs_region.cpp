@@ -20,6 +20,22 @@ Fs_Region::Fs_Region(const RECTL &r)
 { AddRect(r); }
 
 /*!
+ * @brief Construct a region as a deep copy of another region.
+ * @param [in] other  Source region.
+ * @return Nothing (constructor).
+ * @retval (void)  No return value.
+ *
+ * @note The copy is independent: its own DosAllocMem buffer, its own
+ *       rectangle array.  The clip-selected flag is NOT copied — the
+ *       copy starts with m_bClipSelected == FALSE, matching Clone().
+ */
+Fs_Region::Fs_Region(const Fs_Region &other)
+    : m_pRects(NULL), m_ulCount(0), m_ulAlloc(0), m_bClipSelected(FALSE)
+{
+    AddRegion(other);
+}
+
+/*!
  * @brief Destroy the region and release its storage.
  * @return Nothing (destructor).
  * @retval (void)  No return value.
@@ -601,7 +617,7 @@ Fs_Region *Fs_Region::Clone() const
  * is selected into the DC as a clip region."
  *
  */
-static LONG __cdecl GetRegionBox(HDC hdc, HRGN hrgn,
+LONG __cdecl GetRegionBox(HDC hdc, HRGN hrgn,
                                          PRECTL prclRect, PVOID pInstance,
                                          ULONG lFunction)
 {
@@ -675,7 +691,7 @@ static LONG __cdecl GetRegionBox(HDC hdc, HRGN hrgn,
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl GetRegionRects(HDC hdc, HRGN hrgn,
+BOOL __cdecl GetRegionRects(HDC hdc, HRGN hrgn,
                                           PRECTL prclBoundRect, PRGNRECT pControl,
                                           PRECTL parclRect, PVOID pInstance,
                                           ULONG lFunction)
@@ -731,7 +747,7 @@ static BOOL __cdecl GetRegionRects(HDC hdc, HRGN hrgn,
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl OffsetRegion(HDC hdc, HRGN hrgn, PPOINTL pdpt,
+BOOL __cdecl OffsetRegion(HDC hdc, HRGN hrgn, PPOINTL pdpt,
                                          PVOID pInstance, ULONG lFunction)
 {
     Fs_Region *pRgn = Fs_Region::FromHandle(hrgn);
@@ -785,7 +801,7 @@ static BOOL __cdecl OffsetRegion(HDC hdc, HRGN hrgn, PPOINTL pdpt,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl PtInRegion(HDC hdc, HRGN hrgn, PPOINTL pptl,
+LONG __cdecl PtInRegion(HDC hdc, HRGN hrgn, PPOINTL pptl,
                                        PVOID pInstance, ULONG lFunction)
 {
     Fs_Region *pRgn = Fs_Region::FromHandle(hrgn);
@@ -849,7 +865,7 @@ static LONG __cdecl PtInRegion(HDC hdc, HRGN hrgn, PPOINTL pptl,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl RectInRegion(HDC hdc, HRGN hrgn,
+LONG __cdecl RectInRegion(HDC hdc, HRGN hrgn,
                                          PRECTL prclRect, PVOID pInstance,
                                          ULONG lFunction)
 {
@@ -906,7 +922,7 @@ static LONG __cdecl RectInRegion(HDC hdc, HRGN hrgn,
  * Programming Reference for further explanation.
  *
  */
-static HRGN __cdecl CreateRectRegion(HDC hdc, PRECTL paRegion,
+HRGN __cdecl CreateRectRegion(HDC hdc, PRECTL paRegion,
                                               LONG cRect, PVOID pInstance,
                                               ULONG lFunction)
 {
@@ -953,7 +969,7 @@ static HRGN __cdecl CreateRectRegion(HDC hdc, PRECTL paRegion,
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl DestroyRegion(HDC hdc, HRGN hrgn,
+BOOL __cdecl DestroyRegion(HDC hdc, HRGN hrgn,
                                           PVOID pInstance, ULONG lFunction)
 {
     Fs_Region *pRgn = Fs_Region::FromHandle(hrgn);
@@ -984,7 +1000,7 @@ static BOOL __cdecl DestroyRegion(HDC hdc, HRGN hrgn,
  *       - PMERR_INV_COORDINATE
  *       - PMERR_INV_RECT
  */
-static BOOL __cdecl SetRectRegion(HDC hdc, HRGN hrgn,
+BOOL __cdecl SetRectRegion(HDC hdc, HRGN hrgn,
                                           PRECTL paRegion, LONG cRect,
                                           PVOID pInstance, ULONG lFunction)
 {
@@ -1050,7 +1066,7 @@ static BOOL __cdecl SetRectRegion(HDC hdc, HRGN hrgn,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl CombineRegion(HDC hdc, HRGN hrgnDst,
+LONG __cdecl CombineRegion(HDC hdc, HRGN hrgnDst,
                                           HRGN hrgnSrc1, HRGN hrgnSrc2,
                                           LONG cmdMode, PVOID pInstance,
                                           ULONG lFunction)
@@ -1127,7 +1143,7 @@ static LONG __cdecl CombineRegion(HDC hdc, HRGN hrgnDst,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl CombineRectRegion(HDC hdc, HRGN hrgnDst,
+LONG __cdecl CombineRectRegion(HDC hdc, HRGN hrgnDst,
                                               PRECTL prclRect, HRGN hrgnSrc,
                                               LONG cmdMode, PVOID pInstance,
                                               ULONG lFunction)
@@ -1204,7 +1220,7 @@ static LONG __cdecl CombineRectRegion(HDC hdc, HRGN hrgnDst,
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl CombineShortLineRegion(HDC hdc, HRGN hrgn,
+BOOL __cdecl CombineShortLineRegion(HDC hdc, HRGN hrgn,
                                                    PSCANDATA psl,
                                                    PVOID pInstance, ULONG lFunction)
 {
@@ -1252,7 +1268,7 @@ static BOOL __cdecl CombineShortLineRegion(HDC hdc, HRGN hrgn,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl EqualRegion(HDC hdc, HRGN hrgn1, HRGN hrgn2,
+LONG __cdecl EqualRegion(HDC hdc, HRGN hrgn1, HRGN hrgn2,
                                         PVOID pInstance, ULONG lFunction)
 {
     Fs_Region *p1 = Fs_Region::FromHandle(hrgn1);
@@ -1317,7 +1333,7 @@ static LONG __cdecl EqualRegion(HDC hdc, HRGN hrgn1, HRGN hrgn2,
  * function. Such drivers hook only the function to return an error code."
  *
  */
-static LONG __cdecl PaintRegion(HDC hdc, HRGN hrgn,
+LONG __cdecl PaintRegion(HDC hdc, HRGN hrgn,
                                         PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -1341,7 +1357,7 @@ static LONG __cdecl PaintRegion(HDC hdc, HRGN hrgn,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static ULONG __cdecl SetRegionOwner(ULONG hdc, ULONG hrgn, ULONG lOwner,
+ULONG __cdecl SetRegionOwner(ULONG hdc, ULONG hrgn, ULONG lOwner,
                                            ULONG pInstance, ULONG lFunction)
 {
     Fs_Region *pRgn = Fs_Region::FromHandle((HRGN)hrgn);
@@ -1363,7 +1379,7 @@ static ULONG __cdecl SetRegionOwner(ULONG hdc, ULONG hrgn, ULONG lOwner,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static ULONG __cdecl FrameRegion(ULONG hdc, ULONG hrgn,
+ULONG __cdecl FrameRegion(ULONG hdc, ULONG hrgn,
                                         ULONG pszl, ULONG pInstance,
                                         ULONG lFunction)
 {

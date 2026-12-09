@@ -57,4 +57,3 @@ GRE_DRV_4 (DeviceSetPointer)
  */
 GRE_DRV_4 (SetColorCursor)
 
-#endif

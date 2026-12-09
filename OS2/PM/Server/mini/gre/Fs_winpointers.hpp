@@ -14,7 +14,7 @@
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static LONG __cdecl DeviceSetPointer(HDC a, PHWSETPTRIN b, PVOID pInstance, ULONG lFunction);
+LONG __cdecl DeviceSetPointer(HDC a, PHWSETPTRIN b, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreSetColorCursor — set the bitmaps that define a color cursor.
@@ -56,6 +56,6 @@ static LONG __cdecl DeviceSetPointer(HDC a, PHWSETPTRIN b, PVOID pInstance, ULON
  * pointer definition to that identified by pPointerInfo."
  *
  */
-static BOOL __cdecl SetColorCursor(HDC a, PPOINTERINFO b, PVOID pInstance, ULONG lFunction);
+BOOL __cdecl SetColorCursor(HDC a, PPOINTERINFO b, PVOID pInstance, ULONG lFunction);
 
 #endif

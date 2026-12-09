@@ -1,72 +1,223 @@
-1. plan
-  Check all mandatory function
-  Check all display mandatory functions
-  Check all hardcopy mandatory function
-  Check specific mandatory function (like mandatory except/if or similar)
-  Check return type and args type-castings
-  if (!pDc) return GPI_ERROR not required for most cases, but for chained functions better to check
-  Review mandatory functions based on https://cyberkinetica.homeunix.net/os2tk45/ddk_pdrref/
-BOXPARAMS and BOXDATA is same structure.
+```
+GRE mini-server Ч чеклист
+=========================
+
+1. MANDATORY
+-----------
+[ ] Hardcopy mandatory Ч завести g_mandatoryHardcopySlots[] по
+    образцу g_mandatoryDisplaySlots[], подключить к LoadGre2Sdl.
+    —ейчас провер€ютс€ только общие и display-слоты.
+[ ] PolyShortLine (0x401B) Ч сейчас провер€етс€ безусловно через
+    g_mandatorySlots[]. ѕо EDM2 об€зателен, кроме драйверов,
+    хукающих PolyLine (0x19) и все симулируемые Arcxxx
+    (0x02Ц0x06). ”словие в LoadGre2Sdl не реализовано.
+[ ] PolyScanline (0x401C) Ч то же. ѕо EDM2 не об€зателен, если
+    драйвер хукает DrawRLE (0x58), EndArea (0x47), FillPath (0x4B).
+[ ] —верить полный mandatory-список с PDRREF (cyberkinetica).
 
 
-## ѕлан работ по `gre.cpp` / диспетчеризации GRE
+2. ѕ≈–¬џ… Ё“јѕ Ч ƒ»—ѕ≈“„≈–џ ¬ Fs_*
+----------------------------------
 
-### 1. ќб€зательные (mandatory) слоты Ч завершить
+2.1 Fs_arc.cpp / Fs_arc.hpp
+[ ] ¬ .hpp закомментированы SetArcParameters, QueryArcParameters,
+    m_arcParms. ¬ .cpp они активны: конструктор вызывает
+    memset(&m_arcParms), GetArcParameters вызывает
+    QueryArcParameters, SetArcParameters определЄн. –асхождение
+    > compile error. –азкомментировать в .hpp.
+[ ] Fs_Arc::Arc Ч аппроксимаци€ двум€ отрезками (документировано
+    @warning). –еализовать трЄхточечную дугу.
 
-- [x] ƒобавить проверку `g_mandatoryDisplaySlots` в `LoadGre2Sdl` (сделано в предыдущем шаге).
-- [ ] –еализовать условную проверку дл€ двух исключений, отмеченных `@todo` в шапке `g_mandatorySlots`:
-  - `NGrePolyShortLine` (0x401B) Ч об€зателен, **кроме** драйверов, которые хукают `GrePolyLine` и все симулируемые `GreArcxxx`.
-  - `NGrePolyScanline` (0x401C) Ч об€зателен, **кроме** драйверов, которые хукают `GreDrawRLE`, `GreEndArea`, `GreFillPath`.
-- [ ] —верить полный список mandatory (общие + display + hardcopy) с `PDRREF` (cyberkinetica), как указано в `notes.txt`.
-- [ ] «авести `g_mandatoryHardcopySlots[]` по образцу display-массива и подключить его к проверке (сейчас hardcopy-ветки нет).
+2.2 Fs_line.cpp / Fs_line.hpp
+[ ] PolyLine (0x19) Ч TODO, тело пустое. –еализовать по EDM2:
+    отрисовка ломаной, клиппинг через GreDrawLinesInPath при
+    сложном клипе.
 
-### 2. Ѕитые/недореализованные слоты в `g_tblDriver`
+2.3 Fs_winpointers.cpp / Fs_winpointers.hpp
+[ ] .cpp завершаетс€ #endif без парного #if Ч убрать.
+[ ] DeviceSetPointer: в .hpp static LONG __cdecl с PHWSETPTRIN,
+    в .cpp Ч GRE_DRV_4 (ULONG-сигнатура). ќба static > duplicate
+    definition. —вести к одной сигнатуре.
+[ ] SetColorCursor: в .hpp static BOOL __cdecl с PPOINTERINFO,
+    в .cpp Ч GRE_DRV_4. “о же.
+[ ] DeviceSetPointer Ч EDM2-страница не найдена. «адокументировать
+    отсутствие или найти PDRREF-запись.
 
-- [ ] `GreDrvDrawRLE` (0x58) Ч используетс€ в инициализаторе, но определение в файле отсутствует. ѕроверить наличие в подключаемых заголовках; если нет Ч добавить `GRE_DRV_N` с корректной арностью.
-- [ ] `GreDrvClipPathCurves` (0x7D) Ч помечен как real, но игнорирует `pPath`/`pPipeline` и возвращает `pDc ? TRUE : FALSE`. Ћибо реализовать по PDRREF, либо €вно оформить как заглушку.
-- [ ] `GreDrvCombineShortLineRegion` (0x67) Ч по предыдущему анализу всегда возвращает `RGN_ERROR`. ”точнить контракт и реализовать/задокументировать.
-- [ ] `GreDrvRegionSelectBitmap` (0x7F) Ч игнорирует `hbm`. ”точнить по PDRREF, нужен ли параметр.
-- [ ] `GreDrvDeviceCreatePalette` (0xD5) Ч игнорирует `hpal`. ”точнить контракт.
+2.4 Fs_dc.cpp / Fs_dc.hpp
+[ ] Fs_Dc::Init: m_polygon.SetPath(&m_path) Ч нет члена m_path,
+    должно быть &m_Path.
+[ ] Fs_Dc::Init: m_polygon.SetHdc(hdc) Ч нет параметра hdc,
+    должно быть iHdc.
+[ ] Fs_Dc::Init: перед m_polygon.SetPath/SetHdc нет
+    m_polygon.Init().
+[ ] Fs_Dc::Shutdown: нет m_polygon.Shutdown().
+[ ] SetupDC dispatcher: pDc->SetupDC(..., prclBounds, ...) Ч
+    prclBounds типизирован ULONG, метод ждЄт const RECTL *.
+    Ќужен cast.
+[ ] SetupDC dispatcher вызывает GreDeviceSetDCOrigin и
+    GreNotifyClipChange (макросы из pmddi.h) Ч Fs_dc.cpp не
+    подключает pmddi.h.
+[ ] SetupDC dispatcher: Fs_Dc::NotifyClipChange не вызываетс€
+    из одноимЄнного диспетчера (тот только логирует). ћетод
+    класса мЄртв.
+[ ] OpenDC, CloseDC, SetupDC используют g_greDcs, g_bDriverLoaded,
+    LoadGre2Sdl, NewDc, DestroyDc Ч все static в gre.cpp,
+    Fs_dc.cpp их не видит. Ћибо сн€ть static и подключить gre.hpp,
+    либо вернуть эти три диспетчера в gre.cpp.
 
-### 3. Ќесогласованность имЄн
+2.5 Fs_region.cpp / Fs_region.hpp
+[ ] GetRegionRects: тело использует prclBound, параметр
+    называетс€ prclBoundRect. Compile error.
+[ ] SetRectRegion: докблок (prcl, lMode) не совпадает с
+    сигнатурой (paRegion, cRect). ”точнить контракт по EDM2.
+[ ] CombineShortLineRegion (0x67) Ч всегда RGN_ERROR.
+    –еализовать OR SCANDATA в регион.
+[ ] PaintRegion (0x69) Ч не заливает, возвращает GPI_OK.
+    –еализовать или пометить @warning stub.
+[ ] FrameRegion (0x6B) Ч не обрамл€ет, возвращает GPI_OK.
+    “о же.
+[ ] SetRegionOwner (0x6A) Ч не сохран€ет owner (пол€ нет),
+    всегда TRUE. –еализовать после по€влени€ реестра.
+[ ] ¬ .hpp нет forward decl дл€ CombineShortLineRegion,
+    EqualRegion, PaintRegion, SetRegionOwner, FrameRegion.
+    ¬ .cpp они static > gre.cpp их не видит. ƒобавить
+    объ€влени€.
+[ ] PaintRegion, FrameRegion вызывают g_greDcs.Find(hdc) Ч
+    Fs_region.cpp не видит g_greDcs. ѕодключить gre.hpp.
 
-- [x] ¬ `g_tblDriver` часть слотов ссылаетс€ на Ђголыеї имена (`Arc`, `Bitblt`, `PolySpline`, `PolygonSet`, `GetRegionBox`, Е) Ч проверить, что все они определены (в этом файле или в подключаемых заголовках) и имеют arity, совпадающую с `Gre32EntryN`.
-- [x] `GreSetColorCursor` (0x32) Ч единственный вызов с префиксом `Gre`, а не `GreDrv`/стаб. ”бедитьс€, что это осознанно.
+2.6 Fs_polygon.cpp / Fs_polygon.hpp
+[ ] PolygonSet, DrawRLE вызывают g_greDcs.Find(hdc) Ч
+    Fs_polygon.cpp не видит g_greDcs. ѕодключить gre.hpp.
+[ ] DrawRLE (0x58) Ч decoding в SCANDATA не реализован,
+    возвращает GPI_OK. ѕометить @warning или реализовать.
 
-### 4. ¬нутренн€€ таблица `g_tblInternal`
+2.7 Fs_bitmaps.cpp / Fs_bitmaps.hpp
+[ ] ѕосле GRE_DRV_9 (DrawBits); стоит лишн€€ `;`.
+[ ] ¬ .hpp возвращаемые типы LONG/INT/BOOL не совпадают с ULONG
+    из GRE_DRV_N. ѕривести к ULONG (стиль, не ABI).
+[ ] .hpp не подключает pmddi.h / Fs_Dc.hpp Ч полагаетс€ на
+    пор€док включени€ через gre.hpp. «афиксировать €вно.
+[ ] Bitblt (0x26) Ч GreDrv-stub (GPI_ERROR), а по EDM2
+    ЂNo simulated, Must hookї Ч драйвер об€зан переопределить.
+    GRE-stub дл€ заполнени€ таблицы; ок.
+[ ] SaveScreenBits (0x2C), RestoreScreenBits (0x2D),
+    DeviceSetCursor (0x2F) Ч GreDrv-stub, display-mandatory
+    (драйвер об€зан). ќк как stub.
 
-- [ ] —лоты `0x29`, `0x2A` Ч сейчас безым€нно забиты `GreIntGetHandleStub`. ѕо PDRREF определить реальные NGre и завести именованные стабы.
-- [ ] —лоты `0x4AЦ0x4F` Ч аналогично, после `0x49 GreQueryDefaultPaletteInfo`.
-- [ ] `0x6C`, `0x6D` Ч уточнить назначение.
-- [ ] ’вост `0x6F..0xFF` Ч заменить единый `GreIntGetHandleStub` на €вные `/* reserved */` либо на `NULL` с трактовкой в `GetHandler`.
-- [ ] Filler `GreIntGetHandleStub` объ€влен с arity 4; при вызове из `Gre32Entry5..10` `fnCode` попадЄт не в тот формальный параметр Ч развести на `GRE_STUB_N` по фактической арности либо сделать variadic-обЄртку.
+2.8 Fs_palette.cpp / Fs_palette.hpp
+[ ] DeviceCreatePalette (0xD5) игнорирует hpal (HDEVPAL).
+    ”честь при реализации св€зки с logical palette.
 
-### 5. ћЄртвый код и мелкие баги
+2.9 Fs_xformstate.cpp / Fs_xformstate.hpp
+[ ] Multiply: dst.lM41 = a.lM41 * b.fxM11 + a.lM42 * b.fxM21
+    + b.lM41. —лагаемые (LONG x FIXED) дают 16 дробных бит,
+    b.lM41 Ч целое. Ќужно ((LONG)a.lM41 * b.fxM11 +
+    (LONG)a.lM42 * b.fxM21) >> 16 + b.lM41. јналогично lM42.
+    “о же в BuildTransform.
 
-- [ ] `GetHandler`: убрать `if (!(fnCode & 0x0200UL) && slot >= MAXTABLEENTRIES) return NULL;` Ч при `MAXTABLEENTRIES == 256` и `slot = fnCode & 0xFF` условие всегда ложно.
-- [ ] `Gre32Entry2`: не подставл€ет `pInstance` (нет проверки `fnCode & 0x4000`). ѕока безопасно (нет arity-2 драйверных функций), но зафиксировать это комментарием или добавить assert при загрузке драйвера.
-- [ ] `NewDc`: жЄсткие `640x480x32` в `g_greDcs.Create(...)` Ч заменить на параметры, получаемые от драйвера/системы.
-- [ ] –азнобой возвратов при `!pDc`: где `FALSE`, где `GPI_ERROR`, где `RGN_ERROR`, где `0UL`. —огласно `notes.txt` Ч привести драйверные функции к `GPI_ERROR`.
+2.10 Fs_polygon.cpp / Fs_region.cpp / Fs_dc.cpp Ч включени€
+[ ] ¬се три используют g_greDcs; ни один не подключает gre.hpp.
+[ ] Fs_dc.cpp дополнительно нужен pmddi.h (макросы
+    GreDeviceSetDCOrigin, GreNotifyClipChange).
 
-### 6. “ипы и приведение
 
-- [ ] —верить типы возврата в диспетчерах (`BOOL`/`LONG`/`ULONG`) с прототипами `GreDrv*` и с `PFN_GREn`. –асхождени€ (`return (ULONG)FALSE` из `BOOL`-функции и т.п.) Ч привести к единому виду.
-- [ ] ѕроверить, что все `GRE_DRV_N` / `GRE_STUB_N` имеют N, равное числу фактических аргументов (до `fnCode`) Ч расхождение = порча стека при вызове через `PFN_GREn`.
+3. ¬“ќ–ќ… Ё“јѕ Ч LINKAGE
+------------------------
+[ ] —н€ть static с объ€влений и определений всех диспетчеров
+    в Fs_*.hpp / Fs_*.cpp. —ейчас gre.cpp берЄт их адреса через
+    (PFN)Name в g_tblDriver / g_tblInternal > internal linkage
+    не даЄт адрес из другого TU > undefined reference.
+[ ] —н€ть static с g_greDcs, g_bDriverLoaded, LoadGre2Sdl,
+    NewDc, DestroyDc в gre.cpp; объ€вить в gre.hpp.
+[ ] —обрать, устранить undefined reference.
 
-### 7. ƒокументаци€
 
-- [ ] ƒл€ каждой real-функции добавить Doxygen-блок по образцу `gre_arcs.cpp` (`@brief`, `@param`, `@return`, `@retval`, `@par EDM2 Reference`, `@par Support`, `@par Possible Errors`, `@par Remarks`).
-- [ ] ƒл€ заглушек Ч единый маркер `(stub)` в `@brief` и €вное указание возврата `GPI_ERROR`.
-- [ ] ќтметить в шапке `gre.cpp`, что `g_mandatoryDisplaySlots` теперь используетс€, и где ставить guard дл€ non-display драйверов.
+4. “–≈“»… Ё“јѕ Ч gre.cpp
+-------------------------
+[ ] GreIntGetHandleStub Ч GRE_STUB_4, используетс€ на слотах
+    с arity до 10. fnCode попадЄт не в тот формальный параметр.
+    –азвести по GRE_STUB_N.
+[ ] Gre32Entry2 Ч не провер€ет 0x4000 и не подставл€ет pInstance.
+    ѕока нет arity-2 драйверных функций; либо добавить проверку,
+    либо документировать в шапке.
+[ ] NewDc Ч жЄсткие 640x480x32 в g_greDcs.Create. «аменить на
+    параметры от драйвера/системы.
+[ ] «адокументировать в шапке gre.cpp: MAXTABLEENTRIES < 256,
+    g_tblInternal = GRE_DISPATCH_SIZE (256). SelectTable
+    возвращает таблицы разной длины; GetHandler это учитывает.
+[ ] —верить каждое bare-им€ в g_tblDriver с объ€влением в
+    gre.hpp и определением в Fs_*.cpp. “аблица
+    slot|name|declared|defined|file.
+[ ] —вести if (!pDc) return ... к единому GPI_ERROR дл€
+    драйверных функций (сейчас FALSE / GPI_ERROR / RGN_ERROR /
+    0UL в разных местах).
+[ ] —верить arity всех GRE_DRV_N / GRE_STUB_N с числом параметров
+    макросов в pmddim.h. –асхождение = порча стека.
 
-### 8. —труктурна€ унификаци€ (из `notes.txt`)
 
-- [ ] ѕроверить и унифицировать `BOXPARAMS` и `BOXDATA` Ч по `notes.txt` это одна и та же структура.
+5. „≈“¬®–“џ… Ё“јѕ Ч PALETTE
+----------------------------
+јрхитектурный блокер. 10 palette-manager функций
+(g_tblInternal 0x40Ц0x49) Ч stub; реализаци€ невозможна без:
 
-### ѕриоритет
+[ ] PALETTEINFO layout из pmddi.h (пол€, выравнивание, флаги
+    PC_RESERVED / PC_EXPLICIT / PC_NOCOLLAPSE).
+[ ] ћакросы всех 10 функций (сейчас известен только
+    GreCreatePalette).
+[ ] —пецификаци€ logical > device: какие пол€ PALETTEINFO уход€т
+    в GreDeviceCreatePalette (0xD5); кто аллоцирует HDEVPAL;
+    пор€док вызовов Create > Select > DeviceCreate.
+[ ] –ешение по QueryDefaultPaletteInfo (источник данных).
+[ ]  ласс Fs_LogicalPalette (PALETTEINFO-хранилище + HAB +
+    HDEVPAL).
+[ ]  ласс Fs_PaletteList (HPAL-реестр по образцу Fs_DcList:
+    слоты, mutex, монотонный m_ulNextHpal, SetHab/GetHab,
+    DestroyByHab).
 
-1. ѕ.1 (исключени€ mandatory), ѕ.2 (`GreDrvDrawRLE`), ѕ.5 (`GetHandler`, `NewDc`) Ч блокируют корректную загрузку драйвера.
-2. ѕ.4 (filler + именованные стабы) Ч блокирует отладку внутренних вызовов.
-3. ѕ.6 (arity) Ч потенциальна€ порча стека.
-4. ѕ.3, ѕ.5 (возвраты), ѕ.8 Ч чистота и консистентность.
-5. ѕ.7 (Doxygen) Ч по мере готовности кода.
+Fs_Palette Ч device palette (одна на DC), а 10 palette-manager
+функций работают с logical (HPAL-keyed, без HDC). ’ранение в
+Fs_Palette некорректно.
+
+
+6. ѕя“џ… Ё“јѕ Ч —“јЅџ ¬ gre.cpp / Fs_*
+---------------------------------------
+[ ] OpenScreenChangeArea (0x12), GetScreenChangeArea (0x13),
+    CloseScreenChangeArea (0x14) Ч GreDrv-stub.
+[ ] SetCurrentPosition (0x18) Ч GreDrv-stub.
+[ ] GetScreenBits (0x1D), SetScreenBits (0x1E) Ч GreDrv-stub.
+[ ] GetPel (0x27), SetPel (0x28), ImageData (0x29) Ч GreDrv-stub.
+[ ] CharRect (0x3B), CharStr (0x3C), ScrollRect (0x3D),
+    UpdateCursor (0x3E) Ч GreDrv-stub.
+[ ] Clip1DPath (0x52), DrawRawPath (0x53), DrawCookedPath (0x54),
+    PathToRegion (0x57), ConvertPath (0x97) Ч GreDrv-stub.
+[ ] DeviceGetAttributes (0x9D) Е GetVisRects (0xDE) Ч ~50 функций
+    GreDrv-stub (attributes, fonts, color, escape, vis rects).
+[ ] GreDrvClipPathCurves (0x7D) Ч игнорирует pPath/pPipeline,
+    возвращает pDc ? TRUE : FALSE. –еализовать или @warning.
+[ ] DevicePolygonSet (0x59), Polygon3d (0x5C) Ч EDM2-страницы
+    не найдены. –еализовать или задокументировать.
+[ ] Oval (0x0D), CookWholePath (0x0E), CookPathCurves (0x0F),
+    BoxExclusive (0x10), RenderPath (0x11) Ч EDM2-страницы
+    не найдены.
+[ ] DrawRLE (0x58) Ч см. 2.6.
+[ ] CombineShortLineRegion (0x67), PaintRegion (0x69),
+    FrameRegion (0x6B), SetRegionOwner (0x6A) Ч см. 2.5.
+
+
+7. Ў≈—“ќ… Ё“јѕ Ч ƒќ ”ћ≈Ќ“ј÷»я
+------------------------------
+[ ] gre.cpp Ч Doxygen дл€ OpenDC, CloseDC, SetupDC,
+    NotifyClipChange, GreInt*, real-функций GreDrv* по образцу
+    gre_arcs.cpp.
+[ ] Fs_winpointers Ч докблоки привести к текущим сигнатурам.
+[ ] Fs_region Ч PaintRegion, FrameRegion, SetRegionOwner,
+    CombineShortLineRegion: @warning о неполной реализации
+    (до реализации).
+
+
+8. ”Ќ»‘» ј÷»я
+-------------
+[ ] BOXPARAMS и BOXDATA Ч сверить, одна ли структура. ѕроверить
+    BOXDATA-функции (BoxInterior, BoxBoundary, BoxBoth) на
+    согласованность типов.
+```

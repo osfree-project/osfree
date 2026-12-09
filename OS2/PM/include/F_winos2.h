@@ -2179,6 +2179,18 @@ typedef struct _SWP {
     ULONG ulReserved2;
 } SWP, *PSWP;
 
+#ifdef INCL_WINPOINTERS
+typedef struct _POINTERINFO {
+    ULONG   fPointer;
+    LONG    xHotspot;
+    LONG    yHotspot;
+    HBITMAP hbmPointer;
+    HBITMAP hbmColor;
+    HBITMAP hbmMiniPointer;
+    HBITMAP hbmMiniColor;
+} POINTERINFO, *PPOINTERINFO;
+#endif
+
 #ifdef __cplusplus
   }
 #endif

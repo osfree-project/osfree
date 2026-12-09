@@ -60,7 +60,7 @@
  * Programming Reference for further explanation.
  *
  */
-static INT __cdecl CharString(HDC a, LONG b, PCH c, PVOID pInstance, ULONG lFunction);
+INT __cdecl CharString(HDC a, LONG b, PCH c, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreCharStringPos — draw a character string at a position.
@@ -176,7 +176,7 @@ static INT __cdecl CharString(HDC a, LONG b, PCH c, PVOID pInstance, ULONG lFunc
  * Programming Reference for further explanation.
  *
  */
-static INT __cdecl CharStringPos(HDC a, PPOINTL b, PRECTL c, ULONG d, LONG e, PCH f, PLONG g, PCSP_INFO h, PVOID pInstance, ULONG lFunction);
+INT __cdecl CharStringPos(HDC a, PPOINTL b, PRECTL c, ULONG d, LONG e, PCH f, PLONG g, PCSP_INFO h, PVOID pInstance, ULONG lFunction);
 
 
 /**
@@ -192,7 +192,7 @@ static INT __cdecl CharStringPos(HDC a, PPOINTL b, PRECTL c, ULONG d, LONG e, PC
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static LONG __cdecl QueryCharOutline(HDC a, ULONG b, PBYTE c, ULONG d, ULONG e, PVOID pInstance, ULONG lFunction);
+LONG __cdecl QueryCharOutline(HDC a, ULONG b, PBYTE c, ULONG d, ULONG e, PVOID pInstance, ULONG lFunction);
 
 /**
  * @brief
@@ -207,7 +207,7 @@ static LONG __cdecl QueryCharOutline(HDC a, ULONG b, PBYTE c, ULONG d, ULONG e, 
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static BOOL __cdecl QueryCharMetricsTable(HDC a, ULONG b, ULONG c, PCHARMETRICS d, ULONG e, ULONG f, PVOID pInstance, ULONG lFunction);
+BOOL __cdecl QueryCharMetricsTable(HDC a, ULONG b, ULONG c, PCHARMETRICS d, ULONG e, ULONG f, PVOID pInstance, ULONG lFunction);
 
 /**
  * @brief
@@ -222,7 +222,7 @@ static BOOL __cdecl QueryCharMetricsTable(HDC a, ULONG b, ULONG c, PCHARMETRICS 
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static LONG __cdecl RealizeString(HDC a, ULONG b, ULONG c, ULONG d, ULONG e, ULONG f, PVOID pInstance, ULONG lFunction);
+LONG __cdecl RealizeString(HDC a, ULONG b, ULONG c, ULONG d, ULONG e, ULONG f, PVOID pInstance, ULONG lFunction);
 
 /**
  * @brief
@@ -237,8 +237,8 @@ static LONG __cdecl RealizeString(HDC a, ULONG b, ULONG c, ULONG d, ULONG e, ULO
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static ULONG __cdecl QueryTabbedTextExtent(ULONG a, ULONG b, ULONG c, ULONG d , ULONG e, PVOID pInstance, ULONG lFunction);
+ULONG __cdecl QueryTabbedTextExtent(ULONG a, ULONG b, ULONG c, ULONG d , ULONG e, PVOID pInstance, ULONG lFunction);
 
-static ULONG __cdecl TabbedCharStringAt(ULONG a, PPOINTL b, PRECTL c, ULONG d, ULONG e, PCH f, PLONG g, PULONG h, PVOID pInstance, ULONG lFunction);
+ULONG __cdecl TabbedCharStringAt(ULONG a, PPOINTL b, PRECTL c, ULONG d, ULONG e, PCH f, PLONG g, PULONG h, PVOID pInstance, ULONG lFunction);
 
 #endif

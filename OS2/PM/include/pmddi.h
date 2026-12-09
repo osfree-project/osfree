@@ -239,6 +239,8 @@ typedef ULONG (DDI_CALLCONV *PFN_OS2_PM_DRV_ENABLE)(ULONG subfunc,
 
 #ifdef INCL_DDIMISC
 
+#define NCC_CLEANDC              0x0002L  /* clear DC dirty bit */
+
 /* EndArea Cancel Option */
    
 #define EA_DRAW                         0x00000000L
@@ -426,16 +428,6 @@ typedef struct _HWSETPTRIN {
   ULONG      ulHeight;    /*  Pointer height in pels. */
   POINTL     ptlHotspot;  /*  Pointer to hot spot coordinate. */
 } HWSETPTRIN, * PHWSETPTRIN;
-
-typedef struct _POINTERINFO {
-  ULONG       fPointer;        /*  Bit-map size indicator. */
-  LONG        xHotSpot;        /*  X-coordinate of action point. */
-  LONG        yHotSpot;        /*  Y-coordinate of action point. */
-  HBITMAP     hbmPointer;      /*  Bit-map handle of pointer. */
-  HBITMAP     hbmColor;        /*  Bit-map handle of color bit map. */
-  HBITMAP     hbmMiniPointer;  /*  Bit-map handle of a pointer to a mini bit map. */
-  HBITMAP     hbmMiniColor;    /*  Bit-map handle of mini color bit map. */
-} POINTERINFO, * PPOINTERINFO;
 
 #ifdef INCL_GRE_STRINGS
 

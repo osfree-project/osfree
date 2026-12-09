@@ -101,7 +101,7 @@
  *
  *
  */
-static LONG __cdecl DrawBits(HDC a, PBYTE b, PBITMAPINFO2 c, LONG d, PPOINTL e, LONG f, ULONG g, PVOID pInstance, ULONG lFunction);
+LONG __cdecl DrawBits(HDC a, PBYTE b, PBITMAPINFO2 c, LONG d, PPOINTL e, LONG f, ULONG g, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreBitblt — perform a bit-block transfer.
@@ -255,7 +255,7 @@ static LONG __cdecl DrawBits(HDC a, PBYTE b, PBITMAPINFO2 c, LONG d, PPOINTL e, 
  * done."
  *
  */
-static INT __cdecl Bitblt(HDC a, HDC b, LONG c, PBITBLTPARAMETERS d, LONG e, ULONG f, PBITBLTATTRS g, PVOID pInstance, ULONG lFunction);
+INT __cdecl Bitblt(HDC a, HDC b, LONG c, PBITBLTPARAMETERS d, LONG e, ULONG f, PBITBLTATTRS g, PVOID pInstance, ULONG lFunction);
 
 /**
  * @brief
@@ -270,7 +270,7 @@ static INT __cdecl Bitblt(HDC a, HDC b, LONG c, PBITBLTPARAMETERS d, LONG e, ULO
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static INT __cdecl ScanLR(HDC a, PPOINTL b, LONG c, LONG d, PLONG e, PLONG f, PVOID pInstance, ULONG lFunction);
+INT __cdecl ScanLR(HDC a, PPOINTL b, LONG c, LONG d, PLONG e, PLONG f, PVOID pInstance, ULONG lFunction);
 
 /**
  * @brief
@@ -285,7 +285,7 @@ static INT __cdecl ScanLR(HDC a, PPOINTL b, LONG c, LONG d, PLONG e, PLONG f, PV
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static INT __cdecl FloodFill(HDC a, LONG b, LONG c, PVOID pInstance, ULONG lFunction);
+INT __cdecl FloodFill(HDC a, LONG b, LONG c, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreSaveScreenBits — save a rectangle of screen bits.
@@ -327,7 +327,7 @@ static INT __cdecl FloodFill(HDC a, LONG b, LONG c, PVOID pInstance, ULONG lFunc
  * Programming Reference for further explanation.
  *
  */
-static ULONG __cdecl SaveScreenBits(HDC a, PRECTL b, PVOID pInstance, ULONG lFunction);
+ULONG __cdecl SaveScreenBits(HDC a, PRECTL b, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreRestoreScreenBits — restore saved screen bits.
@@ -432,7 +432,7 @@ static ULONG __cdecl SaveScreenBits(HDC a, PRECTL b, PVOID pInstance, ULONG lFun
  * "Clipping is done on the restored bits, as necessary."
  *
  */
-static BOOL __cdecl RestoreScreenBits(HDC a, LHANDLE b, PRECTL c, ULONG d, PVOID pInstance, ULONG lFunction);
+BOOL __cdecl RestoreScreenBits(HDC a, LHANDLE b, PRECTL c, ULONG d, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreDeviceSetCursor — set the cursor bitmap.
@@ -481,6 +481,6 @@ static BOOL __cdecl RestoreScreenBits(HDC a, LHANDLE b, PRECTL c, ULONG d, PVOID
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl DeviceSetCursor(HDC a, PPOINTL b, HBITMAP c, PVOID pInstance, ULONG lFunction);
+BOOL __cdecl DeviceSetCursor(HDC a, PPOINTL b, HBITMAP c, PVOID pInstance, ULONG lFunction);
 
 #endif

@@ -597,3 +597,229 @@ BOOL Fs_XformState::RestoreXformData(ULONG ulSize, const BYTE *pBuffer)
     memcpy(&m_bViewingLimitsSet, p, sizeof(BOOL));
     return TRUE;
 }
+
+/* ======================================================================== */
+/*  Transform dispatchers (real)                                          */
+/* ======================================================================== */
+
+ULONG __cdecl GetPageUnits(ULONG hdc, ULONG pExtent,
+                                         ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)GPI_ERROR;
+    return (ULONG)pDc->GetXform().GetPageUnits((SIZEL *)pExtent);
+}
+
+ULONG __cdecl SetPageUnits(ULONG hdc, ULONG ulUnits,
+                                         ULONG lWidth, ULONG lHeight,
+                                         ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetPageUnits(ulUnits,
+                                                (LONG)lWidth, (LONG)lHeight);
+}
+
+ULONG __cdecl GetModelXform(ULONG hdc, ULONG paXform,
+                                          ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().GetModelXform((XFORM *)paXform);
+}
+
+ULONG __cdecl SetModelXform(ULONG hdc, ULONG paXform,
+                                          ULONG flOptions, ULONG pInstance,
+                                          ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetModelXform((const XFORM *)paXform,
+                                                 (LONG)flOptions);
+}
+
+ULONG __cdecl GetWindowViewportXform(ULONG hdc, ULONG paXform,
+                                                   ULONG pInstance,
+                                                   ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().GetWindowViewportXform((XFORM *)paXform);
+}
+
+ULONG __cdecl SetWindowViewportXform(ULONG hdc, ULONG paXform,
+                                                   ULONG flOptions,
+                                                   ULONG pInstance,
+                                                   ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetWindowViewportXform((const XFORM *)paXform,
+                                                         (LONG)flOptions);
+}
+
+ULONG __cdecl GetGlobalViewingXform(ULONG hdc, ULONG paXform,
+                                                  ULONG pInstance,
+                                                  ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().GetGlobalViewingXform((XFORM *)paXform);
+}
+
+ULONG __cdecl SetGlobalViewingXform(ULONG hdc, ULONG paXform,
+                                                  ULONG flOptions,
+                                                  ULONG pInstance,
+                                                  ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetGlobalViewingXform((const XFORM *)paXform,
+                                                         (LONG)flOptions);
+}
+
+ULONG __cdecl SaveXformData(ULONG hdc, ULONG ulSize,
+                                          ULONG pBuffer, ULONG pInstance,
+                                          ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)GPI_ERROR;
+    return (ULONG)pDc->GetXform().SaveXformData(ulSize, (PBYTE)pBuffer);
+}
+
+ULONG __cdecl RestoreXformData(ULONG hdc, ULONG ulSize,
+                                             ULONG pBuffer, ULONG pInstance,
+                                             ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().RestoreXformData(ulSize,
+                                                    (const BYTE *)pBuffer);
+}
+
+ULONG __cdecl GetPageViewport(ULONG hdc, ULONG prclViewport,
+                                            ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().GetPageViewport((RECTL *)prclViewport);
+}
+
+ULONG __cdecl SetPageViewport(ULONG hdc, ULONG prclViewport,
+                                            ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetPageViewport((const RECTL *)prclViewport);
+}
+
+ULONG __cdecl GetGraphicsField(ULONG hdc, ULONG prclField,
+                                             ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().GetGraphicsField((RECTL *)prclField);
+}
+
+ULONG __cdecl SetGraphicsField(ULONG hdc, ULONG prclField,
+                                             ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetGraphicsField((const RECTL *)prclField);
+}
+
+ULONG __cdecl GetViewingLimits(ULONG hdc, ULONG prclLimits,
+                                             ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().GetViewingLimits((RECTL *)prclLimits);
+}
+
+ULONG __cdecl SetViewingLimits(ULONG hdc, ULONG prclLimits,
+                                             ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SetViewingLimits((const RECTL *)prclLimits);
+}
+
+ULONG __cdecl QueryViewportSize(ULONG hdc, ULONG ulType,
+                                              ULONG psizlSize, ULONG pInstance,
+                                              ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().QueryViewportSize(ulType, (SIZEL *)psizlSize);
+}
+
+ULONG __cdecl Convert(ULONG hdc, ULONG lSrc, ULONG lDst,
+                                    ULONG paptlPoint, ULONG cPoints,
+                                    ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().Convert((LONG)lSrc, (LONG)lDst,
+                                           (PPOINTL)paptlPoint, (LONG)cPoints);
+}
+
+ULONG __cdecl SaveXform(ULONG hdc, ULONG cSave,
+                                      ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().SaveXform((LONG)cSave);
+}
+
+ULONG __cdecl RestoreXform(ULONG hdc, ULONG cSave,
+                                         ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().RestoreXform((LONG)cSave);
+}
+
+ULONG __cdecl MultiplyXforms(ULONG hdc, ULONG paXform,
+                                           ULONG paNew, ULONG lMode,
+                                           ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().MultiplyXforms((XFORM *)paXform,
+                                                  (const XFORM *)paNew,
+                                                  (LONG)lMode);
+}
+
+ULONG __cdecl ConvertWithMatrix(ULONG hdc, ULONG paptlPoint,
+                                              ULONG cPoints, ULONG pxform,
+                                              ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetXform().ConvertWithMatrix((PPOINTL)paptlPoint,
+                                                     (LONG)cPoints,
+                                                     (const XFORM *)pxform);
+}

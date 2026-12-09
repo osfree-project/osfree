@@ -290,3 +290,259 @@ BOOL Fs_Palette::QueryRealization(ULONG ulStart, ULONG cCount,
         pulArray[i] = m_bRealized ? 1 : 0;
     return TRUE;
 }
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_6 (CreatePalette)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_3 (DeletePalette)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_4 (SelectPalette)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_7 (SetPaletteEntries)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_7 (AnimatePalette)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_3 (QueryPalette)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_7 (QueryPaletteInfo)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_4 (SetPaletteOwner)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_4 (GreResizePalette)
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+GRE_STUB_7 (QueryDefaultPaletteInfo)
+
+
+ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
+                                                ULONG hpal, ULONG pInstance,
+                                                ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    /* pInfo carries PALETTEINFO; hpal is the driver-provided HDEVPAL. */
+    return (ULONG)pDc->GetPalette().Create(0, 0, 0, (const ULONG *)pInfo);
+}
+
+ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
+                                                ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)hpal; (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().Delete();
+}
+
+ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
+                                                    ULONG ulFormat, ULONG ulStart,
+                                                    ULONG cCount, ULONG pEntries,
+                                                    ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)hpal; (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().SetEntries(ulFormat, ulStart, cCount,
+                                                (const ULONG *)pEntries);
+}
+
+ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
+                                                 ULONG ulFormat, ULONG ulStart,
+                                                 ULONG cCount, ULONG pEntries,
+                                                 ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)hpal; (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().Animate(ulFormat, ulStart, cCount,
+                                             (const ULONG *)pEntries);
+}
+
+ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
+                                                ULONG cNewSize, ULONG pInstance,
+                                                ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)hpal; (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().Resize(cNewSize);
+}
+
+ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
+                                           ULONG pulCount, ULONG pInstance,
+                                           ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().Realize(flType, (PULONG)pulCount);
+}
+
+ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
+                                               ULONG cCount, ULONG pulArray,
+                                               ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().QueryHWInfo(ulStart, cCount,
+                                                 (PULONG)pulArray);
+}
+
+ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
+                                         ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return 0UL;
+    return pDc->GetPalette().UpdateColors(0);
+}
+
+ULONG __cdecl QueryPaletteRealization(ULONG hdc, ULONG ulStart,
+                                                    ULONG cCount, ULONG pulArray,
+                                                    ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPalette().QueryRealization(ulStart, cCount,
+                                                      (PULONG)pulArray);
+}

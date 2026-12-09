@@ -6,7 +6,7 @@
 PROJECT      = gre
 DESCRIPTION  = FreePM gre
 TARGET_CLASS = LIBRARY
-SOURCES      = gre
+SOURCES      = gre Fs_dc
 
 !ifndef TARGETBLD
 SRCDIR  = $(MYDIR)

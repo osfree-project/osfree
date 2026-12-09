@@ -175,7 +175,7 @@ private:
  * Refer to the "Error Explanations" section in the Presentation Manager
  * Programming Reference for further explanation.
  */
-static LONG __cdecl PolygonSet(HDC hdc, ULONG flModel,
+LONG __cdecl PolygonSet(HDC hdc, ULONG flModel,
                                   ULONG flOptions, PPOLYGON paPolygon,
                                   ULONG cPolygons, PVOID pInstance,
                                   ULONG lFunction);
@@ -236,7 +236,7 @@ static LONG __cdecl PolygonSet(HDC hdc, ULONG flModel,
  * Refer to the "Error Explanations" section in the Presentation Manager
  * Programming Reference for further explanation.
  */
-static ULONG __cdecl DrawRLE(HDC hdc, PRLEHDR pRLEHDR,
+ULONG __cdecl DrawRLE(HDC hdc, PRLEHDR pRLEHDR,
                                 PVOID pInstance, ULONG lFunction);
 
 
@@ -252,7 +252,7 @@ static ULONG __cdecl DrawRLE(HDC hdc, PRLEHDR pRLEHDR,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static ULONG __cdecl DevicePolygonSet(ULONG, ULONG, ULONG, ULONG);
+ULONG __cdecl DevicePolygonSet(ULONG, ULONG, ULONG, ULONG);
 #define DevicePolygonSet32 DevicePolygonSet
 
 /*!
@@ -268,6 +268,6 @@ static ULONG __cdecl DevicePolygonSet(ULONG, ULONG, ULONG, ULONG);
  *
  * @note Not found any information yet and not found any driver used it?
  */
-static ULONG __cdecl Polygon3d(ULONG, ULONG, ULONG, ULONG, ULONG);
+ULONG __cdecl Polygon3d(ULONG, ULONG, ULONG, ULONG, ULONG);
 
 #endif /* FS_POLYGON_HPP */

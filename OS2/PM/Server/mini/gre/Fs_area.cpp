@@ -160,3 +160,38 @@ BOOL Fs_Area::SetAttributes(LONG lPrimType, ULONG flDefsMask,
     m_ulAttrsSize = ulSize;
     return TRUE;
 }
+
+/* ======================================================================== */
+/*  Area dispatchers (real)                                               */
+/* ======================================================================== */
+
+ULONG __cdecl BeginArea(ULONG hdc, ULONG flOptions,
+                                      ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetArea().Begin(flOptions);
+}
+
+ULONG __cdecl EndArea(ULONG hdc, ULONG flCancel,
+                                    ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)GPI_ERROR;
+    return (ULONG)pDc->GetArea().End(flCancel);
+}
+
+ULONG __cdecl AreaSetAttributes(ULONG hdc, ULONG lPrimType,
+                                              ULONG flDefsMask, ULONG flAttrsMask,
+                                              ULONG pAttrs, ULONG pInstance,
+                                              ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetArea().SetAttributes((LONG)lPrimType, flDefsMask,
+                                                flAttrsMask, (PVOID)pAttrs);
+}
+

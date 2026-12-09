@@ -273,7 +273,7 @@ LONG Fs_Line::PolyScanline(const SCANDATA *pScanData)
  *        The engine (we) will clip each line and return it to the presentation
  *        driver as a call to GreDrawLinesInPath. 
  */
-static LONG __cdecl PolyLine(HDC hdc, PPOINTL paptlPoint, LONG cPoints, PVOID pInstance, ULONG lFunction)
+LONG __cdecl PolyLine(HDC hdc, PPOINTL paptlPoint, LONG cPoints, PVOID pInstance, ULONG lFunction)
 {
   //@todo implement described logic
 }

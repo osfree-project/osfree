@@ -154,4 +154,14 @@ private:
     ULONG    m_ulAttrsSize;    /*!< Size of m_pAttrs in bytes. */
 };
 
+ULONG __cdecl BeginArea(ULONG hdc, ULONG flOptions,
+                                      ULONG pInstance, ULONG lFunction);
+
+ULONG __cdecl EndArea(ULONG hdc, ULONG flCancel,
+                                    ULONG pInstance, ULONG lFunction);
+
+ULONG __cdecl AreaSetAttributes(ULONG hdc, ULONG lPrimType,
+                                              ULONG flDefsMask, ULONG flAttrsMask,
+                                              ULONG pAttrs, ULONG pInstance,
+                                              ULONG lFunction);
 #endif /* FS_AREA_HPP */

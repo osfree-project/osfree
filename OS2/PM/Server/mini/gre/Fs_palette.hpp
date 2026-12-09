@@ -266,4 +266,201 @@ private:
     ULONG   m_ulAlloc;          /*!< Allocated capacity. */
 };
 
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl CreatePalette(ULONG, ULONG, ULONG, ULONG, ULONG, ULONG);
+
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl DeletePalette(ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl SelectPalette(ULONG, ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl SetPaletteEntries(ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl AnimatePalette(ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl QueryPalette(ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl QueryPaletteInfo(ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl SetPaletteOwner(ULONG, ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl ResizePalette(ULONG, ULONG, ULONG, ULONG);
+
+/**
+ * @brief
+ *
+ * @param[in] a
+ * @param[in] b
+ * @param[in] c
+ * @param[in] d
+ * @param[in] e
+ * @param[in] f
+ *
+ * @return 
+ *
+ * @retval 
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl QueryDefaultPaletteInfo(ULONG, ULONG, ULONG, ULONG, ULONG, ULONG, ULONG);
+
+
+ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
+                                                ULONG hpal, ULONG pInstance,
+                                                ULONG lFunction);
+
+ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
+                                                ULONG pInstance, ULONG lFunction);
+
+ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
+                                                    ULONG ulFormat, ULONG ulStart,
+                                                    ULONG cCount, ULONG pEntries,
+                                                    ULONG pInstance, ULONG lFunction);
+
+ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
+                                                 ULONG ulFormat, ULONG ulStart,
+                                                 ULONG cCount, ULONG pEntries,
+                                                 ULONG pInstance, ULONG lFunction);
+
+ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
+                                                ULONG cNewSize, ULONG pInstance,
+                                                ULONG lFunction);
+
+ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
+                                           ULONG pulCount, ULONG pInstance,
+                                           ULONG lFunction);
+
+ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
+                                               ULONG cCount, ULONG pulArray,
+                                               ULONG pInstance, ULONG lFunction);
+
+ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
+                                         ULONG lFunction);
+
+ULONG __cdecl QueryPaletteRealization(ULONG hdc, ULONG ulStart,
+                                                    ULONG cCount, ULONG pulArray,
+                                                    ULONG pInstance, ULONG lFunction);
 #endif /* FS_PALETTE_HPP */

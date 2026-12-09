@@ -1,5 +1,7 @@
 #define INCL_BASE
 #define INCL_DDIDEFS
+#define INCL_WINPOINTERS
+#define INCL_AVIOP
 #include "F_platform.h"
 
 #include "Fs_config.hpp"
@@ -10,9 +12,7 @@
 #define PPIPELINEINFO PVOID
 
 #define INCL_GREALL
-#define INCL_AVIOP
 #define INCL_GRE_HFONT
-#define INCL_WINPOINTERS
 #define INCL_GRE_PATHS
 #define INCL_DDIPATHS
 #define INCL_DDIMISC

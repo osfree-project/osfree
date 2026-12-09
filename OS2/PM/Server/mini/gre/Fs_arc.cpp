@@ -394,7 +394,7 @@ LONG Fs_Arc::PolyFilletSharp(const POINTL *paptlPoint, LONG cPoints,
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl GetArcParameters(HDC hdc, PARCPARAMS pArcParms,
+BOOL __cdecl GetArcParameters(HDC hdc, PARCPARAMS pArcParms,
                                              PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -437,7 +437,7 @@ static BOOL __cdecl GetArcParameters(HDC hdc, PARCPARAMS pArcParms,
  * Programming Reference for further explanation.
  *
  */
-static BOOL __cdecl SetArcParameters(HDC hdc, PARCPARAMS pArcParms,
+BOOL __cdecl SetArcParameters(HDC hdc, PARCPARAMS pArcParms,
                                              PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -509,7 +509,7 @@ static BOOL __cdecl SetArcParameters(HDC hdc, PARCPARAMS pArcParms,
  * path definition."
  *
  */
-static LONG __cdecl Arc(HDC hdc, PPOINTL paptlPoint,
+LONG __cdecl Arc(HDC hdc, PPOINTL paptlPoint,
                                 PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -606,7 +606,7 @@ static LONG __cdecl Arc(HDC hdc, PPOINTL paptlPoint,
  * path definition."
  *
  */
-static LONG __cdecl PartialArc(HDC hdc, PPOINTL pptlCenter,
+LONG __cdecl PartialArc(HDC hdc, PPOINTL pptlCenter,
                                        FIXED fxMultiplier, FIXED fxStart,
                                        FIXED fxSweep, PVOID pInstance,
                                        ULONG lFunction)
@@ -711,7 +711,7 @@ static LONG __cdecl PartialArc(HDC hdc, PPOINTL pptlCenter,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl FullArcInterior(HDC hdc, FIXED fxAngle,
+LONG __cdecl FullArcInterior(HDC hdc, FIXED fxAngle,
                                             PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -812,7 +812,7 @@ static LONG __cdecl FullArcInterior(HDC hdc, FIXED fxAngle,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl FullArcBoundary(HDC hdc, FIXED fxAngle,
+LONG __cdecl FullArcBoundary(HDC hdc, FIXED fxAngle,
                                             PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -913,7 +913,7 @@ static LONG __cdecl FullArcBoundary(HDC hdc, FIXED fxAngle,
  * Programming Reference for further explanation.
  *
  */
-static LONG __cdecl FullArcBoth(HDC hdc, FIXED fxAngle,
+LONG __cdecl FullArcBoth(HDC hdc, FIXED fxAngle,
                                         PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -986,7 +986,7 @@ static LONG __cdecl FullArcBoth(HDC hdc, FIXED fxAngle,
  *       pmddim.h because the EDM2 page for GreBoxInterior omits the
  *       Possible Errors Detected section.
  */
-static LONG __cdecl BoxInterior(HDC hdc, PPOINTL pBox,
+LONG __cdecl BoxInterior(HDC hdc, PPOINTL pBox,
                                        PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -1071,7 +1071,7 @@ static LONG __cdecl BoxInterior(HDC hdc, PPOINTL pBox,
  *       corner POINTL + two LONG rounding diameters), so gre.cpp casts
  *       to const BOXDATA * directly.
  */
-static LONG __cdecl BoxBoundary(HDC hdc, PPOINTL pBox,
+LONG __cdecl BoxBoundary(HDC hdc, PPOINTL pBox,
                                        PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -1177,7 +1177,7 @@ static LONG __cdecl BoxBoundary(HDC hdc, PPOINTL pBox,
  *       declares pBox as PPOINTL while describing BOXDATA), GreBoxBoth
  *       correctly declares pBox as PBOXPARAMS in both EDM2 and pmddim.h.
  */
-static LONG __cdecl BoxBoth(HDC hdc, PBOXPARAMS pBox,
+LONG __cdecl BoxBoth(HDC hdc, PBOXPARAMS pBox,
                                    PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -1272,7 +1272,7 @@ static LONG __cdecl BoxBoth(HDC hdc, PBOXPARAMS pBox,
  * always lies within the area bounded by the start, end, and control points."
  *
  */
-static LONG __cdecl PolyFillet(HDC hdc, PPOINTL paptlPoint,
+LONG __cdecl PolyFillet(HDC hdc, PPOINTL paptlPoint,
                                        LONG cPoints, PVOID pInstance,
                                        ULONG lFunction)
 {
@@ -1357,7 +1357,7 @@ static LONG __cdecl PolyFillet(HDC hdc, PPOINTL paptlPoint,
  * the line WC."
  *
  */
-static LONG __cdecl PolyFilletSharp(HDC hdc, PPOINTL paptlPoint,
+LONG __cdecl PolyFilletSharp(HDC hdc, PPOINTL paptlPoint,
                                             LONG cPoints, PFIXED pfxSharp,
                                             PVOID pInstance, ULONG lFunction)
 {
@@ -1437,7 +1437,7 @@ static LONG __cdecl PolyFilletSharp(HDC hdc, PPOINTL paptlPoint,
  * points."
  *
  */
-static LONG __cdecl PolySpline(HDC hdc, PPOINTL paptlPoint,
+LONG __cdecl PolySpline(HDC hdc, PPOINTL paptlPoint,
                                        LONG cPoints, PVOID pInstance,
                                        ULONG lFunction)
 {

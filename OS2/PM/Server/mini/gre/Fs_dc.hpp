@@ -12,6 +12,7 @@
 #include "Fs_winpointers.hpp"
 #include "Fs_strings.hpp"
 #include "Fs_polygon.hpp"
+#include "Fs_inkpath.hpp"
 
 /*!
  * @class Fs_Dc
@@ -772,9 +773,9 @@ private:
  * @retval GPI_OK    All requested suboperations succeeded.
  * @retval GPI_ERROR At least one mandatory Gre hook returned failure.
  */
-static ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
+ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
                                     ULONG xOrg, ULONG yOrg,
-                                    ULONG prclBounds, ULONG flFlags,
+                                    const RECTL * prclBounds, ULONG flFlags,
                                     ULONG pInstance, ULONG fnCode);
 
 /*!
@@ -803,7 +804,7 @@ static ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
  * @return GPI_OK unconditionally.
  * @retval GPI_OK Notification accepted.
  */
-static ULONG __cdecl NotifyClipChange(ULONG hdc, ULONG prclBound,
+ULONG __cdecl NotifyClipChange(ULONG hdc, ULONG prclBound,
                                              ULONG cRect, ULONG idClipPath,
                                              ULONG pInstance, ULONG fnCode);
 
@@ -914,7 +915,7 @@ static ULONG __cdecl NotifyClipChange(ULONG hdc, ULONG prclBound,
  * any application process."
  *
  */
-static HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
+HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
                                     PSZ   pszToken, LONG lCount,
                                     PDEVOPENDATA pdop, PVOID pInstance,
                                     ULONG fnCode);
@@ -978,6 +979,9 @@ static HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
  * the DC."
  *
  */
-static BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode);
+BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode);
+
+ULONG __cdecl SetDCOwner(ULONG hdc, ULONG newOwner,
+                                       ULONG pInstance, ULONG fnCode);
 
 #endif /* FS_DC_HPP */

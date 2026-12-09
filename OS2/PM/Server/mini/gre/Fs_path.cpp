@@ -389,3 +389,88 @@ BOOL Fs_Path::ToRegion(Fs_Region &out) const
     }
     return TRUE;
 }
+
+/* ======================================================================== */
+/*  Path dispatchers (real)                                               */
+/* ======================================================================== */
+
+ULONG __cdecl BeginPath(ULONG hdc, ULONG idPath,
+                                      ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPath().BeginPath((LONG)idPath);
+}
+
+ULONG __cdecl EndPath(ULONG hdc, ULONG flOptions,
+                                    ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPath().EndPath(flOptions);
+}
+
+ULONG __cdecl CloseFigure(ULONG hdc, ULONG pInstance,
+                                        ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPath().CloseFigure();
+}
+
+ULONG __cdecl FillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
+                                     ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc || (LONG)idPath != 1) return (ULONG)GPI_ERROR;
+    return (ULONG)pDc->GetPath().FillPath(flOptions);
+}
+
+ULONG __cdecl OutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
+                                        ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc || (LONG)idPath != 1) return (ULONG)GPI_ERROR;
+    return (ULONG)pDc->GetPath().OutlinePath(flOptions);
+}
+
+ULONG __cdecl ModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
+                                       ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc || (LONG)idPath != 1) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPath().ModifyPath((LONG)cmdMode);
+}
+
+ULONG __cdecl StrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
+                                       ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc || (LONG)idPath != 1) return (ULONG)GPI_ERROR;
+    return (ULONG)pDc->GetPath().StrokePath(flOptions);
+}
+
+ULONG __cdecl SavePath(ULONG hdc, ULONG cSave,
+                                     ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPath().SavePath((LONG)cSave);
+}
+
+ULONG __cdecl RestorePath(ULONG hdc, ULONG cSave,
+                                        ULONG pInstance, ULONG lFunction)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    (void)pInstance; (void)lFunction;
+    if (!pDc) return (ULONG)FALSE;
+    return (ULONG)pDc->GetPath().RestorePath((LONG)cSave);
+}

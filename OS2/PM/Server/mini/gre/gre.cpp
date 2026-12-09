@@ -174,7 +174,7 @@ static const ULONG            g_mandatoryDisplaySlots[] = {
     ((int)(sizeof(g_mandatoryDisplaySlots) / sizeof(g_mandatoryDisplaySlots[0])))
 
 /* ======================================================================== */
-/*  Forward declarations                                                  */
+/*  Forward declarations                                                    */
 /* ======================================================================== */
 
 static BOOL  LoadGre2Sdl(void);
@@ -182,7 +182,7 @@ static ULONG NewDc(ULONG iHab, ULONG ulType);
 static BOOL  DestroyDc(ULONG hdc);
 
 /* ======================================================================== */
-/*  Stub macros — used only for unimplemented slots                       */
+/*  Stub macros - used only for unimplemented slots                         */
 /* ======================================================================== */
 
 #define GRE_STUB_2(name) \
@@ -298,26 +298,6 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
 /*  Real internal handlers                                                */
 /* ======================================================================== */
 
-
-
-static ULONG __cdecl GreIntSetDCOwner(ULONG hdc, ULONG newOwner,
-                                       ULONG pInstance, ULONG fnCode)
-{
-    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
-                             "[GRE] GreSetDCOwner(hdc=%lu, owner=%lu, fn=0x%lx)",
-                             (unsigned long)hdc, (unsigned long)newOwner,
-                             (unsigned long)fnCode);
-    Fs_Dc *pDc;
-    (void)pInstance;
-    pDc = g_greDcs.Find(hdc);
-    if (!pDc) {
-        F_DbgCtxExitf(ctx, "GPI_ERROR (no DC)");
-        return (ULONG)GPI_ERROR;
-    }
-    pDc->SetHab(newOwner);
-    F_DbgCtxExitf(ctx, "GPI_OK");
-    return (ULONG)GPI_OK;
-}
 
 static ULONG __cdecl GreIntQueryEngineVersion(ULONG a, ULONG fnCode)
 {
@@ -520,450 +500,10 @@ static ULONG __cdecl GreDrvClipPathCurves(ULONG hdc, ULONG pPath,
     return (ULONG)(pDc ? TRUE : FALSE);
 }
 
-/* ======================================================================== */
-/*  Path dispatchers (real)                                               */
-/* ======================================================================== */
-
-static ULONG __cdecl GreDrvBeginPath(ULONG hdc, ULONG idPath,
-                                      ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPath().BeginPath((LONG)idPath);
-}
-
-static ULONG __cdecl GreDrvEndPath(ULONG hdc, ULONG flOptions,
-                                    ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPath().EndPath(flOptions);
-}
-
-static ULONG __cdecl GreDrvCloseFigure(ULONG hdc, ULONG pInstance,
-                                        ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPath().CloseFigure();
-}
-
-static ULONG __cdecl GreDrvFillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
-                                     ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || (LONG)idPath != 1) return (ULONG)GPI_ERROR;
-    return (ULONG)pDc->GetPath().FillPath(flOptions);
-}
-
-static ULONG __cdecl GreDrvOutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
-                                        ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || (LONG)idPath != 1) return (ULONG)GPI_ERROR;
-    return (ULONG)pDc->GetPath().OutlinePath(flOptions);
-}
-
-static ULONG __cdecl GreDrvModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
-                                       ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || (LONG)idPath != 1) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPath().ModifyPath((LONG)cmdMode);
-}
-
-static ULONG __cdecl GreDrvStrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
-                                       ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || (LONG)idPath != 1) return (ULONG)GPI_ERROR;
-    return (ULONG)pDc->GetPath().StrokePath(flOptions);
-}
-
-static ULONG __cdecl GreDrvSavePath(ULONG hdc, ULONG cSave,
-                                     ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPath().SavePath((LONG)cSave);
-}
-
-static ULONG __cdecl GreDrvRestorePath(ULONG hdc, ULONG cSave,
-                                        ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPath().RestorePath((LONG)cSave);
-}
-
-/* ======================================================================== */
-/*  Area dispatchers (real)                                               */
-/* ======================================================================== */
-
-static ULONG __cdecl GreDrvBeginArea(ULONG hdc, ULONG flOptions,
-                                      ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetArea().Begin(flOptions);
-}
-
-static ULONG __cdecl GreDrvEndArea(ULONG hdc, ULONG flCancel,
-                                    ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)GPI_ERROR;
-    return (ULONG)pDc->GetArea().End(flCancel);
-}
-
-static ULONG __cdecl GreDrvAreaSetAttributes(ULONG hdc, ULONG lPrimType,
-                                              ULONG flDefsMask, ULONG flAttrsMask,
-                                              ULONG pAttrs, ULONG pInstance,
-                                              ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetArea().SetAttributes((LONG)lPrimType, flDefsMask,
-                                                flAttrsMask, (PVOID)pAttrs);
-}
 
 
-/* ======================================================================== */
-/*  Transform dispatchers (real)                                          */
-/* ======================================================================== */
 
-static ULONG __cdecl GreDrvGetPageUnits(ULONG hdc, ULONG pExtent,
-                                         ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)GPI_ERROR;
-    return (ULONG)pDc->GetXform().GetPageUnits((SIZEL *)pExtent);
-}
 
-static ULONG __cdecl GreDrvSetPageUnits(ULONG hdc, ULONG ulUnits,
-                                         ULONG lWidth, ULONG lHeight,
-                                         ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetPageUnits(ulUnits,
-                                                (LONG)lWidth, (LONG)lHeight);
-}
-
-static ULONG __cdecl GreDrvGetModelXform(ULONG hdc, ULONG paXform,
-                                          ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().GetModelXform((XFORM *)paXform);
-}
-
-static ULONG __cdecl GreDrvSetModelXform(ULONG hdc, ULONG paXform,
-                                          ULONG flOptions, ULONG pInstance,
-                                          ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetModelXform((const XFORM *)paXform,
-                                                 (LONG)flOptions);
-}
-
-static ULONG __cdecl GreDrvGetWindowViewportXform(ULONG hdc, ULONG paXform,
-                                                   ULONG pInstance,
-                                                   ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().GetWindowViewportXform((XFORM *)paXform);
-}
-
-static ULONG __cdecl GreDrvSetWindowViewportXform(ULONG hdc, ULONG paXform,
-                                                   ULONG flOptions,
-                                                   ULONG pInstance,
-                                                   ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetWindowViewportXform((const XFORM *)paXform,
-                                                         (LONG)flOptions);
-}
-
-static ULONG __cdecl GreDrvGetGlobalViewingXform(ULONG hdc, ULONG paXform,
-                                                  ULONG pInstance,
-                                                  ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().GetGlobalViewingXform((XFORM *)paXform);
-}
-
-static ULONG __cdecl GreDrvSetGlobalViewingXform(ULONG hdc, ULONG paXform,
-                                                  ULONG flOptions,
-                                                  ULONG pInstance,
-                                                  ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetGlobalViewingXform((const XFORM *)paXform,
-                                                         (LONG)flOptions);
-}
-
-static ULONG __cdecl GreDrvSaveXformData(ULONG hdc, ULONG ulSize,
-                                          ULONG pBuffer, ULONG pInstance,
-                                          ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)GPI_ERROR;
-    return (ULONG)pDc->GetXform().SaveXformData(ulSize, (PBYTE)pBuffer);
-}
-
-static ULONG __cdecl GreDrvRestoreXformData(ULONG hdc, ULONG ulSize,
-                                             ULONG pBuffer, ULONG pInstance,
-                                             ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().RestoreXformData(ulSize,
-                                                    (const BYTE *)pBuffer);
-}
-
-static ULONG __cdecl GreDrvGetPageViewport(ULONG hdc, ULONG prclViewport,
-                                            ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().GetPageViewport((RECTL *)prclViewport);
-}
-
-static ULONG __cdecl GreDrvSetPageViewport(ULONG hdc, ULONG prclViewport,
-                                            ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetPageViewport((const RECTL *)prclViewport);
-}
-
-static ULONG __cdecl GreDrvGetGraphicsField(ULONG hdc, ULONG prclField,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().GetGraphicsField((RECTL *)prclField);
-}
-
-static ULONG __cdecl GreDrvSetGraphicsField(ULONG hdc, ULONG prclField,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetGraphicsField((const RECTL *)prclField);
-}
-
-static ULONG __cdecl GreDrvGetViewingLimits(ULONG hdc, ULONG prclLimits,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().GetViewingLimits((RECTL *)prclLimits);
-}
-
-static ULONG __cdecl GreDrvSetViewingLimits(ULONG hdc, ULONG prclLimits,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SetViewingLimits((const RECTL *)prclLimits);
-}
-
-static ULONG __cdecl GreDrvQueryViewportSize(ULONG hdc, ULONG ulType,
-                                              ULONG psizlSize, ULONG pInstance,
-                                              ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().QueryViewportSize(ulType, (SIZEL *)psizlSize);
-}
-
-static ULONG __cdecl GreDrvConvert(ULONG hdc, ULONG lSrc, ULONG lDst,
-                                    ULONG paptlPoint, ULONG cPoints,
-                                    ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().Convert((LONG)lSrc, (LONG)lDst,
-                                           (PPOINTL)paptlPoint, (LONG)cPoints);
-}
-
-static ULONG __cdecl GreDrvSaveXform(ULONG hdc, ULONG cSave,
-                                      ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().SaveXform((LONG)cSave);
-}
-
-static ULONG __cdecl GreDrvRestoreXform(ULONG hdc, ULONG cSave,
-                                         ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().RestoreXform((LONG)cSave);
-}
-
-static ULONG __cdecl GreDrvMultiplyXforms(ULONG hdc, ULONG paXform,
-                                           ULONG paNew, ULONG lMode,
-                                           ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().MultiplyXforms((XFORM *)paXform,
-                                                  (const XFORM *)paNew,
-                                                  (LONG)lMode);
-}
-
-static ULONG __cdecl GreDrvConvertWithMatrix(ULONG hdc, ULONG paptlPoint,
-                                              ULONG cPoints, ULONG pxform,
-                                              ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetXform().ConvertWithMatrix((PPOINTL)paptlPoint,
-                                                     (LONG)cPoints,
-                                                     (const XFORM *)pxform);
-}
-
-/* ======================================================================== */
-/*  Palette Manager dispatchers (real)                                    */
-/* ======================================================================== */
-
-static ULONG __cdecl GreDrvDeviceCreatePalette(ULONG hdc, ULONG pInfo,
-                                                ULONG hpal, ULONG pInstance,
-                                                ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    /* pInfo carries PALETTEINFO; hpal is the driver-provided HDEVPAL. */
-    return (ULONG)pDc->GetPalette().Create(0, 0, 0, (const ULONG *)pInfo);
-}
-
-static ULONG __cdecl GreDrvDeviceDeletePalette(ULONG hdc, ULONG hpal,
-                                                ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)hpal; (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().Delete();
-}
-
-static ULONG __cdecl GreDrvDeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
-                                                    ULONG ulFormat, ULONG ulStart,
-                                                    ULONG cCount, ULONG pEntries,
-                                                    ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)hpal; (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().SetEntries(ulFormat, ulStart, cCount,
-                                                (const ULONG *)pEntries);
-}
-
-static ULONG __cdecl GreDrvDeviceAnimatePalette(ULONG hdc, ULONG hpal,
-                                                 ULONG ulFormat, ULONG ulStart,
-                                                 ULONG cCount, ULONG pEntries,
-                                                 ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)hpal; (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().Animate(ulFormat, ulStart, cCount,
-                                             (const ULONG *)pEntries);
-}
-
-static ULONG __cdecl GreDrvDeviceResizePalette(ULONG hdc, ULONG hpal,
-                                                ULONG cNewSize, ULONG pInstance,
-                                                ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)hpal; (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().Resize(cNewSize);
-}
-
-static ULONG __cdecl GreDrvRealizePalette(ULONG hdc, ULONG flType,
-                                           ULONG pulCount, ULONG pInstance,
-                                           ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().Realize(flType, (PULONG)pulCount);
-}
-
-static ULONG __cdecl GreDrvQueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
-                                               ULONG cCount, ULONG pulArray,
-                                               ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().QueryHWInfo(ulStart, cCount,
-                                                 (PULONG)pulArray);
-}
-
-static ULONG __cdecl GreDrvUpdateColors(ULONG hdc, ULONG pInstance,
-                                         ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return 0UL;
-    return pDc->GetPalette().UpdateColors(0);
-}
-
-static ULONG __cdecl GreDrvQueryPaletteRealization(ULONG hdc, ULONG ulStart,
-                                                    ULONG cCount, ULONG pulArray,
-                                                    ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->GetPalette().QueryRealization(ulStart, cCount,
-                                                      (PULONG)pulArray);
-}
 
 /* ======================================================================== */
 /*  Remaining driver-table stubs (not implemented)                        */
@@ -1191,22 +731,22 @@ static DISPATCHER g_tblDriver = {
     /* 0x43 -------- */ NULL,
     /* 0x44 -------- */ NULL,
     /* 0x45 -------- */ NULL,
-    /* 0x46 0x4046 */ (PFN)GreDrvBeginArea,
-    /* 0x47 0x4047 */ (PFN)GreDrvEndArea,
-    /* 0x48 0x4048 */ (PFN)GreDrvBeginPath,
-    /* 0x49 0x4049 */ (PFN)GreDrvEndPath,
-    /* 0x4A 0x404A */ (PFN)GreDrvCloseFigure,
-    /* 0x4B 0x404B */ (PFN)GreDrvFillPath,
-    /* 0x4C 0x404C */ (PFN)GreDrvOutlinePath,
-    /* 0x4D 0x404D */ (PFN)GreDrvModifyPath,
-    /* 0x4E 0x404E */ (PFN)GreDrvStrokePath,
+    /* 0x46 0x4046 */ (PFN)BeginArea,
+    /* 0x47 0x4047 */ (PFN)EndArea,
+    /* 0x48 0x4048 */ (PFN)BeginPath,
+    /* 0x49 0x4049 */ (PFN)EndPath,
+    /* 0x4A 0x404A */ (PFN)CloseFigure,
+    /* 0x4B 0x404B */ (PFN)FillPath,
+    /* 0x4C 0x404C */ (PFN)OutlinePath,
+    /* 0x4D 0x404D */ (PFN)ModifyPath,
+    /* 0x4E 0x404E */ (PFN)StrokePath,
     /* 0x4F 0x404F */ (PFN)GreDrvSelectClipPath,
-    /* 0x50 0x4050 */ (PFN)GreDrvSavePath,
-    /* 0x51 0x4051 */ (PFN)GreDrvRestorePath,
+    /* 0x50 0x4050 */ (PFN)SavePath,
+    /* 0x51 0x4051 */ (PFN)RestorePath,
     /* 0x52 0x4052 */ (PFN)GreDrvClip1DPath,
     /* 0x53 0x4053 */ (PFN)GreDrvDrawRawPath,
     /* 0x54 0x4054 */ (PFN)GreDrvDrawCookedPath,
-    /* 0x55 0x6055 */ (PFN)GreDrvAreaSetAttributes,
+    /* 0x55 0x6055 */ (PFN)AreaSetAttributes,
     /* 0x56 0x4056 */ (PFN)PolygonSet,
     /* 0x57 0x4057 */ (PFN)GreDrvPathToRegion,
     /* 0x58 0x4058 */ (PFN)DrawRLE,
@@ -1252,31 +792,31 @@ static DISPATCHER g_tblDriver = {
     /* 0x80 0x4080 */ (PFN)GreDrvCopyClipRegion,
     /* 0x81 0x4081 */ (PFN)SetupDC,
     /* 0x82 -------- */ NULL,
-    /* 0x83 0x4083 */ (PFN)GreDrvGetPageUnits,
-    /* 0x84 0x4084 */ (PFN)GreDrvSetPageUnits,
-    /* 0x85 0x4085 */ (PFN)GreDrvGetModelXform,
-    /* 0x86 0x4086 */ (PFN)GreDrvSetModelXform,
-    /* 0x87 0x4087 */ (PFN)GreDrvGetWindowViewportXform,
-    /* 0x88 0x4088 */ (PFN)GreDrvSetWindowViewportXform,
-    /* 0x89 0x4089 */ (PFN)GreDrvGetGlobalViewingXform,
-    /* 0x8A 0x408A */ (PFN)GreDrvSetGlobalViewingXform,
-    /* 0x8B 0x408B */ (PFN)GreDrvSaveXformData,
-    /* 0x8C 0x408C */ (PFN)GreDrvRestoreXformData,
-    /* 0x8D 0x408D */ (PFN)GreDrvGetPageViewport,
-    /* 0x8E 0x408E */ (PFN)GreDrvSetPageViewport,
+    /* 0x83 0x4083 */ (PFN)GetPageUnits,
+    /* 0x84 0x4084 */ (PFN)SetPageUnits,
+    /* 0x85 0x4085 */ (PFN)GetModelXform,
+    /* 0x86 0x4086 */ (PFN)SetModelXform,
+    /* 0x87 0x4087 */ (PFN)GetWindowViewportXform,
+    /* 0x88 0x4088 */ (PFN)SetWindowViewportXform,
+    /* 0x89 0x4089 */ (PFN)GetGlobalViewingXform,
+    /* 0x8A 0x408A */ (PFN)SetGlobalViewingXform,
+    /* 0x8B 0x408B */ (PFN)SaveXformData,
+    /* 0x8C 0x408C */ (PFN)RestoreXformData,
+    /* 0x8D 0x408D */ (PFN)GetPageViewport,
+    /* 0x8E 0x408E */ (PFN)SetPageViewport,
     /* 0x8F -------- */ NULL,
     /* 0x90 -------- */ NULL,
-    /* 0x91 0x4091 */ (PFN)GreDrvGetGraphicsField,
-    /* 0x92 0x4092 */ (PFN)GreDrvSetGraphicsField,
-    /* 0x93 0x4093 */ (PFN)GreDrvGetViewingLimits,
-    /* 0x94 0x4094 */ (PFN)GreDrvSetViewingLimits,
-    /* 0x95 0x4095 */ (PFN)GreDrvQueryViewportSize,
-    /* 0x96 0x4096 */ (PFN)GreDrvConvert,
+    /* 0x91 0x4091 */ (PFN)GetGraphicsField,
+    /* 0x92 0x4092 */ (PFN)SetGraphicsField,
+    /* 0x93 0x4093 */ (PFN)GetViewingLimits,
+    /* 0x94 0x4094 */ (PFN)SetViewingLimits,
+    /* 0x95 0x4095 */ (PFN)QueryViewportSize,
+    /* 0x96 0x4096 */ (PFN)Convert,
     /* 0x97 0x4097 */ (PFN)GreDrvConvertPath,
-    /* 0x98 0x4098 */ (PFN)GreDrvSaveXform,
-    /* 0x99 0x4099 */ (PFN)GreDrvRestoreXform,
-    /* 0x9A 0x409A */ (PFN)GreDrvMultiplyXforms,
-    /* 0x9B 0x409B */ (PFN)GreDrvConvertWithMatrix,
+    /* 0x98 0x4098 */ (PFN)SaveXform,
+    /* 0x99 0x4099 */ (PFN)RestoreXform,
+    /* 0x9A 0x409A */ (PFN)MultiplyXforms,
+    /* 0x9B 0x409B */ (PFN)ConvertWithMatrix,
     /* 0x9C -------- */ NULL,
     /* 0x9D 0x609D */ (PFN)GreDrvDeviceGetAttributes,
     /* 0x9E 0x409E */ (PFN)GreDrvDeviceSetAVIOFont2,
@@ -1334,15 +874,15 @@ static DISPATCHER g_tblDriver = {
     /* 0xD2 0x40D2 */ (PFN)GreDrvEscape,
     /* 0xD3 0x40D3 */ (PFN)GreDrvQueryHardcopyCaps,
     /* 0xD4 0x40D4 */ (PFN)GreDrvQueryDevResource2,
-    /* 0xD5 0x40D5 */ (PFN)GreDrvDeviceCreatePalette,
-    /* 0xD6 0x40D6 */ (PFN)GreDrvDeviceDeletePalette,
-    /* 0xD7 0x40D7 */ (PFN)GreDrvDeviceSetPaletteEntries,
-    /* 0xD8 0x40D8 */ (PFN)GreDrvDeviceAnimatePalette,
-    /* 0xD9 0x40D9 */ (PFN)GreDrvDeviceResizePalette,
-    /* 0xDA 0x40DA */ (PFN)GreDrvRealizePalette,
-    /* 0xDB 0x40DB */ (PFN)GreDrvQueryHWPaletteInfo,
-    /* 0xDC 0x40DC */ (PFN)GreDrvUpdateColors,
-    /* 0xDD 0x40DD */ (PFN)GreDrvQueryPaletteRealization,
+    /* 0xD5 0x40D5 */ (PFN)DeviceCreatePalette,
+    /* 0xD6 0x40D6 */ (PFN)DeviceDeletePalette,
+    /* 0xD7 0x40D7 */ (PFN)DeviceSetPaletteEntries,
+    /* 0xD8 0x40D8 */ (PFN)DeviceAnimatePalette,
+    /* 0xD9 0x40D9 */ (PFN)DeviceResizePalette,
+    /* 0xDA 0x40DA */ (PFN)RealizePalette,
+    /* 0xDB 0x40DB */ (PFN)QueryHWPaletteInfo,
+    /* 0xDC 0x40DC */ (PFN)UpdateColors,
+    /* 0xDD 0x40DD */ (PFN)QueryPaletteRealization,
     /* 0xDE 0x40DE */ (PFN)GreDrvGetVisRects
 };
 
@@ -1362,7 +902,7 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x08 */ (PFN)GreIntRestoreDCStub,
     /* 0x09 */ (PFN)GreIntQueryDeviceNames,
     /* 0x0A */ (PFN)GreIntQueryEngineVersion,
-    /* 0x0B */ (PFN)GreIntSetDCOwner,
+    /* 0x0B */ (PFN)SetDCOwner,
     /* 0x0C */ (PFN)GreIntQueryBitmapSelectionStub,
     /* 0x0D */ (PFN)GreIntGetBitmapInfoHeaderStub,
     /* 0x0E */ (PFN)GreIntConvertBitmapDataStub,
@@ -1415,16 +955,16 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x3D */ (PFN)GreIntStopJournalFileStub,
     /* 0x3E */ (PFN)GreIntPlayJournalFileStub,
     /* 0x3F */ (PFN)GreIntOpenJournalFileStub,
-    /* 0x40 */ (PFN)GreCreatePalette,
-    /* 0x41 */ (PFN)GreDeletePalette,
-    /* 0x42 */ (PFN)GreSelectPalette,
-    /* 0x43 */ (PFN)GreSetPaletteEntries,
-    /* 0x44 */ (PFN)GreAnimatePalette,
-    /* 0x45 */ (PFN)GreQueryPalette,
-    /* 0x46 */ (PFN)GreQueryPaletteInfo,
-    /* 0x47 */ (PFN)GreSetPaletteOwner,
-    /* 0x48 */ (PFN)GreResizePalette,
-    /* 0x49 */ (PFN)GreQueryDefaultPaletteInfo,
+    /* 0x40 */ (PFN)CreatePalette,
+    /* 0x41 */ (PFN)DeletePalette,
+    /* 0x42 */ (PFN)SelectPalette,
+    /* 0x43 */ (PFN)SetPaletteEntries,
+    /* 0x44 */ (PFN)AnimatePalette,
+    /* 0x45 */ (PFN)QueryPalette,
+    /* 0x46 */ (PFN)QueryPaletteInfo,
+    /* 0x47 */ (PFN)SetPaletteOwner,
+    /* 0x48 */ (PFN)ResizePalette,
+    /* 0x49 */ (PFN)QueryDefaultPaletteInfo,
     /* 0x4A */ (PFN)GreIntGetHandleStub,
     /* 0x4B */ (PFN)GreIntGetHandleStub,
     /* 0x4C */ (PFN)GreIntGetHandleStub,
@@ -1437,12 +977,12 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x53 */ (PFN)GreIntDeleteFontHandleStub,
     /* 0x54 */ (PFN)GreIntSetFontHandleOwnerStub,
     /* 0x55 */ (PFN)GreIntQueryCodePageObjectStub,
-    /* 0x56 */ (PFN)GreQueryCharOutline,
-    /* 0x57 */ (PFN)GreRealizeString,
-    /* 0x58 */ (PFN)GreQueryCharMetricsTable,
-    /* 0x59 */ (PFN)GreBeginInkPath,
-    /* 0x5A */ (PFN)GreEndInkPath,
-    /* 0x5B */ (PFN)GreStrokeInkPath,
+    /* 0x56 */ (PFN)QueryCharOutline,
+    /* 0x57 */ (PFN)RealizeString,
+    /* 0x58 */ (PFN)QueryCharMetricsTable,
+    /* 0x59 */ (PFN)BeginInkPath,
+    /* 0x5A */ (PFN)EndInkPath,
+    /* 0x5B */ (PFN)StrokeInkPath,
     /* 0x5C */ (PFN)GreIntPaxGetPolyFillModeStub,
     /* 0x5D */ (PFN)GreIntPaxSetPolyFillModeStub,
     /* 0x5E */ (PFN)GreIntQueryMitreLimitStub,
@@ -1456,8 +996,8 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x66 */ (PFN)GreIntPaxStrokeAndFillPathStub,
     /* 0x67 */ (PFN)GreIntQueryNearestPaletteIndexStub,
     /* 0x68 */ (PFN)GreIntSetFontMappingFlagsStub,
-    /* 0x69 */ (PFN)GreQueryTabbedTextExtent,
-    /* 0x6A */ (PFN)GreTabbedCharStringAt,
+    /* 0x69 */ (PFN)QueryTabbedTextExtent,
+    /* 0x6A */ (PFN)TabbedCharStringAt,
     /* 0x6B */ (PFN)GreIntResetDC2Stub,
     /* 0x6C */ (PFN)GreIntGetHandleStub,
     /* 0x6D */ (PFN)GreIntGetHandleStub,
@@ -1473,7 +1013,7 @@ static int HookedCount(void)
 {
     int i, n = 0;
     for (i = 0; i < MAXTABLEENTRIES; i++) {
-        if (g_tblDriver[i] != g_tblDriverBefore[i]) n++;
+        if (g_tblDriver.pfnTblEntry[i] != g_tblDriverBefore[i]) n++;
     }
     return n;
 }
@@ -1511,13 +1051,13 @@ static BOOL LoadGre2Sdl(void)
         return FALSE;
     }
 
-    memcpy(g_tblDriverBefore, g_tblDriver, sizeof(g_tblDriver));
+    memcpy(g_tblDriverBefore, g_tblDriver.pfnTblEntry, sizeof(g_tblDriver));
 
     flParams.Version   = 0x00000210;
     flParams.TableSize = MAXTABLEENTRIES;
 
     flReturns.Flags   = &fsDeviceFlags;
-    flReturns.DispTab = g_tblDriver;
+    flReturns.DispTab = g_tblDriver.pfnTblEntry;
 
     drvRc = g_pfnEnable(EN_FILL_LDB, &flParams, &flReturns);
     if (drvRc != 0) {
@@ -1533,7 +1073,7 @@ static BOOL LoadGre2Sdl(void)
     nBad = 0;
     for (i = 0; i < MANDATORY_COUNT; i++) {
         ULONG fc = g_mandatorySlots[i];
-        if (g_tblDriver[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
+        if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
             F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                        "[GRE] GRE2SDL: mandatory NGre 0x%04lx(%s) not hooked by driver",
                        (unsigned long)fc, GreFuncName(fc));
@@ -1547,7 +1087,7 @@ static BOOL LoadGre2Sdl(void)
      * from fsDeviceFlags. */
     for (i = 0; i < MANDATORY_DISPLAY_COUNT; i++) {
         ULONG fc = g_mandatoryDisplaySlots[i];
-        if (g_tblDriver[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
+        if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
             F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                        "[GRE] GRE2SDL: display-mandatory NGre 0x%04lx(%s) "
                        "not hooked by driver",
@@ -1555,6 +1095,7 @@ static BOOL LoadGre2Sdl(void)
             nBad++;
         }
     }
+
 
     if (nBad > 0) {
         F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
@@ -1618,7 +1159,7 @@ static BOOL DestroyDc(ULONG hdc)
 
 static PFN *SelectTable(ULONG fnCode)
 {
-    return (fnCode & 0x0200UL) ? g_tblInternal : g_tblDriver;
+    return (fnCode & 0x0200UL) ? g_tblInternal : g_tblDriver.pfnTblEntry;
 }
 
 static PFN GetHandler(ULONG fnCode)
