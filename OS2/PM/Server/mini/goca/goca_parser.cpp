@@ -722,6 +722,78 @@ static LONG DoCharString(GPS *c, const BYTE *p, BOOL bGiven)
 }
 
 /*!
+ * @brief GCHSTM (0xF1) / GCCHSTM (0xB1) Character String Move.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h:
+ *   GCHSTM:  (len, P0, CP)
+ *   GCCHSTM: (len, CP)
+ * P0 is a GPOINT, two geometric parameters wide, read with coordSize
+ * and coordEndian, and is present only in GCHSTM. CP is a GSTR, the
+ * code points of the string, one byte per point in the current
+ * character set encoding. LEN is pointSize + cch for GCHSTM and cch
+ * for GCCHSTM; the pmord.h limits GCHSTM_SMC 251 and GCHSTM_LMC 247
+ * correspond to pointSize 4 and 8.
+ *
+ * Unlike GCHST and GCCHST, which leave the current position at the
+ * start of the string or unchanged, the Move forms advance the current
+ * position to the end of the string. This is expressed by omitting
+ * CHS_LEAVEPOS from the GreCharStringPos flags: GCCHSTE_MOVEPOS is
+ * B'0' and GCCHSTE_LEAVEPOS is 0x10, so the absence of the bit selects
+ * the advancing behaviour. GCHSTM additionally passes CHS_START_XY so
+ * that the string is placed at P0.
+ *
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GCHSTM (string at given position).
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH GCHSTM operand shorter than one point.
+ * @see os2tk45 pmgpi, "Character String Move at Given Position (GCHSTM) Order".
+ * @see EDM2, "GreCharStringPos".
+ */
+static LONG DoCharStringMove(GPS *c, const BYTE *p, BOOL bGiven)
+{
+    ULONG       len, cch;
+    POINTL      ptStart = {0, 0};
+    const BYTE *pStr;
+    ULONG       pointSize = 2u * (ULONG)c->coordSize;
+    ULONG       fl;
+
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
+
+    len = p[1];
+
+    /* MOVEPOS: CHS_LEAVEPOS is not set, so the current position
+       advances to the end of the string. */
+    fl = 0;
+
+    if (bGiven) {
+        /* GCHSTM: pointSize-byte point, then the code points. */
+        if (len < pointSize) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+        ptStart = PtsToPtl(c, p + 2);
+        fl |= CHS_START_XY;
+        pStr = p + 2 + pointSize;
+        cch  = len - pointSize;
+    } else {
+        /* GCCHSTM: no explicit point, string at the current position. */
+        pStr = p + 2;
+        cch  = len;
+    }
+
+    GocaTrace("[GOCA]   %s: %u chars at (%ld,%ld) movepos\n",
+              bGiven ? "GCHSTM" : "GCCHSTM", (unsigned)cch,
+              (long)ptStart.x, (long)ptStart.y);
+
+    GreCharStringPos(c->hdc, &ptStart, (PRECTL)NULL, fl, (LONG)cch,
+                     (PCH)pStr, (PLONG)NULL, (PCSP_INFO)NULL);
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
  * @brief GBOX (0xC0) / GCBOX (0x80).
  *
  * GBOX specifies both corners; GCBOX specifies the diagonally opposite
@@ -1094,6 +1166,184 @@ static LONG DoFillet(GPS *c, const BYTE *p, BOOL bGiven)
     GrePolyFillet(c->hdc, aptl, (LONG)nPts);
 
     GocaCallResult("GOCA_OK (%u pts)", (unsigned)nPts);
+    return GOCA_OK;
+}
+
+/*!
+ * @brief GARC (0xC6) / GCARC (0x86) Arc through three points.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h (ORDERS_GARC / ORDERL_GARC,
+ * ORDERS_GCARC / ORDERL_GCARC):
+ *   GARC:  (len, P0, P1, P2)
+ *   GCARC: (len, P1, P2)
+ * P0 is the start point and is present only in GARC; P1 is the
+ * intermediate point; P2 is the end point. Each point is a GPOINT,
+ * two geometric parameters wide, read with coordSize and coordEndian.
+ * LEN is exactly 3 * pointSize for GARC and 2 * pointSize for GCARC:
+ * the order carries a single arc and does not repeat.
+ *
+ * GreArc takes the start point from the current position and the array
+ * holds only the intermediate and end points, so GARC sets the current
+ * position to P0 before the call. On completion the current position is
+ * the end point. When the intermediate point coincides with the start
+ * or the end point the engine draws a straight line from the start to
+ * the end point.
+ *
+ * GreArc returns GPI_OK, GPI_HITS on a correlation hit, or GPI_ERROR;
+ * only GPI_ERROR is a failure. Inside an area or a path the engine posts
+ * PMERR_INV_NESTED_FIGURES when the arc continues a figure closed by
+ * GreBox* or GreFullArc*.
+ *
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GARC (start point given).
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH Operand length not equal to the point count.
+ * @see os2tk45 pmgpi, "Arc at a Given Position (GARC) Order".
+ * @see EDM2, "GreArc".
+ */
+static LONG DoArc(GPS *c, const BYTE *p, BOOL bGiven)
+{
+    ULONG  len, off;
+    POINTL aptl[2];
+    LONG   lRc;
+    ULONG  pointSize = 2u * (ULONG)c->coordSize;
+
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
+
+    len = p[1];
+    if (len != (bGiven ? 3u : 2u) * pointSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    off = 2;
+    if (bGiven) {
+        /* GARC: P0 from the stream becomes the arc start point */
+        POINTL ptStart = PtsToPtl(c, p + off);
+        off += pointSize;
+        GreSetCurrentPosition(c->hdc, &ptStart);
+    }
+
+    /* P1 (intermediate) and P2 (end) */
+    FillPtlArray(c, p + off, 2u, aptl);
+
+    GocaTrace("[GOCA]   %s: mid=(%ld,%ld) end=(%ld,%ld)\n",
+              bGiven ? "GARC" : "GCARC",
+              (long)aptl[0].x, (long)aptl[0].y,
+              (long)aptl[1].x, (long)aptl[1].y);
+
+    lRc = GreArc(c->hdc, aptl);
+    if (lRc == GPI_ERROR) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK (gre_rc=%ld)", (long)lRc);
+    return GOCA_OK;
+}
+
+/*!
+ * @brief GSFLT (0xE4) / GCSFLT (0xA4) Sharp Fillet.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h (ORDERS_GCSFLT / ORDERL_GCSFLT):
+ *   GSFLT:  (len, P0, P1, P2, ... PN-1, PN, S1, S2, ... SN/2)
+ *   GCSFLT: (len, P1, P2, ... PN-1, PN, S1, S2, ... SN/2)
+ * P0 is the start point of the first curve and is present only in GSFLT.
+ * The remaining points come in pairs: a control point followed by an
+ * end point, one pair per fillet. The sharpness values follow all the
+ * points, one per fillet, so their count is half the operand point count.
+ *
+ * Points are GPOINT, two geometric parameters wide, read with coordSize
+ * and coordEndian. Sharpness is GROF: a FIXED quantity, four bytes wide
+ * in both the SHORT and the LONG variant, following coordEndian; the
+ * high-order word holds the integer part and the low-order word the
+ * fractional part, so 0x00010000 is a sharpness of one.
+ *
+ * One fillet occupies 2 * pointSize + 4 bytes of operand, so the operand
+ * length after the optional start point must be a whole multiple of that
+ * value. LEN is pointSize + nCurves * (2 * pointSize + 4) for GSFLT and
+ * nCurves * (2 * pointSize + 4) for GCSFLT.
+ *
+ * GrePolyFilletSharp takes the start of the first fillet from the current
+ * position, so GSFLT sets the current position to P0 before the call.
+ * cPoints is the number of coordinate pairs, not the number of fillets,
+ * and the sharpness array carries one element per fillet. The end point
+ * of each fillet becomes the start of the next; on completion the current
+ * position is the end point of the last fillet. A zero cPoints returns
+ * success, which covers the GCSFLT No-Op and the GSFLT Move Type form.
+ *
+ * @param [in] c      GOCA context.
+ * @param [in] p      Pointer to the order.
+ * @param [in] bGiven TRUE for GSFLT (start point given).
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                Order processed (No-Op and Move included).
+ * @retval GOCA_EC_INVALID_LENGTH Operand length not a whole number of fillets,
+ *                                or GSFLT without a start point.
+ * @see os2tk45 pmgpi, "Sharp Fillet at Given Position (GSFLT) Order".
+ * @see EDM2, "GrePolyFilletSharp".
+ */
+static LONG DoSharpFillet(GPS *c, const BYTE *p, BOOL bGiven)
+{
+    ULONG      len, rem, off, nCurves, nPts, i, curveSize;
+    POINTL     aptl[GOCA_MAX_POINTS];
+    FIXED      afxSharp[GOCA_MAX_POINTS / 2];
+    const BYTE *pSharp;
+    LONG       lRc;
+    ULONG      pointSize = 2u * (ULONG)c->coordSize;
+
+    GocaCallEnter("p=%p, bGiven=%d", p, (int)bGiven);
+
+    len = p[1];
+    off = 2;
+    rem = len;
+
+    if (bGiven) {
+        /* GSFLT: pointSize-byte start point, then the fillet operands. */
+        if (len < pointSize) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+        {
+            POINTL ptStart = PtsToPtl(c, p + off);
+            GreSetCurrentPosition(c->hdc, &ptStart);
+        }
+        off += pointSize;
+        rem -= pointSize;
+    }
+
+    /* Each fillet costs two points plus one 4-byte sharpness value */
+    curveSize = 2u * pointSize + 4u;
+    if (rem % curveSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+    nCurves = rem / curveSize;
+    nPts    = 2u * nCurves;
+
+    /* All points precede all sharpness values */
+    FillPtlArray(c, p + off, nPts, aptl);
+    pSharp = p + off + nPts * pointSize;
+
+    for (i = 0; i < nCurves; i++) {
+        const BYTE *q = pSharp + i * 4u;
+        if (c->coordEndian == GOCA_ENDIAN_LE) {
+            afxSharp[i] = (FIXED)(((ULONG)q[3] << 24) | ((ULONG)q[2] << 16) |
+                                  ((ULONG)q[1] <<  8) |  (ULONG)q[0]);
+        } else {
+            afxSharp[i] = (FIXED)GocaGetU32(q);
+        }
+    }
+
+    GocaTrace("[GOCA]   %s: %u fillets, end=(%ld,%ld)\n",
+              bGiven ? "GSFLT" : "GCSFLT", (unsigned)nCurves,
+              (long)(nPts > 0 ? aptl[nPts - 1].x : 0),
+              (long)(nPts > 0 ? aptl[nPts - 1].y : 0));
+
+    lRc = GrePolyFilletSharp(c->hdc, aptl, (LONG)nPts, afxSharp);
+    if (lRc == GPI_ERROR) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK (%u fillets, gre_rc=%ld)",
+                   (unsigned)nCurves, (long)lRc);
     return GOCA_OK;
 }
 
@@ -2572,6 +2822,11 @@ static LONG DoBeginSegment(GPS *c, const BYTE *p)
         c->uPos += cbSegData;
     }
 
+    /* A chained segment with the PROLOG bit opens the prolog section. */
+    if (bChained && pSeg->bProlog) {
+        c->bInProlog = TRUE;
+    }
+
     GocaTrace("[GOCA]   GBSEG: id=%lu flag1=%02X flag2=%02X chained=%d prolog=%d app=%u segl=%lu\n",
               (unsigned long)segId, (unsigned)fbFlag1, (unsigned)fbFlag2,
               (int)bChained, (int)pSeg->bProlog, (unsigned)pSeg->uchApp,
@@ -3135,6 +3390,117 @@ static LONG DoSetViewingWindow(GPS *c, const BYTE *p)
 }
 
 /*!
+ * @brief GSSB (0x32) Set Segment Boundary.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h (ORDERS_GSSB / ORDERL_GSSB):
+ * (len, res, mask, bb[n])
+ *
+ * res must be zero. mask is a single byte: bits 0-1 (0xC0) are RES1 and
+ * bits 6-7 (0x03) are RES2, both must be zero; XL (0x20), XR (0x10),
+ * YB (0x08) and YT (0x04) select which boundaries are present in bb[].
+ * bb[] holds one GROSOL value per set bit in the order XL, XR, YB, YT;
+ * n is the number of set bits and LEN is 2 + n * coordSize.
+ *
+ * The order is valid only in a root-segment prolog. A root segment spans
+ * the whole device context, so its declared maximum extent is the
+ * graphics field of that DC: GreSetGraphicsField applies it and
+ * GreGetGraphicsField supplies the boundaries absent from mask.
+ *
+ * GreSetGraphicsField raises an error when xLeft exceeds xRight or
+ * yBottom exceeds yTop, so the rectangle is normalised before the call.
+ * Its boundaries are inclusive; by default no clipping is performed.
+ *
+ * @param [in] c  GOCA context.
+ * @param [in] p  Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                     Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH      Operand length inconsistent with mask.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO   Reserved byte or mask bits non-zero.
+ * @retval GOCA_EC_SEGCHAR_OUTSIDE_PROLOG Order outside a root-segment prolog.
+ * @see os2tk45 pmgpi, "Set Segment Boundary (GSSB) Order".
+ * @see EDM2, "GreSetGraphicsField" / "GreGetGraphicsField".
+ */
+static LONG DoSetSegmentBoundary(GPS *c, const BYTE *p)
+{
+    UCHAR  uchRes, fbMask;
+    ULONG  len, nValues, off;
+    RECTL  rcl;
+
+    GocaCallEnter("p=%p", p);
+
+    /* Valid only in a root-segment prolog: a called segment has no
+       boundary of its own, and outside a prolog the order is invalid. */
+    if (c->uCallDepth != 0 || !c->bInProlog) {
+        GOCA_RETURN_ERROR(GOCA_EC_SEGCHAR_OUTSIDE_PROLOG);
+    }
+
+    len = p[1];
+    if (len < 2u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    uchRes = p[2];
+    fbMask = p[3];
+    if (uchRes != 0 || (fbMask & 0xC3u) != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* Count boundary values from mask bits */
+    nValues = 0;
+    if (fbMask & GSSB_XLEFT)   nValues++;
+    if (fbMask & GSSB_XRIGHT)  nValues++;
+    if (fbMask & GSSB_YBOTTOM) nValues++;
+    if (fbMask & GSSB_YTOP)    nValues++;
+
+    if (len != 2u + nValues * (ULONG)c->coordSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    /* Current graphics field is the base for boundaries absent from MASK */
+    if (!GreGetGraphicsField(c->hdc, &rcl)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    /* Read boundary values in order XL, XR, YB, YT */
+    off = 4;
+    if (fbMask & GSSB_XLEFT) {
+        rcl.xLeft = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+    }
+    if (fbMask & GSSB_XRIGHT) {
+        rcl.xRight = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+    }
+    if (fbMask & GSSB_YBOTTOM) {
+        rcl.yBottom = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+    }
+    if (fbMask & GSSB_YTOP) {
+        rcl.yTop = GocaGetCoord(c, p + off);
+        off += (ULONG)c->coordSize;
+    }
+
+    /* GreSetGraphicsField rejects an inverted rectangle */
+    if (rcl.xLeft > rcl.xRight) {
+        LONG t = rcl.xLeft; rcl.xLeft = rcl.xRight; rcl.xRight = t;
+    }
+    if (rcl.yBottom > rcl.yTop) {
+        LONG t = rcl.yBottom; rcl.yBottom = rcl.yTop; rcl.yTop = t;
+    }
+
+    GocaTrace("[GOCA]   GSSB: (%ld,%ld)-(%ld,%ld) mask=%02X\n",
+              (long)rcl.xLeft, (long)rcl.yBottom,
+              (long)rcl.xRight, (long)rcl.yTop, (unsigned)fbMask);
+
+    if (!GreSetGraphicsField(c->hdc, &rcl)) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
+/*!
  * @brief GSTV (0x31) Set Viewing Transform.
  *
  * Layout per os2tk45 pmgpi and pmord.h (ORDERS_GSTM / ORDERL_GSTM):
@@ -3372,9 +3738,16 @@ LONG GocaParseStream(GPS *c)
             case OCODE_GNOP1:
             case OCODE_GCOMT:
             case OCODE_GESD:
-            case OCODE_GEPROL:
             case OCODE_GSGCH:
                 break;
+
+           case OCODE_GEPROL:
+               /* End Segment Prolog (X'3E'). Closes the prolog opened by a
+                  Begin Segment order with the PROLOG bit set. */
+               if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
+               if (!c->bInProlog) { rc = GOCA_EC_END_PROLOG_OUTSIDE; break; }
+               c->bInProlog = FALSE;
+               break;
 
             case OCODE_GBSEG:
                 rc = DoBeginSegment(c, p);
@@ -3920,12 +4293,18 @@ LONG GocaParseStream(GPS *c)
             case OCODE_GCBOX:   rc = DoBox(c, p, FALSE);  break;
             case OCODE_GCHST:   rc = DoCharString(c, p, TRUE); break;
             case OCODE_GCCHST:  rc = DoCharString(c, p, FALSE);  break;
+            case OCODE_GCHSTM:  rc = DoCharStringMove(c, p, TRUE); break;
+            case OCODE_GCCHSTM: rc = DoCharStringMove(c, p, FALSE); break;
             case OCODE_GRLINE:  rc = DoRelativeLine(c, p, TRUE); break;
             case OCODE_GCRLINE: rc = DoRelativeLine(c, p, FALSE);  break;
             case OCODE_GBEZ:    rc = DoBezier(c, p, TRUE); break;
             case OCODE_GCBEZ:   rc = DoBezier(c, p, FALSE);  break;
             case OCODE_GFLT:    rc = DoFillet(c, p, TRUE); break;
             case OCODE_GCFLT:   rc = DoFillet(c, p, FALSE);  break;
+            case OCODE_GSFLT:   rc = DoSharpFillet(c, p, TRUE); break;
+            case OCODE_GCSFLT:  rc = DoSharpFillet(c, p, FALSE); break;
+            case OCODE_GARC:    rc = DoArc(c, p, TRUE); break;
+            case OCODE_GCARC:   rc = DoArc(c, p, FALSE); break;
 
             /* ============ long: attributes ============ */
             case OCODE_GPSAP:
@@ -3979,6 +4358,10 @@ LONG GocaParseStream(GPS *c)
             case OCODE_GSTV:
                 rc = DoSetViewingTransform(c, p);
                 break;
+
+           case OCODE_GSSB:
+               rc = DoSetSegmentBoundary(c, p);
+               break;
 
             case OCODE_GPSPIK:
                 rc = GocaPushPickId(c);
@@ -4246,6 +4629,14 @@ LONG GocaParseStream(GPS *c)
         c->uPos += cbOrder;
     }
 
+    if (c->bInProlog) {
+        c->lError     = GOCA_EC_INVALID_IN_PROLOG;
+        c->uErrOffset = c->cbStream;
+        c->uErrOrder  = OCODE_GBSEG;
+        GocaCallResult("GOCA_EC_INVALID_IN_PROLOG");
+        return c->lError;
+    }
+
     GocaTrace("[GOCA] ===== stream done: %u bytes =====\n",
               (unsigned)c->uPos);
     GocaCallResult("GOCA_OK (%u bytes)", (unsigned)c->uPos);
@@ -4387,7 +4778,7 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'39' */ OCODE_GSCR:    return "GSCR";
         case /* X'3A' */ OCODE_GSCD:    return "GSCD";
         case /* X'3B' */ OCODE_GSMP:    return "GSMP";  // Obsolete in AFP
-        case OCODE_GPSMP:   return "GPSMP";
+        case OCODE_GPSMP:    return "GPSMP";
         case /* X'3C' */ OCODE_GSMS:    return "GSMS";
         case /* X'3E' */ OCODE_GEPROL:  return "GEPROL";
 //        case /* X'5E' */ OCODE_GECP:    return "GECP"; AFP COCA
@@ -4407,7 +4798,7 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'C7' */ OCODE_GFARC:   return "GFARC";
 
         case /* X'43' */ OCODE_GSPIK:   return "GSPIK";
-        case OCODE_GPSPIK:  return "GPSPIK";
+        case OCODE_GPSPIK:   return "GPSPIK";
 
         case /* X'91' */ OCODE_GCBIMG:  return "GCBIMG";
         case /* X'92' */ OCODE_GIMD:    return "GIMD";
@@ -4425,20 +4816,20 @@ const char *GocaOrderName(UCHAR uCode)
         case /* X'E5' */ OCODE_GBEZ:   return "GBEZ"; //??? name differs
 
         case OCODE_GPSCE:    return "GPSCE";
-        case OCODE_GESD:    return "GESD";
-        case OCODE_VLONG:   return "VLONG";
-        case OCODE_GBSEG:   return "GBSEG";
+        case OCODE_GESD:     return "GESD";
+        case OCODE_VLONG:    return "VLONG";
+        case OCODE_GBSEG:    return "GBSEG";
         case /* X'71' */ OCODE_GESEG:   return "GESEG";
         case /* X'7D' */ OCODE_GCFIG:   return "GCFIG";
-        case OCODE_GBEL:    return "GBEL";
-        case OCODE_GEEL:    return "GEEL";
-        case OCODE_GLABL:   return "GLABL";
-        case OCODE_GBPTH:   return "GBPTH";
-        case OCODE_GEPTH:   return "GEPTH";
-        case OCODE_GFPTH:   return "GFPTH";
-        case OCODE_GOPTH:   return "GOPTH";
-        case OCODE_GMPTH:   return "GMPTH";
-        case OCODE_GSCPTH:  return "GSCPTH";
+        case OCODE_GBEL:     return "GBEL";
+        case OCODE_GEEL:     return "GEEL";
+        case OCODE_GLABL:    return "GLABL";
+        case OCODE_GBPTH:    return "GBPTH";
+        case OCODE_GEPTH:    return "GEPTH";
+        case OCODE_GFPTH:    return "GFPTH";
+        case OCODE_GOPTH:    return "GOPTH";
+        case OCODE_GMPTH:    return "GMPTH";
+        case OCODE_GSCPTH:   return "GSCPTH";
         case OCODE_GPOP:     return "GPOP";
         case OCODE_GPSCOL:   return "GPSCOL";
         case OCODE_GPSECOL:  return "GPSECOL";
@@ -4475,8 +4866,15 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GCALLS:   return "GCALLS";
         case OCODE_GSBCOL:   return "GSBCOL";
         case OCODE_GPSBCOL:  return "GPSBCOL";
-        case OCODE_GSTV:    return "GSTV";
-    default:            return "?";
+        case OCODE_GSTV:     return "GSTV";
+        case OCODE_GSSB:     return "GSSB";
+        case OCODE_GARC:     return "GARC";
+        case OCODE_GCARC:    return "GCARC";
+        case OCODE_GSFLT:    return "GSFLT";
+        case OCODE_GCSFLT:   return "GCSFLT";
+        case OCODE_GCHSTM:   return "GCHSTM";
+        case OCODE_GCCHSTM:  return "GCCHSTM";
+        default:             return "?";
     }
 }
 

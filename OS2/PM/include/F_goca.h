@@ -182,6 +182,7 @@ typedef struct _GPS {
 
     /* Image state (GBIMG/GCBIMG -> GIMD -> GEIMG) */
     BOOL      bInImage;           /* TRUE between Begin Image and End Image */
+    BOOL      bInProlog;          /* TRUE between GBSEG(PROLOG) and GEPROL */
     POINTL    ptlImageOrigin;     /* Top-left origin in GPS coordinates */
     USHORT    usImageWidth;       /* Width in pels */
     USHORT    usImageHeight;      /* Height in rows */
