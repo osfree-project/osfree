@@ -17,7 +17,7 @@
 | **[H2]** | `pmddi.h`, `pmddim.h` — типы и макросы GRE |
 | **[H3]** | `pmgpi.h` — маски бандлов, `PRIM_*`, `MARKSYM_*` |
 | **[H4]** | `F_gocaerr.h` — `GOCA_EC_*`, категории |
-| **[H5]** | `F_goca.h` — `GOCA_CTX`, `GOCA_STACK_ENTRY`, кодек |
+| **[H5]** | `F_goca.h` — `GPS`, `GOCA_STACK_ENTRY`, кодек |
 
 ---
 
@@ -31,7 +31,7 @@
 |---|---|
 | Environment Interface | `GocaInit()`, `GocaParseStream()`, в дальнейшем MO/DCA (.met) и PM GPI |
 | Drawing Processor | Диспетчер `switch(oc)` + обработчики `Do*` |
-| Graphics Presentation Space | `GOCA_CTX` |
+| Graphics Presentation Space | `GPS` |
 | GP Storage / Segments | Вне парсера (сервер: `DrawSegment`, `DrawChain`) |
 | GP Storage / Resources | DC (шрифты, цветовые таблицы, LCID) |
 
@@ -41,11 +41,11 @@
 |---|---|---|---|
 | L4 | Приложение / MO:DCA / IPDS / GDDM | Формирование потока | — |
 | L3 | `PMGPI.DLL` | PS, ассоциация, сегментное хранилище | `HPS` |
-| **L2** | **`goca_parser`** | **Декодирование GOCA, GPS, трансляция** | **`GOCA_CTX`, `HDC`** |
+| **L2** | **`goca_parser`** | **Декодирование GOCA, GPS, трансляция** | **`GPS`, `HDC`** |
 | L1 | `PMGRE.DLL` | Исполнение примитивов, DC, клип, XFORM, скобки area/path | `HDC` |
 | L0 | `EDD*.C` | Device bundles, растеризация | `DC` |
 
-Парсер не создаёт PS, не вызывает `GpiAssociate`, не адресует `HPS`. Единственный канал вывода — `Gre*` через `c->hdc`.
+Единственный канал вывода — `Gre*` через `c->hdc`.
 
 ### 1.3. Диалектный охват
 
@@ -60,9 +60,9 @@
 
 ---
 
-## 2. GPS: `GOCA_CTX`
+## 2. GPS
 
-**GPS ≡ `GOCA_CTX`.** Единственный носитель состояния графического процессора.
+GPS  Единственный носитель состояния графического процессора.
 
 ### 2.1. Состав
 
@@ -107,7 +107,7 @@
 | Pick ID | GPS | `lPickId` |
 | Формат потока | GPS | `coordSize`, `coordEndian` |
 
-Признаки `bInArea`, `uAreaFlags`, `bInPath` в GPS отсутствуют: скобки area и path ведёт движок.
+скобки area и path ведёт движок.
 
 ### 2.3. Инициализация
 
@@ -1433,12 +1433,9 @@ GreDrawBits(hdc, pbImageData, &bmi2, 4, aptl, lRop, BBO_TARGWORLD)
 
 | № | Инвариант |
 |---|---|
-| I-1 | GPS ≡ `GOCA_CTX` |
-| I-2 | Парсер не создаёт PS, не вызывает `GpiAssociate`, не адресует `HPS` |
 | I-3 | Все `Gre*` — макросы `pmddim.h`; маски и поля — `pmgpi.h`; опкоды и структуры — `pmord.h` |
 | I-4 | Бандлы в вызовах голые; `D*BUNDLE` строит движок |
 | I-5 | Бит drawing default ставится в обе маски |
 | I-12 | Скобки area и path ведёт GRE; нарушения детектируются по `PMERR_*` |
 | I-13 | Скобка image ведётся в GPS; буферизация до GEIMG, один `GreDrawBits` |
 | I-14 | Image: GOCA top-down → PM bottom-up, инверсия при приёме GIMD |
-| I-16 | `MARKSYM_*` совпадают с GOCA 1:1 |

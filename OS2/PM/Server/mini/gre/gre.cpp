@@ -333,154 +333,6 @@ static ULONG __cdecl GreIntQueryDeviceNames(
 /*  Clip dispatchers (real)                                               */
 /* ======================================================================== */
 
-static ULONG __cdecl GreDrvGetClipBox(ULONG hdc, ULONG prclRect,
-                                       ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !prclRect) return (ULONG)RGN_ERROR;
-    return (ULONG)pDc->GetClipBox(*(PRECTL)prclRect);
-}
-
-static ULONG __cdecl GreDrvGetClipRects(ULONG hdc, ULONG prclBound,
-                                         ULONG pControl, ULONG parclRect,
-                                         ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->EnumClipRects((const RECTL *)prclBound,
-                                     (PRGNRECT)pControl, (PRECTL)parclRect);
-}
-
-static ULONG __cdecl GreDrvOffsetClipRegion(ULONG hdc, ULONG pdpt,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    PPOINTL pptl = (PPOINTL)pdpt;
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !pptl) return (ULONG)RGN_ERROR;
-    return (ULONG)pDc->OffsetClipRegion(pptl->x, pptl->y);
-}
-
-static ULONG __cdecl GreDrvPtVisible(ULONG hdc, ULONG pptlPoint,
-                                      ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !pptlPoint) return (ULONG)PVIS_ERROR;
-    return (ULONG)pDc->PtVisible(*(PPOINTL)pptlPoint);
-}
-
-static ULONG __cdecl GreDrvRectVisible(ULONG hdc, ULONG prclRect,
-                                        ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !prclRect) return (ULONG)RVIS_ERROR;
-    return (ULONG)pDc->RectVisible(*(PRECTL)prclRect);
-}
-
-static ULONG __cdecl GreDrvQueryClipRegion(ULONG hdc, ULONG pInstance,
-                                            ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)HRGN_ERROR;
-    Fs_Region *p = pDc->QueryClipRegion();
-    return p ? (ULONG)p->ToHandle() : 0UL;
-}
-
-static ULONG __cdecl GreDrvSelectClipRegion(ULONG hdc, ULONG hrgn,
-                                             ULONG phrgnOld,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    Fs_Region *pOld = NULL;
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)RGN_ERROR;
-    LONG lC = pDc->SelectClipRegion(Fs_Region::FromHandle((HRGN)hrgn),
-                                     phrgnOld ? &pOld : NULL);
-    if (phrgnOld) *(PHRGN)phrgnOld = pOld ? pOld->ToHandle() : (HRGN)NULL;
-    return (ULONG)lC;
-}
-
-static ULONG __cdecl GreDrvIntersectClipRectangle(ULONG hdc, ULONG prclRect,
-                                                   ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !prclRect) return (ULONG)RGN_ERROR;
-    return (ULONG)pDc->IntersectClipRectangle(*(PRECTL)prclRect);
-}
-
-static ULONG __cdecl GreDrvExcludeClipRectangle(ULONG hdc, ULONG prclRect,
-                                                 ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !prclRect) return (ULONG)RGN_ERROR;
-    return (ULONG)pDc->ExcludeClipRectangle(*(PRECTL)prclRect);
-}
-
-static ULONG __cdecl GreDrvSetXformRect(ULONG hdc, ULONG prclRect,
-                                         ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !prclRect) return (ULONG)RGN_ERROR;
-    return (ULONG)pDc->SetXformRect(*(PRECTL)prclRect);
-}
-
-static ULONG __cdecl GreDrvSaveRegion(ULONG hdc, ULONG cSave,
-                                       ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    if ((LONG)cSave < 0) return (ULONG)FALSE;
-    if (cSave == 1) return (ULONG)pDc->InitRegionState();
-    return (ULONG)pDc->SaveRegionState();
-}
-
-static ULONG __cdecl GreDrvRestoreRegion(ULONG hdc, ULONG cSave,
-                                          ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->RestoreRegionState((LONG)cSave);
-}
-
-static ULONG __cdecl GreDrvSelectPathRegion(ULONG hdc, ULONG hrgn,
-                                             ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->SelectPathRegion(Fs_Region::FromHandle((HRGN)hrgn));
-}
-
-static ULONG __cdecl GreDrvRegionSelectBitmap(ULONG hdc, ULONG hbm,
-                                               ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)hbm; (void)pInstance; (void)lFunction;
-    if (!pDc) return (ULONG)FALSE;
-    return (ULONG)pDc->RegionSelectBitmap();
-}
-
-static ULONG __cdecl GreDrvCopyClipRegion(ULONG hdc, ULONG hrgn,
-                                           ULONG prclBounds, ULONG flOptions,
-                                           ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    Fs_Region *pDst = Fs_Region::FromHandle((HRGN)hrgn);
-    (void)pInstance; (void)lFunction;
-    if (!pDc || !pDst) return (ULONG)RGN_ERROR;
-    return (ULONG)pDc->CopyClipRegion(*pDst, flOptions);
-}
-
 static ULONG __cdecl GreDrvSelectClipPath(ULONG hdc, ULONG idPath,
                                            ULONG flOptions,
                                            ULONG pInstance, ULONG lFunction)
@@ -499,11 +351,6 @@ static ULONG __cdecl GreDrvClipPathCurves(ULONG hdc, ULONG pPath,
     (void)pPath; (void)pPipeline; (void)pInstance; (void)lFunction;
     return (ULONG)(pDc ? TRUE : FALSE);
 }
-
-
-
-
-
 
 /* ======================================================================== */
 /*  Remaining driver-table stubs (not implemented)                        */
@@ -771,25 +618,25 @@ static DISPATCHER g_tblDriver = {
     /* 0x6B 0x406B */ (PFN)FrameRegion,
     /* 0x6C -------- */ NULL,
     /* 0x6D -------- */ NULL,
-    /* 0x6E 0x406E */ (PFN)GreDrvGetClipBox,
-    /* 0x6F 0x406F */ (PFN)GreDrvGetClipRects,
-    /* 0x70 0x4070 */ (PFN)GreDrvOffsetClipRegion,
-    /* 0x71 0x4071 */ (PFN)GreDrvPtVisible,
-    /* 0x72 0x4072 */ (PFN)GreDrvRectVisible,
-    /* 0x73 0x4073 */ (PFN)GreDrvQueryClipRegion,
-    /* 0x74 0x4074 */ (PFN)GreDrvSelectClipRegion,
-    /* 0x75 0x4075 */ (PFN)GreDrvIntersectClipRectangle,
-    /* 0x76 0x4076 */ (PFN)GreDrvExcludeClipRectangle,
-    /* 0x77 0x4077 */ (PFN)GreDrvSetXformRect,
+    /* 0x6E 0x406E */ (PFN)GetClipBox,
+    /* 0x6F 0x406F */ (PFN)GetClipRects,
+    /* 0x70 0x4070 */ (PFN)OffsetClipRegion,
+    /* 0x71 0x4071 */ (PFN)PtVisible,
+    /* 0x72 0x4072 */ (PFN)RectVisible,
+    /* 0x73 0x4073 */ (PFN)QueryClipRegion,
+    /* 0x74 0x4074 */ (PFN)SelectClipRegion,
+    /* 0x75 0x4075 */ (PFN)IntersectClipRectangle,
+    /* 0x76 0x4076 */ (PFN)ExcludeClipRectangle,
+    /* 0x77 0x4077 */ (PFN)SetXformRect,
     /* 0x78 -------- */ NULL,
     /* 0x79 -------- */ NULL,
     /* 0x7A -------- */ NULL,
-    /* 0x7B 0x407B */ (PFN)GreDrvSaveRegion,
-    /* 0x7C 0x407C */ (PFN)GreDrvRestoreRegion,
-    /* 0x7D 0x407D */ (PFN)GreDrvClipPathCurves,
-    /* 0x7E 0x407E */ (PFN)GreDrvSelectPathRegion,
-    /* 0x7F 0x407F */ (PFN)GreDrvRegionSelectBitmap,
-    /* 0x80 0x4080 */ (PFN)GreDrvCopyClipRegion,
+    /* 0x7B 0x407B */ (PFN)SaveRegion,
+    /* 0x7C 0x407C */ (PFN)RestoreRegion,
+    /* 0x7D 0x407D */ (PFN)ClipPathCurves,
+    /* 0x7E 0x407E */ (PFN)SelectPathRegion,
+    /* 0x7F 0x407F */ (PFN)RegionSelectBitmap,
+    /* 0x80 0x4080 */ (PFN)CopyClipRegion,
     /* 0x81 0x4081 */ (PFN)SetupDC,
     /* 0x82 -------- */ NULL,
     /* 0x83 0x4083 */ (PFN)GetPageUnits,

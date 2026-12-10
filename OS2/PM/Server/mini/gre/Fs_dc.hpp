@@ -13,6 +13,7 @@
 #include "Fs_strings.hpp"
 #include "Fs_polygon.hpp"
 #include "Fs_inkpath.hpp"
+#include "Fs_clip.hpp"
 
 /*!
  * @class Fs_Dc
@@ -773,10 +774,10 @@ private:
  * @retval GPI_OK    All requested suboperations succeeded.
  * @retval GPI_ERROR At least one mandatory Gre hook returned failure.
  */
-ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
-                                    ULONG xOrg, ULONG yOrg,
-                                    const RECTL * prclBounds, ULONG flFlags,
-                                    ULONG pInstance, ULONG fnCode);
+//ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
+//                                    ULONG xOrg, ULONG yOrg,
+//                                    const RECTL * prclBounds, ULONG flFlags,
+//                                    ULONG pInstance, ULONG fnCode);
 
 /*!
  * @brief GRE-side default implementation of GreNotifyClipChange.

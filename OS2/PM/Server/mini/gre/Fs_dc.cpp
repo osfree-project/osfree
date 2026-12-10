@@ -805,6 +805,7 @@ int Fs_DcList::CountActive()
  * @retval GPI_OK    All requested suboperations succeeded.
  * @retval GPI_ERROR At least one mandatory Gre hook returned failure.
  */
+#if 0
 ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
                                     ULONG xOrg, ULONG yOrg,
                                     const RECTL * prclBounds, ULONG flFlags,
@@ -855,7 +856,7 @@ ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
     F_DbgCtxExitf(ctx, "%d", ok ? 1 : 0);
     return ok ? (ULONG)GPI_OK : (ULONG)GPI_ERROR;
 }
-
+#endif
 
 /*!
  * @brief GRE-side default implementation of GreNotifyClipChange.
@@ -883,6 +884,7 @@ ULONG __cdecl SetupDC(HDC hdc, HRGN hrgnVis,
  * @return GPI_OK unconditionally.
  * @retval GPI_OK Notification accepted.
  */
+
 ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
                                              ULONG cRect, ULONG idClipPath,
                                              ULONG pInstance, ULONG fnCode)
@@ -897,6 +899,7 @@ ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
     F_DbgCtxExitf(ctx, "GPI_OK");
     return (ULONG)GPI_OK;
 }
+
 
 /*!
  * @brief GreOpenDC — create an output device context (DC).
