@@ -4659,8 +4659,6 @@ const char *GocaErrorName(LONG lError)
     switch (lError) {
         case GOCA_OK:
             return "OK";
-
-        /* ---- GOCA exceptions without a PM counterpart ---- */
         case GOCA_EC_UNALLOCATED_ORDER:
             return "EC-0001: Unallocated order code";
         case GOCA_EC_INVALID_ATTR_VALUE:
@@ -4683,8 +4681,6 @@ const char *GocaErrorName(LONG lError)
             return "EC-E302: Negative SWEEP in Partial Arc";
         case GOCA_EC_PARC_NEGATIVE_START:
             return "EC-E303: Negative START in Partial Arc";
-
-        /* ---- GOCA exceptions aliased to PMERR values ---- */
         case GOCA_ERR_NOMEM:
             return "EC: out of memory";
         case GOCA_EC_GBAR_NESTED:
