@@ -3780,6 +3780,290 @@ static LONG DoSetViewingTransform(GPS *c, const BYTE *p)
     return GOCA_OK;
 }
 
+/*!
+ * @brief GESCP registered identifier GEBB_REGID (0x02), Escape Bitblt.
+ *
+ * Layout per pmord.h (ORDERL_GEBB, packed):
+ * (flags, mix, cPoints, bmid, reserved, options, points[cPoints])
+ * flags is one byte, mix two, cPoints one, bmid four, reserved four,
+ * options four, then cPoints coordinate pairs of two 32-bit values
+ * each. The fixed part is sixteen bytes, so the parameter block is
+ * 16 + 8 * cPoints bytes and the enclosing order length is
+ * 18 + 8 * cPoints. GEBB_LMP 29 is the capacity of a long-format
+ * order, (255 - 2 - 16) / 8, not a permitted point count.
+ *
+ * All multi-byte fields follow coordEndian, as established for GBBLT
+ * by a captured pair of orders. mix is passed to GreBitblt as lRop
+ * and options as flOptions unchanged; the options field carries the
+ * full flag set, including BLTMODE_SRC_BITMAP and BBO_TARGWORLD, not
+ * only the compression field.
+ *
+ * cPoints is the number of coordinate pairs and is passed through
+ * unchanged: two pairs address the destination rectangle only, three
+ * give the source bottom-left corner for a copy between equal
+ * rectangles, four give both rectangles in full. The permitted values
+ * are 2, 3 and 4.
+ *
+ * reserved must be zero. flags is treated as reserved by analogy with
+ * the FLAGS field of GBBLT, whose only architected value is zero; the
+ * escape layout does not document it.
+ *
+ * BLTMODE_ATTRS_PRES is cleared before the call: the escape layout
+ * carries no attribute block, so leaving the bit set would make the
+ * engine dereference the NULL pBattrs.
+ *
+ * @param [in] c       GOCA context.
+ * @param [in] p       Pointer to the first byte of the parameter block.
+ * @param [in] cbParms Bytes in the parameter block.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                     Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH      Block shorter than the fixed part,
+ *                                     cPoints outside 2..4, or length
+ *                                     inconsistent with cPoints.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO   Reserved flags or reserved field
+ *                                     non-zero.
+ * @see pmord.h, ORDERL_GEBB.
+ * @see EDM2, "GreBitblt".
+ */
+static LONG DoEscapeBitblt(GPS *c, const BYTE *p, ULONG cbParms)
+{
+    UCHAR  fbFlags, cPoints;
+    USHORT usMix;
+    ULONG  ulBmid, ulReserved, ulOptions, off, i;
+    POINTL aptl[GEBB_LMP];
+    LONG   lRc;
+    BOOL   bLE = (c->coordEndian == GOCA_ENDIAN_LE);
+
+    GocaCallEnter("p=%p, cbParms=%u", p, (unsigned)cbParms);
+
+    /* The fixed part must be present before any field is read */
+    if (cbParms < 16u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    fbFlags = p[0];
+    cPoints = p[3];
+
+    if (bLE) {
+        usMix      = (USHORT)(((USHORT)p[2] << 8) | p[1]);
+        ulBmid     = ((ULONG)p[7]  << 24) | ((ULONG)p[6]  << 16) |
+                     ((ULONG)p[5]  <<  8) |  (ULONG)p[4];
+        ulReserved = ((ULONG)p[11] << 24) | ((ULONG)p[10] << 16) |
+                     ((ULONG)p[9]  <<  8) |  (ULONG)p[8];
+        ulOptions  = ((ULONG)p[15] << 24) | ((ULONG)p[14] << 16) |
+                     ((ULONG)p[13] <<  8) |  (ULONG)p[12];
+    } else {
+        usMix      = GocaGetU16(p + 1);
+        ulBmid     = GocaGetU32(p + 4);
+        ulReserved = GocaGetU32(p + 8);
+        ulOptions  = GocaGetU32(p + 12);
+    }
+
+    if (fbFlags != 0 || ulReserved != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    /* GreBitblt accepts two, three or four coordinate pairs */
+    if (cPoints < 2u || cPoints > 4u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+    if (cbParms != 16u + 8u * (ULONG)cPoints) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    /* Points are POINTL: two 32-bit values, coordEndian */
+    off = 16;
+    for (i = 0; i < (ULONG)cPoints; i++) {
+        const BYTE *q = p + off;
+        if (bLE) {
+            aptl[i].x = (LONG)(((ULONG)q[3] << 24) | ((ULONG)q[2] << 16) |
+                               ((ULONG)q[1] <<  8) |  (ULONG)q[0]);
+            aptl[i].y = (LONG)(((ULONG)q[7] << 24) | ((ULONG)q[6] << 16) |
+                               ((ULONG)q[5] <<  8) |  (ULONG)q[4]);
+        } else {
+            aptl[i].x = (LONG)GocaGetU32(q);
+            aptl[i].y = (LONG)GocaGetU32(q + 4);
+        }
+        off += 8u;
+    }
+
+    /* No attribute block accompanies the escape */
+    ulOptions &= ~(ULONG)BLTMODE_ATTRS_PRES;
+
+    GocaTrace("[GOCA]     GEBB: bmid=%08lX mix=%04X opt=%08lX cPoints=%u\n",
+              (unsigned long)ulBmid, (unsigned)usMix,
+              (unsigned long)ulOptions, (unsigned)cPoints);
+
+    lRc = GreBitblt(c->hdc, (HDC)ulBmid, (LONG)cPoints, aptl,
+                    (LONG)usMix, ulOptions, (PBITBLTATTRS)NULL);
+    if (lRc == GPI_ERROR) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK (gre_rc=%ld)", (long)lRc);
+    return GOCA_OK;
+}
+
+/*!
+ * @brief GESCP (0xD5) / GEESCP (0xFED5) Escape.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h (ORDER_GESCP / ORDER_GEESCP):
+ *   GESCP:  (len, type, rid, parms)
+ *   GEESCP: (0xFE, 0xD5, len16, type, rid, parms)
+ * len counts the bytes that follow it, so the parameter block is
+ * len - 2 bytes long. type GESCP_REG (0x80) marks a registered
+ * identifier; every other value is unregistered. The registered
+ * identifiers are GEPEL_REGID 1 (Set Pel), GEBB_REGID 2 (Bitblt),
+ * GEFF_REGID 3 (Flood Fill) and GEDB_REGID 4 (Draw Bits).
+ *
+ * Set Pel: parms is one GPOINT, two geometric parameters wide, read
+ * with coordSize and coordEndian. A captured GESCP with LEN 0x0A and
+ * coordSize 4 carries the point (50,50). GreSetPel takes a single
+ * POINTL, uses the current line attributes, colour and mix, and is
+ * subject to the usual clipping without reporting a clipped point.
+ *
+ * Flood Fill: parms is ORDERL_GEFF, a flags byte followed by a
+ * three-byte colour, four bytes in total. The flags byte carries
+ * FF_BOUNDARY (0) to fill up to the specified colour or FF_SURFACE (1)
+ * to fill while on the specified colour, so it is passed to
+ * GreFloodFill as lOptions unchanged. The colour is read as GINDEX3,
+ * three bytes high byte first, by the same rule as the GSIA and
+ * GSICOL colour operands. The seed point is the current position and
+ * is left unchanged; the area attributes define the fill.
+ *
+ * Bitblt and Draw Bits are not decoded: ORDERL_GEBB fixes the field
+ * order but not the permitted cPoints, and ORDERL_GEDB holds pointers
+ * rather than a wire layout. Both report EC-0001 until confirmed.
+ *
+ * An unregistered type has no architected action, so it is traced and
+ * ignored. A registered type with an unknown identifier raises EC-D500.
+ *
+ * GreSetPel and GreFloodFill return GPI_OK, GPI_HITS on a correlation
+ * hit, or GPI_ERROR; only GPI_ERROR is a failure.
+ *
+ * @param [in] c         GOCA context.
+ * @param [in] p         Pointer to the order.
+ * @param [in] bExtended TRUE for the 0xFE 0xD5 form.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                     Order processed or ignored.
+ * @retval GOCA_EC_INVALID_LENGTH      Parameter block shorter than two
+ *                                     bytes, or wrong size for the RID.
+ * @retval GOCA_EC_INVALID_ATTR_VALUE  Flood fill flags out of range.
+ * @retval GOCA_EC_ESCAPE_UNREG_ID     Registered type, unknown identifier.
+ * @retval GOCA_EC_UNALLOCATED_ORDER   Identifier not decoded by this receiver.
+ * @see os2tk45 pmgpi, "Escape (GESCP) Order".
+ * @see EDM2, "GreSetPel" / "GpiFloodFill".
+ */
+static LONG DoEscape(GPS *c, const BYTE *p, BOOL bExtended)
+{
+    const BYTE *q;
+    const BYTE *pbParms;
+    UCHAR       uchType, uchRid;
+    ULONG       len, cbParms;
+    ULONG       pointSize = 2u * (ULONG)c->coordSize;
+
+    GocaCallEnter("p=%p, bExtended=%d", p, (int)bExtended);
+
+    if (bExtended) {
+        len = GocaGetU16(p + 2);
+        q   = p + 4;
+    } else {
+        len = p[1];
+        q   = p + 2;
+    }
+
+    /* TYPE and RID are always present */
+    if (len < 2u) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    uchType = q[0];
+    uchRid  = q[1];
+    pbParms = q + 2;
+    cbParms = len - 2u;
+
+    GocaTrace("[GOCA]   %s: type=%02X rid=%02X parms=%lu\n",
+              bExtended ? "GEESCP" : "GESCP",
+              (unsigned)uchType, (unsigned)uchRid,
+              (unsigned long)cbParms);
+
+    if (uchType != GESCP_REG) {
+        /* Unregistered type: no architected action, ignore the order */
+        GocaCallResult("GOCA_OK (unregistered type)");
+        return GOCA_OK;
+    }
+
+    switch (uchRid) {
+    case GEPEL_REGID: {
+        POINTL ptlPel;
+        LONG   lRc;
+
+        if (cbParms != pointSize) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+        ptlPel = PtsToPtl(c, pbParms);
+
+        GocaTrace("[GOCA]     SetPel: (%ld,%ld)\n",
+                  (long)ptlPel.x, (long)ptlPel.y);
+
+        lRc = GreSetPel(c->hdc, &ptlPel);
+        if (lRc == GPI_ERROR) {
+            GOCA_RETURN_ERROR(GocaGreError(c));
+        }
+        break;
+    }
+
+    case GEFF_REGID: {
+        UCHAR uchFlags;
+        LONG  lColor, lOptions, lRc;
+
+        /* ORDERL_GEFF: fsFlags (1) + auchColor[3] */
+        if (cbParms != 4u) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+        }
+        uchFlags = pbParms[0];
+        if (uchFlags != FF_BOUNDARY && uchFlags != FF_SURFACE) {
+            GOCA_RETURN_ERROR(GOCA_EC_INVALID_ATTR_VALUE);
+        }
+        lOptions = (LONG)uchFlags;
+
+        /* GINDEX3: 3 bytes, big-endian */
+        lColor = (LONG)(((ULONG)pbParms[1] << 16) |
+                        ((ULONG)pbParms[2] <<  8) |
+                         (ULONG)pbParms[3]);
+
+        GocaTrace("[GOCA]     FloodFill: flags=%u color=%06lX\n",
+                  (unsigned)uchFlags, (unsigned long)lColor);
+
+        /* The seed point is the current position and is left unchanged */
+        lRc = GreFloodFill(c->hdc, lOptions, lColor);
+        if (lRc == GPI_ERROR) {
+            GOCA_RETURN_ERROR(GocaGreError(c));
+        }
+        break;
+    }
+
+    case GEBB_REGID: {
+        LONG rc = DoEscapeBitblt(c, pbParms, cbParms);
+        if (rc != GOCA_OK) {
+            GocaCallResult("ERR %ld", (long)rc);
+            return rc;
+        }
+        break;
+    }
+
+    case GEDB_REGID:
+        /* Wire layout not confirmed for this identifier */
+        GOCA_RETURN_ERROR(GOCA_EC_UNALLOCATED_ORDER);
+
+    default:
+        GOCA_RETURN_ERROR(GOCA_EC_ESCAPE_UNREG_ID);
+    }
+
+    GocaCallResult("GOCA_OK");
+    return GOCA_OK;
+}
+
 /* ======================================================================== */
 /*  Initialisation                                                          */
 /* ======================================================================== */
@@ -4679,6 +4963,10 @@ LONG GocaParseStream(GPS *c)
                 rc = DoBitblt(c, p);
                 break;
 
+           case OCODE_GESCP:
+               rc = DoEscape(c, p, FALSE);
+               break;
+
             case OCODE_GLABL: {
                 LONG lLabelId;
                 GocaCallEnter("GLABL");
@@ -4741,7 +5029,9 @@ LONG GocaParseStream(GPS *c)
                     rc = DoVLongCharString(c, p, cbOrder, TRUE);  break;
                 case OCODEQ_GCCHSTE:
                     rc = DoVLongCharString(c, p, cbOrder, FALSE); break;
-                default:
+                case OCODEQ_GEESCP:
+                    rc = DoEscape(c, p, TRUE); break;
+                       default:
                     rc=GOCA_EC_UNALLOCATED_ORDER;
                     break;
                 }
@@ -5006,6 +5296,7 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GCHSTM:   return "GCHSTM";
         case OCODE_GCCHSTM:  return "GCCHSTM";
         case OCODE_GBBLT:    return "GBBLT";
+        case OCODE_GESCP:    return "GESCP";
         default:             return "?";
     }
 }
