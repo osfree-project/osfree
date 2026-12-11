@@ -2062,6 +2062,137 @@ static LONG DoEndImage(GPS *c, const BYTE *p)
 }
 
 /*!
+ * @brief GBBLT (0xD6) Bitblt.
+ *
+ * Layout per os2tk45 pmgpi and pmord.h (ORDERS_GBBLT / ORDERL_GBBLT):
+ * (len, flags, mix, bmid, trans, target[4], source[4])
+ * flags is reserved and must be zero. mix selects the raster operation;
+ * the architected values are 0x00CC source, 0x00C0 source and pattern,
+ * 0x00CA source where pattern 1, 0x000C source where pattern 0,
+ * 0x00E2 pattern where source 1 and 0x00B8 pattern where source 0.
+ * bmid identifies the source bit map. trans carries the GreBitblt
+ * option flags: besides the compression field it also holds the style
+ * bits, so it is passed through unchanged.
+ *
+ * All multi-byte fields follow coordEndian, not the big-endian order
+ * used by the fixed identifier fields of other orders. Confirmed
+ * against a captured pair: LONG LEN=0x2C and SHORT LEN=0x24, both with
+ * MIX bytes CC 00 (0x00CC), TRANS 0x00010100 (BLTMODE_SRC_BITMAP plus
+ * BBO_TARGWORLD), target (0,100)-(10,110) and source (0,0)-(10,10).
+ *
+ * The target rectangle is four geometric parameters, each coordSize
+ * wide; the source rectangle is four 32-bit values regardless of
+ * coordSize, matching RECT1S plus RECTL in pmord.h. LEN is therefore
+ * 28 + 4 * coordSize.
+ *
+ * GreBitblt takes the target and source corners as four POINTL and
+ * cPoints = 4. The source is a bit-map handle, which the stream already
+ * declares through BLTMODE_SRC_BITMAP inside trans. No attribute
+ * structure accompanies the order, so pBattrs is NULL and
+ * BLTMODE_ATTRS_PRES is not set.
+ *
+ * @param [in] c  GOCA context.
+ * @param [in] p  Pointer to the order.
+ * @return GOCA_OK or an exception code.
+ * @retval GOCA_OK                     Order processed.
+ * @retval GOCA_EC_INVALID_LENGTH      Operand length not 28 + 4 * coordSize.
+ * @retval GOCA_EC_RESERVED_NOT_ZERO   Reserved flags field non-zero.
+ * @retval GOCA_EC_BITBLT_INVALID_MIX  Mix value outside the architected set.
+ * @see os2tk45 pmgpi, "Bitblt (GBBLT) Order".
+ * @see EDM2, "GreBitblt".
+ */
+static LONG DoBitblt(GPS *c, const BYTE *p)
+{
+    ULONG  len, off, i;
+    USHORT fsFlags, usMix;
+    ULONG  ulBmid, ulTrans;
+    POINTL aptl[4];
+    LONG   lRc;
+    BOOL   bLE = (c->coordEndian == GOCA_ENDIAN_LE);
+
+    GocaCallEnter("p=%p", p);
+
+    len = p[1];
+    if (len != 28u + 4u * (ULONG)c->coordSize) {
+        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+    }
+
+    /* FLAGS, MIX, BMID, TRANS: coordEndian, not big-endian */
+    if (bLE) {
+        fsFlags = (USHORT)(((USHORT)p[3] << 8) | p[2]);
+        usMix   = (USHORT)(((USHORT)p[5] << 8) | p[4]);
+        ulBmid  = ((ULONG)p[9]  << 24) | ((ULONG)p[8]  << 16) |
+                  ((ULONG)p[7]  <<  8) |  (ULONG)p[6];
+        ulTrans = ((ULONG)p[13] << 24) | ((ULONG)p[12] << 16) |
+                  ((ULONG)p[11] <<  8) |  (ULONG)p[10];
+    } else {
+        fsFlags = GocaGetU16(p + 2);
+        usMix   = GocaGetU16(p + 4);
+        ulBmid  = GocaGetU32(p + 6);
+        ulTrans = GocaGetU32(p + 10);
+    }
+
+    if (fsFlags != 0) {
+        GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
+    }
+
+    switch (usMix) {
+    case 0x00CCu:   /* Source */
+    case 0x00C0u:   /* Source and pattern */
+    case 0x00CAu:   /* Source where pattern 1 */
+    case 0x000Cu:   /* Source where pattern 0 */
+    case 0x00E2u:   /* Pattern where source 1 */
+    case 0x00B8u:   /* Pattern where source 0 */
+        break;
+    default:
+        GOCA_RETURN_ERROR(GOCA_EC_BITBLT_INVALID_MIX);
+    }
+
+    /* Target rectangle: four geometric parameters, coordSize each */
+    off = 14;
+    aptl[0].x = GocaGetCoord(c, p + off); off += (ULONG)c->coordSize;
+    aptl[0].y = GocaGetCoord(c, p + off); off += (ULONG)c->coordSize;
+    aptl[1].x = GocaGetCoord(c, p + off); off += (ULONG)c->coordSize;
+    aptl[1].y = GocaGetCoord(c, p + off); off += (ULONG)c->coordSize;
+
+    /* Source rectangle: four 32-bit values, coordEndian */
+    for (i = 0; i < 4u; i++) {
+        const BYTE *q = p + off;
+        LONG lVal;
+        if (bLE) {
+            lVal = (LONG)(((ULONG)q[3] << 24) | ((ULONG)q[2] << 16) |
+                          ((ULONG)q[1] <<  8) |  (ULONG)q[0]);
+        } else {
+            lVal = (LONG)GocaGetU32(q);
+        }
+        off += 4u;
+        switch (i) {
+        case 0: aptl[2].x = lVal; break;
+        case 1: aptl[2].y = lVal; break;
+        case 2: aptl[3].x = lVal; break;
+        default: aptl[3].y = lVal; break;
+        }
+    }
+
+    GocaTrace("[GOCA]   GBBLT: bmid=%08lX mix=%04X trans=%08lX "
+              "tgt=(%ld,%ld)-(%ld,%ld) src=(%ld,%ld)-(%ld,%ld)\n",
+              (unsigned long)ulBmid, (unsigned)usMix, (unsigned long)ulTrans,
+              (long)aptl[0].x, (long)aptl[0].y,
+              (long)aptl[1].x, (long)aptl[1].y,
+              (long)aptl[2].x, (long)aptl[2].y,
+              (long)aptl[3].x, (long)aptl[3].y);
+
+    lRc = GreBitblt(c->hdc, (HDC)ulBmid, 4L, aptl, (LONG)usMix,
+                    ulTrans, (PBITBLTATTRS)NULL);
+    if (lRc == GPI_ERROR) {
+        GOCA_RETURN_ERROR(GocaGreError(c));
+    }
+
+    GocaCallResult("GOCA_OK (gre_rc=%ld)", (long)lRc);
+    return GOCA_OK;
+}
+
+/*!
  * @brief GCCHSTE (0xFEB0) / GCHSTE (0xFEF0): extended character string.
  *
  * Extended-format order: (0xFE, qualifier, SWPUSHORT len, data).
@@ -4544,6 +4675,10 @@ LONG GocaParseStream(GPS *c)
                 break;
             }
 
+            case OCODE_GBBLT:
+                rc = DoBitblt(c, p);
+                break;
+
             case OCODE_GLABL: {
                 LONG lLabelId;
                 GocaCallEnter("GLABL");
@@ -4870,6 +5005,7 @@ const char *GocaOrderName(UCHAR uCode)
         case OCODE_GCSFLT:   return "GCSFLT";
         case OCODE_GCHSTM:   return "GCHSTM";
         case OCODE_GCCHSTM:  return "GCCHSTM";
+        case OCODE_GBBLT:    return "GBBLT";
         default:             return "?";
     }
 }
