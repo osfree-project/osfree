@@ -2191,6 +2191,14 @@ typedef struct _POINTERINFO {
 } POINTERINFO, *PPOINTERINFO;
 #endif
 
+#if (defined(INCL_GPIBITMAPS) || !defined(INCL_NOCOMMON))
+
+/* Fill options for GpiFloodFill */
+#define FF_BOUNDARY                     0L
+#define FF_SURFACE                      1L
+
+#endif
+
 #ifdef __cplusplus
   }
 #endif
