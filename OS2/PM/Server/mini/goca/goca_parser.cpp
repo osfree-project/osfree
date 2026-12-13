@@ -5073,95 +5073,420 @@ LONG GocaParseStream(GPS *c)
 /* ======================================================================== */
 
 /*!
- * @brief Human-readable name for a GOCA error code.
+ * @brief Short architectural name of a GOCA exception condition.
  *
- * @param [in] lError  Error code (GOCA_OK, GOCA_EC_*, GOCA_ERR_NOMEM).
- * @return Static string describing the error; "unknown" for
- *         unrecognized codes.
+ * Returns the exception identifier in the form EC-xxxx, where xxxx are
+ * the four hexadecimal digits of the code, upper case. Unlike
+ * GocaErrorName, which returns a descriptive sentence, this function
+ * returns only the identifier, so it can be used in compact diagnostics
+ * and in tables.
+ *
+ * Aliased names share one identifier and therefore one case label:
+ * GOCA_EC_INVALID_DRAW_CONTROL and GOCA_EC_INVALID_DESCRIPTOR are both
+ * 0x000A, so only the latter appears below.
+ *
+ * Codes outside the architected set have no short name: this includes
+ * GOCA_OK, the implementation code GOCA_ERR_NOMEM, and any PMERR value
+ * returned by GocaGreError, for all of which the function returns
+ * EC-???? as specified by the header contract.
+ *
+ * @param [in] usEC  Exception condition code.
+ * @return Static string with the identifier, or "EC-????" when the code
+ *         is not an architected exception condition.
+ * @retval "EC-xxxx"  Architected exception condition.
+ * @retval "EC-????"  Code outside the architected set.
+ * @see F_gocaerr.h, GocaEcIsDrawingCheck / GocaEcHasStandardAction.
+ */
+const char *GocaEcName(USHORT usEC)
+{
+    switch (usEC) {
+    /* ---- general ---- */
+    case GOCA_EC_UNALLOCATED_ORDER:          return "EC-0001";
+    case GOCA_EC_RESERVED_NOT_ZERO:          return "EC-0002";
+    case GOCA_EC_INVALID_LENGTH:             return "EC-0003";
+    case GOCA_EC_INVALID_ATTR_VALUE:         return "EC-0004";
+    case GOCA_EC_STACK_OVERFLOW:             return "EC-0005";
+    case GOCA_EC_TRUNCATED_ORDER:            return "EC-0008";
+    case GOCA_EC_INVALID_SEGMENT_NAME:       return "EC-0009";
+    case GOCA_EC_INVALID_DESCRIPTOR:         return "EC-000A";
+    case GOCA_EC_INVALID_IN_PROLOG:          return "EC-000C";
+    case GOCA_EC_GPS_OVERFLOW:               return "EC-000D";
+    case GOCA_EC_UNSUPPORTED_ATTR_VALUE:     return "EC-000E";
+    case GOCA_EC_INVALID_VECTOR_SYMBOL:      return "EC-000F";
+    case GOCA_EC_XOR_JOIN:                   return "EC-0013";
+    case GOCA_EC_DYNAMIC_SEQ_CHECK:          return "EC-0046";
+    case GOCA_EC_SEGCHAR_OUTSIDE_PROLOG:     return "EC-0400";
+    case GOCA_EC_CHAR_ANGLE_UNSUPPORTED:     return "EC-3400";
+    case GOCA_EC_END_PROLOG_OUTSIDE:         return "EC-3E00";
+
+    /* ---- area ---- */
+    case GOCA_EC_GEAR_WITHOUT_GBAR:          return "EC-6000";
+    case GOCA_EC_GBAR_NESTED:                return "EC-6800";
+    case GOCA_EC_GBAR_UNCLOSED:              return "EC-6801";
+    case GOCA_EC_ORDER_INVALID_IN_AREA:      return "EC-6802";
+    case GOCA_EC_PATTSET_UNAVAILABLE:        return "EC-6803";
+    case GOCA_EC_PATTSYM_UNDEFINED:          return "EC-6804";
+    case GOCA_EC_AREA_STORAGE_OVERFLOW:      return "EC-6805";
+    case GOCA_EC_GBAR_IN_CUSTOM_PATTERN:     return "EC-6806";
+
+    /* ---- image ---- */
+    case GOCA_EC_GIMD_WITHOUT_GBIMG:         return "EC-9200";
+    case GOCA_EC_GIMD_BAD_BYTE_COUNT:        return "EC-9201";
+    case GOCA_EC_GEIMG_WITHOUT_GBIMG:        return "EC-9300";
+    case GOCA_EC_IMAGE_ROW_COUNT_MISMATCH:   return "EC-9301";
+    case GOCA_EC_GBIMG_UNCLOSED:             return "EC-D100";
+    case GOCA_EC_ORDER_INVALID_IN_IMAGE:     return "EC-D101";
+    case GOCA_EC_IMAGE_FORMAT_UNSUPPORTED:   return "EC-D102";
+    case GOCA_EC_IMAGE_WIDTH_TRUNCATED:      return "EC-D103";
+    case GOCA_EC_IMAGE_HEIGHT_TRUNCATED:     return "EC-D104";
+
+    /* ---- box ---- */
+    case GOCA_EC_BOX_AXIS_TOO_LARGE:         return "EC-C000";
+    case GOCA_EC_BOX_AXIS_OUT_OF_RANGE:      return "EC-C001";
+
+    /* ---- marker ---- */
+    case GOCA_EC_MARKER_SET_UNAVAILABLE:     return "EC-C200";
+    case GOCA_EC_MARKER_SYMBOL_UNDEFINED:    return "EC-C201";
+
+    /* ---- character ---- */
+    case GOCA_EC_FONT_UNAVAILABLE:           return "EC-C300";
+    case GOCA_EC_INVALID_CODE_POINT:         return "EC-C301";
+    case GOCA_EC_PRECISION_UNSUPPORTED:      return "EC-C302";
+    case GOCA_EC_INVALID_UNICODE:            return "EC-C303";
+
+    /* ---- arc ---- */
+    case GOCA_EC_ARC_ENDPOINTS_IDENTICAL:    return "EC-C600";
+    case GOCA_EC_ARC_ACCURACY:               return "EC-C601";
+    case GOCA_EC_ARC_DEGENERATE_ELLIPSE:      return "EC-C603";
+    case GOCA_EC_RELLINE_OUTSIDE_GPS:        return "EC-E100";
+    case GOCA_EC_PARC_ENDS_OUTSIDE_GPS:      return "EC-E300";
+    case GOCA_EC_PARC_ACCURACY:              return "EC-E301";
+    case GOCA_EC_PARC_NEGATIVE_SWEEP:        return "EC-E302";
+    case GOCA_EC_PARC_NEGATIVE_START:        return "EC-E303";
+
+    /* ---- path ---- */
+    case GOCA_EC_PATH_NESTED:                return "EC-D000";
+    case GOCA_EC_PATH_UNCLOSED:              return "EC-D001";
+    case GOCA_EC_ORDER_INVALID_IN_PATH:      return "EC-D002";
+    case GOCA_EC_PATH_ID_ZERO:               return "EC-D003";
+    case GOCA_EC_MODIFYPATH_OVERFLOW:        return "EC-D800";
+
+    /* ---- element ---- */
+    case GOCA_EC_ELEMENT_NESTED:             return "EC-D200";
+    case GOCA_EC_ELEMENT_UNCLOSED:           return "EC-D201";
+    case GOCA_EC_ORDER_INVALID_IN_ELEMENT:   return "EC-D202";
+
+    /* ---- escape ---- */
+    case GOCA_EC_ESCAPE_UNREG_ID:            return "EC-D500";
+
+    /* ---- bitblt ---- */
+    case GOCA_EC_BITBLT_SRC_PATTERN:         return "EC-D600";
+    case GOCA_EC_BITBLT_SRC_RECT:            return "EC-D601";
+    case GOCA_EC_BITBLT_INVALID_MIX:         return "EC-D602";
+    case GOCA_EC_BITBLT_INVALID_TRANS:       return "EC-D603";
+    case GOCA_EC_BITBLT_ROTATION:            return "EC-D604";
+    case GOCA_EC_BITBLT_BMID_UNAVAILABLE:    return "EC-D605";
+
+    /* ---- linear gradient ---- */
+    case GOCA_EC_LGRAD_PATTSET_INVALID:      return "EC-DC00";
+    case GOCA_EC_LGRAD_PATTSYM_INVALID:      return "EC-DC01";
+    case GOCA_EC_LGRAD_PATTERN_EXISTS:       return "EC-DC02";
+    case GOCA_EC_LGRAD_STORAGE:              return "EC-DC03";
+    case GOCA_EC_LGRAD_OUTSIDE_INVALID:      return "EC-DC04";
+    case GOCA_EC_LGRAD_COLORSTOP_INVALID:    return "EC-DC05";
+    case GOCA_EC_LGRAD_COLORSPEC_LENGTH:     return "EC-DC06";
+    case GOCA_EC_LGRAD_COLOR_RULES:          return "EC-DC07";
+
+    /* ---- radial gradient ---- */
+    case GOCA_EC_RGRAD_PATTSET_INVALID:      return "EC-DD00";
+    case GOCA_EC_RGRAD_PATTSYM_INVALID:      return "EC-DD01";
+    case GOCA_EC_RGRAD_PATTERN_EXISTS:       return "EC-DD02";
+    case GOCA_EC_RGRAD_STORAGE:              return "EC-DD03";
+    case GOCA_EC_RGRAD_OUTSIDE_INVALID:      return "EC-DD04";
+    case GOCA_EC_RGRAD_COLORSTOP_INVALID:    return "EC-DD05";
+    case GOCA_EC_RGRAD_COLORSPEC_LENGTH:     return "EC-DD06";
+    case GOCA_EC_RGRAD_COLOR_RULES:          return "EC-DD07";
+
+    /* ---- custom pattern ---- */
+    case GOCA_EC_CP_NESTED:                  return "EC-DE00";
+    case GOCA_EC_CP_UNCLOSED:                return "EC-DE01";
+    case GOCA_EC_CP_PATTSET_INVALID:         return "EC-DE02";
+    case GOCA_EC_CP_PATTSYM_INVALID:         return "EC-DE03";
+    case GOCA_EC_CP_WINDOW_INVALID:          return "EC-DE04";
+    case GOCA_EC_CP_PATTERN_EXISTS:          return "EC-DE05";
+    case GOCA_EC_CP_STORAGE:                 return "EC-DE06";
+    case GOCA_EC_CP_ORDER_INVALID:           return "EC-DE07";
+
+    /* ---- delete pattern ---- */
+    case GOCA_EC_GDP_NO_PATTERN:             return "EC-DF00";
+    case GOCA_EC_GDP_PATTSET_INVALID:        return "EC-DF01";
+    case GOCA_EC_GDP_PATTSYM_INVALID:        return "EC-DF02";
+
+    /* ---- vector symbol ---- */
+    case GOCA_EC_ESD_OUTSIDE_SYMBOL:         return "EC-FF00";
+
+    default:                                 return "EC-????";
+    }
+}
+
+/*!
+ * @brief Human-readable name of a GOCA return code.
+ *
+ * Composes the exception identifier returned by GocaEcName with a short
+ * description of the condition, in the form "EC-xxxx: text". The
+ * identifier is not formatted here: GocaEcName is the single source of
+ * that form, so aliased codes automatically share one identifier.
+ *
+ * GOCA_OK and GOCA_ERR_NOMEM are not architected exception conditions
+ * and are reported by their own names without consulting GocaEcName.
+ * A code with no description in the table below yields "unknown", which
+ * also covers any PMERR value returned by GocaGreError.
+ *
+ * @param [in] lError  Return code (GOCA_OK, GOCA_EC_*, GOCA_ERR_NOMEM).
+ * @return String describing the code, or "unknown" for codes outside the
+ *         declared set.
+ * @note The composed string lives in a single static buffer and is
+ *       overwritten by the next call. Use one call per formatted output.
+ * @see F_gocaerr.h, GocaEcName.
  */
 const char *GocaErrorName(LONG lError)
 {
-    switch (lError) {
-        case GOCA_OK:
-            return "OK";
-        case GOCA_EC_UNALLOCATED_ORDER:
-            return "EC-0001: Unallocated order code";
-        case GOCA_EC_INVALID_ATTR_VALUE:
-            return "EC-0004: Attribute value not valid";
-        case GOCA_EC_XOR_JOIN:
-            return "EC-0013: Line join not representable in XOR mix";
-        case GOCA_EC_END_PROLOG_OUTSIDE:
-            return "EC-3E00: End Prolog outside the segment prolog";
-        case GOCA_EC_GBAR_IN_CUSTOM_PATTERN:
-            return "EC-6806: Begin Area inside a custom pattern";
-        case GOCA_EC_GIMD_WITHOUT_GBIMG:
-            return "EC-9200: Image Data without Begin Image";
-        case GOCA_EC_GEIMG_WITHOUT_GBIMG:
-            return "EC-9300: End Image without Begin Image";
-        case GOCA_EC_IMAGE_ROW_COUNT_MISMATCH:
-            return "EC-9301: Image Data count does not match HEIGHT";
-        case GOCA_EC_GBIMG_UNCLOSED:
-            return "EC-D100: Begin Image not closed by End Image";
-        case GOCA_EC_PARC_NEGATIVE_SWEEP:
-            return "EC-E302: Negative SWEEP in Partial Arc";
-        case GOCA_EC_PARC_NEGATIVE_START:
-            return "EC-E303: Negative START in Partial Arc";
-        case GOCA_ERR_NOMEM:
-            return "EC: out of memory";
-        case GOCA_EC_GBAR_NESTED:
-            return "EC-6800: Begin Area after Begin Area without an intervening End Area";
-        case GOCA_EC_GBAR_UNCLOSED:
-            return "EC-6801: segment ends without End Area";
-        case GOCA_EC_GPS_OVERFLOW:
-            return "EC-000D: drawing outside the GPS";
-        case GOCA_EC_INVALID_SEGMENT_NAME:
-            return "EC-0009: segment name not found";
-        case GOCA_EC_DYNAMIC_SEQ_CHECK:
-            return "EC-0046: dynamic segment sequence violation";
-        case GOCA_EC_FONT_UNAVAILABLE:
-            return "EC-C300: character set font unavailable";
-        case GOCA_EC_CHAR_ANGLE_UNSUPPORTED:
-            return "EC-3400: character angle not supported";
-        case GOCA_EC_INVALID_DESCRIPTOR:
-            return "EC-000A: invalid Graphics Data Descriptor";
-        case GOCA_EC_GIMD_BAD_BYTE_COUNT:
-            return "EC-9201: incorrect byte count in Image Data";
-        case GOCA_EC_IMAGE_FORMAT_UNSUPPORTED:
-            return "EC-D102: unsupported FORMAT in Begin Image";
-        case GOCA_EC_ORDER_INVALID_IN_AREA:
-            return "EC-6802: order not valid inside an area";
-        case GOCA_EC_ORDER_INVALID_IN_IMAGE:
-            return "EC-D101: order not valid inside an image";
-        case GOCA_EC_MARKER_SET_UNAVAILABLE:
-            return "EC-C200: marker set unavailable";
-        case GOCA_EC_MARKER_SYMBOL_UNDEFINED:
-            return "EC-C201: marker symbol not defined in the set";
-        case GOCA_EC_INVALID_LENGTH:
-            return "EC-0003: incorrect order length";
-        case GOCA_EC_PATTSYM_UNDEFINED:
-            return "EC-6804: pattern symbol not defined in the set";
-        case GOCA_EC_PATTSET_UNAVAILABLE:
-            return "EC-6803: pattern set unavailable";
-        case GOCA_EC_RESERVED_NOT_ZERO:
-            return "EC-0002: reserved byte or bit not zero";
-        case GOCA_EC_AREA_STORAGE_OVERFLOW:
-            return "EC-6805: temporary storage overflow";
-        case GOCA_EC_GEAR_WITHOUT_GBAR:
-            return "EC-6000: End Area without Begin Area";
-        case GOCA_EC_UNSUPPORTED_ATTR_VALUE:
-            return "EC-000E: attribute value not supported";
-        case GOCA_EC_TRUNCATED_ORDER:
-            return "EC-0008: order is not complete";
-        case GOCA_EC_STACK_OVERFLOW:
-            return "EC-0005: segment stack overflow";
-        case GOCA_EC_INVALID_IN_PROLOG:
-            return "EC-000C: order not valid in the prolog, or prolog not closed";
-        case GOCA_EC_SEGCHAR_OUTSIDE_PROLOG:
-            return "EC-0400: Segment Characteristics outside the prolog";
+    static char szBuf[128];
+    const char *pszText;
 
-        default:
-            return "unknown";
+    if (lError == GOCA_OK) {
+        return "OK";
     }
+    if (lError == GOCA_ERR_NOMEM) {
+        return "GOCA_ERR_NOMEM: out of memory";
+    }
+
+    switch (lError) {
+    /* ---- general ---- */
+    case GOCA_EC_UNALLOCATED_ORDER:
+        pszText = "Unallocated order code"; break;
+    case GOCA_EC_RESERVED_NOT_ZERO:
+        pszText = "reserved byte or bit not zero"; break;
+    case GOCA_EC_INVALID_LENGTH:
+        pszText = "incorrect order length"; break;
+    case GOCA_EC_INVALID_ATTR_VALUE:
+        pszText = "Attribute value not valid"; break;
+    case GOCA_EC_STACK_OVERFLOW:
+        pszText = "segment stack overflow"; break;
+    case GOCA_EC_TRUNCATED_ORDER:
+        pszText = "order is not complete"; break;
+    case GOCA_EC_INVALID_SEGMENT_NAME:
+        pszText = "segment name not found"; break;
+    case GOCA_EC_INVALID_DESCRIPTOR:
+        pszText = "invalid Graphics Data Descriptor"; break;
+    case GOCA_EC_INVALID_IN_PROLOG:
+        pszText = "order not valid in the prolog, or prolog not closed"; break;
+    case GOCA_EC_GPS_OVERFLOW:
+        pszText = "drawing outside the GPS"; break;
+    case GOCA_EC_UNSUPPORTED_ATTR_VALUE:
+        pszText = "attribute value not supported"; break;
+    case GOCA_EC_INVALID_VECTOR_SYMBOL:
+        pszText = "invalid order inside a vector symbol definition"; break;
+    case GOCA_EC_XOR_JOIN:
+        pszText = "Line join not representable in XOR mix"; break;
+    case GOCA_EC_DYNAMIC_SEQ_CHECK:
+        pszText = "dynamic segment sequence violation"; break;
+    case GOCA_EC_SEGCHAR_OUTSIDE_PROLOG:
+        pszText = "Segment Characteristics outside the prolog"; break;
+    case GOCA_EC_CHAR_ANGLE_UNSUPPORTED:
+        pszText = "character angle not supported"; break;
+    case GOCA_EC_END_PROLOG_OUTSIDE:
+        pszText = "End Prolog outside the segment prolog"; break;
+
+    /* ---- area ---- */
+    case GOCA_EC_GEAR_WITHOUT_GBAR:
+        pszText = "End Area without Begin Area"; break;
+    case GOCA_EC_GBAR_NESTED:
+        pszText = "Begin Area after Begin Area without an intervening End Area"; break;
+    case GOCA_EC_GBAR_UNCLOSED:
+        pszText = "segment ends without End Area"; break;
+    case GOCA_EC_ORDER_INVALID_IN_AREA:
+        pszText = "order not valid inside an area"; break;
+    case GOCA_EC_PATTSET_UNAVAILABLE:
+        pszText = "pattern set unavailable"; break;
+    case GOCA_EC_PATTSYM_UNDEFINED:
+        pszText = "pattern symbol not defined in the set"; break;
+    case GOCA_EC_AREA_STORAGE_OVERFLOW:
+        pszText = "temporary storage overflow"; break;
+    case GOCA_EC_GBAR_IN_CUSTOM_PATTERN:
+        pszText = "Begin Area inside a custom pattern"; break;
+
+    /* ---- image ---- */
+    case GOCA_EC_GIMD_WITHOUT_GBIMG:
+        pszText = "Image Data without Begin Image"; break;
+    case GOCA_EC_GIMD_BAD_BYTE_COUNT:
+        pszText = "incorrect byte count in Image Data"; break;
+    case GOCA_EC_GEIMG_WITHOUT_GBIMG:
+        pszText = "End Image without Begin Image"; break;
+    case GOCA_EC_IMAGE_ROW_COUNT_MISMATCH:
+        pszText = "Image Data count does not match HEIGHT"; break;
+    case GOCA_EC_GBIMG_UNCLOSED:
+        pszText = "Begin Image not closed by End Image"; break;
+    case GOCA_EC_ORDER_INVALID_IN_IMAGE:
+        pszText = "order not valid inside an image"; break;
+    case GOCA_EC_IMAGE_FORMAT_UNSUPPORTED:
+        pszText = "unsupported FORMAT in Begin Image"; break;
+    case GOCA_EC_IMAGE_WIDTH_TRUNCATED:
+        pszText = "WIDTH too large, image width truncated"; break;
+    case GOCA_EC_IMAGE_HEIGHT_TRUNCATED:
+        pszText = "HEIGHT too large, image height truncated"; break;
+
+    /* ---- box ---- */
+    case GOCA_EC_BOX_AXIS_TOO_LARGE:
+        pszText = "HAXIS or VAXIS too large to fit the corner"; break;
+    case GOCA_EC_BOX_AXIS_OUT_OF_RANGE:
+        pszText = "HAXIS or VAXIS outside the range"; break;
+
+    /* ---- marker ---- */
+    case GOCA_EC_MARKER_SET_UNAVAILABLE:
+        pszText = "marker set unavailable"; break;
+    case GOCA_EC_MARKER_SYMBOL_UNDEFINED:
+        pszText = "marker symbol not defined in the set"; break;
+
+    /* ---- character ---- */
+    case GOCA_EC_FONT_UNAVAILABLE:
+        pszText = "character set font unavailable"; break;
+    case GOCA_EC_INVALID_CODE_POINT:
+        pszText = "code point is not a valid graphic character"; break;
+    case GOCA_EC_PRECISION_UNSUPPORTED:
+        pszText = "character precision not supported by the character set"; break;
+    case GOCA_EC_INVALID_UNICODE:
+        pszText = "code points are not valid Unicode data"; break;
+
+    /* ---- arc and relative line ---- */
+    case GOCA_EC_ARC_ENDPOINTS_IDENTICAL:
+        pszText = "arc start and end points are identical"; break;
+    case GOCA_EC_ARC_ACCURACY:
+        pszText = "arc cannot be drawn with normal accuracy"; break;
+    case GOCA_EC_ARC_DEGENERATE_ELLIPSE:
+        pszText = "arc parameters define a degenerate ellipse"; break;
+    case GOCA_EC_RELLINE_OUTSIDE_GPS:
+        pszText = "relative line ends outside the GPS"; break;
+    case GOCA_EC_PARC_ENDS_OUTSIDE_GPS:
+        pszText = "partial arc ends outside the GPS"; break;
+    case GOCA_EC_PARC_ACCURACY:
+        pszText = "partial arc cannot be drawn with normal accuracy"; break;
+    case GOCA_EC_PARC_NEGATIVE_SWEEP:
+        pszText = "Negative SWEEP in Partial Arc"; break;
+    case GOCA_EC_PARC_NEGATIVE_START:
+        pszText = "Negative START in Partial Arc"; break;
+
+    /* ---- path ---- */
+    case GOCA_EC_PATH_NESTED:
+        pszText = "Begin Path after Begin Path without an intervening End Path"; break;
+    case GOCA_EC_PATH_UNCLOSED:
+        pszText = "segment ends without End Path"; break;
+    case GOCA_EC_ORDER_INVALID_IN_PATH:
+        pszText = "order not valid inside a path"; break;
+    case GOCA_EC_PATH_ID_ZERO:
+        pszText = "path identifier is zero"; break;
+    case GOCA_EC_MODIFYPATH_OVERFLOW:
+        pszText = "Modify Path storage overflow"; break;
+
+    /* ---- element ---- */
+    case GOCA_EC_ELEMENT_NESTED:
+        pszText = "Begin Element after Begin Element without an intervening End Element"; break;
+    case GOCA_EC_ELEMENT_UNCLOSED:
+        pszText = "segment ends without End Element"; break;
+    case GOCA_EC_ORDER_INVALID_IN_ELEMENT:
+        pszText = "order not valid inside an element"; break;
+
+    /* ---- escape ---- */
+    case GOCA_EC_ESCAPE_UNREG_ID:
+        pszText = "escape with type X'80' and unregistered identifier"; break;
+
+    /* ---- bitblt ---- */
+    case GOCA_EC_BITBLT_SRC_PATTERN:
+        pszText = "Bitblt source pattern invalid"; break;
+    case GOCA_EC_BITBLT_SRC_RECT:
+        pszText = "Bitblt source rectangle invalid"; break;
+    case GOCA_EC_BITBLT_INVALID_MIX:
+        pszText = "Bitblt mix value invalid"; break;
+    case GOCA_EC_BITBLT_INVALID_TRANS:
+        pszText = "Bitblt transfer mode invalid"; break;
+    case GOCA_EC_BITBLT_ROTATION:
+        pszText = "Bitblt rotation, bounding rectangle used"; break;
+    case GOCA_EC_BITBLT_BMID_UNAVAILABLE:
+        pszText = "Bitblt bit-map identifier unavailable"; break;
+
+    /* ---- linear gradient ---- */
+    case GOCA_EC_LGRAD_PATTSET_INVALID:
+        pszText = "Linear Gradient pattern set invalid"; break;
+    case GOCA_EC_LGRAD_PATTSYM_INVALID:
+        pszText = "Linear Gradient pattern symbol invalid"; break;
+    case GOCA_EC_LGRAD_PATTERN_EXISTS:
+        pszText = "Linear Gradient pattern already exists"; break;
+    case GOCA_EC_LGRAD_STORAGE:
+        pszText = "Linear Gradient storage overflow"; break;
+    case GOCA_EC_LGRAD_OUTSIDE_INVALID:
+        pszText = "Linear Gradient Outside value invalid"; break;
+    case GOCA_EC_LGRAD_COLORSTOP_INVALID:
+        pszText = "Linear Gradient color stop offset invalid"; break;
+    case GOCA_EC_LGRAD_COLORSPEC_LENGTH:
+        pszText = "Linear Gradient color specification length invalid"; break;
+    case GOCA_EC_LGRAD_COLOR_RULES:
+        pszText = "Linear Gradient color rules violated"; break;
+
+    /* ---- radial gradient ---- */
+    case GOCA_EC_RGRAD_PATTSET_INVALID:
+        pszText = "Radial Gradient pattern set invalid"; break;
+    case GOCA_EC_RGRAD_PATTSYM_INVALID:
+        pszText = "Radial Gradient pattern symbol invalid"; break;
+    case GOCA_EC_RGRAD_PATTERN_EXISTS:
+        pszText = "Radial Gradient pattern already exists"; break;
+    case GOCA_EC_RGRAD_STORAGE:
+        pszText = "Radial Gradient storage overflow"; break;
+    case GOCA_EC_RGRAD_OUTSIDE_INVALID:
+        pszText = "Radial Gradient Outside value invalid"; break;
+    case GOCA_EC_RGRAD_COLORSTOP_INVALID:
+        pszText = "Radial Gradient color stop offset invalid"; break;
+    case GOCA_EC_RGRAD_COLORSPEC_LENGTH:
+        pszText = "Radial Gradient color specification length invalid"; break;
+    case GOCA_EC_RGRAD_COLOR_RULES:
+        pszText = "Radial Gradient color rules violated"; break;
+
+    /* ---- custom pattern ---- */
+    case GOCA_EC_CP_NESTED:
+        pszText = "Begin Custom Pattern nested"; break;
+    case GOCA_EC_CP_UNCLOSED:
+        pszText = "segment ends without End Custom Pattern"; break;
+    case GOCA_EC_CP_PATTSET_INVALID:
+        pszText = "Custom Pattern pattern set invalid"; break;
+    case GOCA_EC_CP_PATTSYM_INVALID:
+        pszText = "Custom Pattern pattern symbol invalid"; break;
+    case GOCA_EC_CP_WINDOW_INVALID:
+        pszText = "Custom Pattern window ill defined"; break;
+    case GOCA_EC_CP_PATTERN_EXISTS:
+        pszText = "Custom Pattern already exists"; break;
+    case GOCA_EC_CP_STORAGE:
+        pszText = "Custom Pattern storage overflow"; break;
+    case GOCA_EC_CP_ORDER_INVALID:
+        pszText = "order not valid inside a custom pattern definition"; break;
+
+    /* ---- delete pattern ---- */
+    case GOCA_EC_GDP_NO_PATTERN:
+        pszText = "Delete Pattern, no pattern at the specified location"; break;
+    case GOCA_EC_GDP_PATTSET_INVALID:
+        pszText = "Delete Pattern pattern set invalid"; break;
+    case GOCA_EC_GDP_PATTSYM_INVALID:
+        pszText = "Delete Pattern pattern symbol invalid"; break;
+
+    /* ---- vector symbol ---- */
+    case GOCA_EC_ESD_OUTSIDE_SYMBOL:
+        pszText = "End Symbol Definition outside a symbol definition"; break;
+
+    default:
+        return "unknown";
+    }
+
+    snprintf(szBuf, sizeof(szBuf), "%s: %s",
+             GocaEcName((USHORT)lError), pszText);
+    return szBuf;
 }
 
 /*!
