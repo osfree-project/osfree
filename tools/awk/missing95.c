@@ -60,6 +60,7 @@ int pclose(FILE *f) {
  *  @param[in] m Mode: "r" for read, "w" for write.
  *
  *  @return Pipe stream, or NULL on failure.
+ *  @retval NULL on failure
  */
 FILE *popen(const char * s, const char * m)
 {
@@ -109,6 +110,7 @@ FILE *popen(const char * s, const char * m)
  *  @param[in] f Pipe stream.
  *
  *  @return Always 0.
+ *  @retval 0 always.
  */
 int pclose(FILE *f)
 {
