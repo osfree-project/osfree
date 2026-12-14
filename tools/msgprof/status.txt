@@ -1,0 +1,492 @@
+# Спецификация утилиты MSGPROF
+
+## 1. Общие сведения
+
+### 1.1. Назначение
+**MSGPROF** (Message Profiler) — утилита из состава OS/2 DDK (Developer's Device Kit), разработанная IBM/Microsoft. Предназначена для сканирования исходных файлов (ассемблер или C) с целью выявления использованных идентификаторов системных сообщений и формирования контрольного файла для утилиты **MSGEXTRT**.
+
+### 1.2. Версия и происхождение
+- Оригинальная версия: 1.4
+- Исходная версия файла: `@(#)msgprof.c  1.1 89/07/17`
+- Copyright: Microsoft Corp, 1988
+- Часть: MS Run-Time Library
+
+### 1.3. Место в цепочке обработки сообщений
+```
+Исходный код (.asm/.c)
+        │
+        ▼
+   ┌──────────┐
+   │ MSGPROF  │  ← сканирует исходник, находит идентификаторы
+   └──────────┘
+        │
+        ▼
+  Контрольный файл (.pro)
+        │
+        ▼
+   ┌──────────┐
+   │ MSGEXTRT │  ← извлекает сообщения из полного MSG файла
+   └──────────┘
+        │
+        ▼
+  Текстовый файл сообщений (.txt)
+        │
+        ▼
+   ┌──────────┐
+   │  MKMSGF  │  ← компилирует в бинарный MSG файл
+   └──────────┘
+        │
+        ▼
+  Бинарный MSG файл (.msg)
+```
+
+---
+
+## 2. Командная строка
+
+### 2.1. Синтаксис
+```
+MSGPROF [/ASM] [/DOS] [/TXT | /MSG] [/REM] <inputfile> [<messagefile>]
+        [/I <include file path>] [/P <msg file directory>]
+        [/V] [/H <HEADER>] [/DBCS <DBCS range or country>]
+```
+
+### 2.2. Аргументы
+
+| Аргумент | Обязательный | Описание |
+|----------|--------------|----------|
+| `<inputfile>` | Да | Исходный файл для сканирования. Расширения: `.asm`, `.ASM`, `.c`, `.C` |
+| `[<messagefile>]` | Нет | Путь к MSG файлу. Если не указан — ищется `OSO001.MSG` в каталоге `MSGDIR` |
+
+### 2.3. Ключи режима сканирования
+
+| Ключ | Описание | Совместимость |
+|------|----------|---------------|
+| `/TXT` | Искать идентификаторы с префиксом `TXT_` | Взаимоисключающий с `/MSG` |
+| `/MSG` | Искать идентификаторы с префиксом `MSG_` | Взаимоисключающий с `/TXT` |
+| `/DOS` | Искать вызовы функций `Dos*` API | Независимый |
+
+> **Примечание:** При одновременном указании `/TXT` и `/MSG` выдаётся ошибка:
+> `"/TXT and /MSG flags incompatible."`
+
+### 2.4. Ключи путей
+
+| Ключ | Описание | Значение по умолчанию |
+|------|----------|----------------------|
+| `/I <path>` | Дополнительный путь для поиска include файлов (`basemid.*`, `utilmd*.*`) | Переменная окружения `INCLUDE` |
+| `/P <dir>` | Каталог с MSG файлами | Переменная окружения `MSGDIR` |
+
+### 2.5. Прочие ключи
+
+| Ключ | Описание | Значение по умолчанию |
+|------|----------|----------------------|
+| `/ASM` | Указывает, что исходный файл — ассемблер | Автоопределение по расширению |
+| `/REM` | Назначение не установлено | — |
+| `/V` | Подробный вывод | Выключен |
+| `/H <HEADER>` | Заголовок/префикс для выходных идентификаторов | `DOS0000` |
+| `/DBCS <range>` | Поддержка двухбайтовых кодировок | Отложено / игнорируется |
+
+### 2.6. Сокращение ключей
+Ключи могут быть однозначно сокращены:
+> `"Options may be abbreviated uniquely"`
+
+---
+
+## 3. Режимы работы
+
+### 3.1. Режим `/TXT` (ассемблер)
+
+**Что ищет:** Идентификаторы с префиксом `TXT_`
+
+**Примеры в исходном коде:**
+```asm
+extern TXT_MSG_APPEND_INSTALLED: near
+extern TXT_MSG_INCORRECT_DOSVERSION: near
+lea si, TXT_MSG_APPEND_ASSIGN_CONFLICT
+```
+
+**Файлы для маппинга:**
+- `basemid.inc`
+- `utilmd*.inc`
+
+**Формат записей в include файлах:**
+```asm
+TXT_MSG_APPEND_INSTALLED equ 32
+TXT_MSG_INCORRECT_DOSVERSION equ 1205
+```
+
+### 3.2. Режим `/MSG` (C)
+
+**Что ищет:** Идентификаторы с префиксом `MSG_`
+
+**Примеры в исходном коде:**
+```c
+cmd_ShowSystemMessage(MSG_ANSI_EXT_SCR_KEY_ON, 0);
+cmd_ShowSystemMessage(MSG_ANSI_INVAL_PARA, 0);
+```
+
+**Файлы для маппинга:**
+- `basemid.h`
+- `utilmd*.h`
+
+**Формат записей в header файлах:**
+```c
+#define MSG_ANSI_EXT_SCR_KEY_ON         1705
+#define MSG_ANSI_EXT_SCR_KEY_OFF        1706
+#define MSG_ANSI_INVAL_PARA             1001
+#define MSG_QMARK_ANSI                  8081L
+```
+
+### 3.3. Режим `/DOS`
+
+**Что ищет:** Вызовы функций `Dos*` API из встроенного списка.
+
+**Список функций (из бинарника):**
+```
+DOSALLOCSEG    DOSBEEP        DOSCASEMAP     DOSCHDIR
+DOSCHGFILEPTR  DOSCLOSE       DOSCOLLATE     DOSCWAIT
+DOSDELETE      DOSDEVCONFIG   DOSDEVIOCTL    DOSDUPHANDLE
+DOSERROR       DOSEXECPGM     DOSEXIT        DOSFILELOCKS
+DOSFINDCLOSE   DOSFINDFIRST   DOSFINDNEXT    DOSFREESEG
+DOSGETCTRYINFO DOSGETDATETIME DOSGETDBCSEV   DOSGETENV
+DOSGETHUGESHIFT DOSGETMACHINEMODE DOSGETMESSAGE DOSGETSPECCHAR
+DOSGETVERSION  DOSHOLDSIGNAL  DOSINSMESSAGE  DOSMKDIR
+DOSMOVE        DOSNEWSIZE     DOSOPEN        DOSPHYSICALDISK
+DOSPUTMESSAGE  DOSQCURDIR     DOSQCURDISK    DOSQFILEINFO
+DOSQFILEMODE   DOSQFSINFO     DOSQVERIFY     DOSREAD
+DOSREALLOCHUGE DOSREALLOCSEG  DOSRMDIR       DOSSELECTDISK
+DOSSETCTRYCODE DOSSETDATETIME DOSSETFHANDSTATE DOSSETFILEINFO
+DOSSETFILEMODE DOSSETFSINFO   DOSSETSIGHANDLER DOSSETVERIFY
+DOSWRITE
+```
+
+**Таблица соответствий:** Предполагается наличие встроенной таблицы, сопоставляющей каждой функции `Dos*` набор номеров сообщений. Детали таблицы не установлены.
+
+### 3.4. Специальные константы
+
+В бинарнике обнаружены следующие специальные идентификаторы (назначение не установлено):
+```
+MSG_RESPONSE_DATA
+MSG_ABORT_RETRY_IGNORE
+MSG_NO_COUNTRY_SYS
+```
+
+---
+
+## 4. Алгоритм работы
+
+### 4.1. Общая схема
+
+```
+1. Парсинг командной строки
+2. Определение режима (/TXT, /MSG, /DOS)
+3. Определение типа исходного файла (по расширению или /ASM)
+4. Поиск и парсинг include файлов:
+   - Пути: /I, переменная INCLUDE, текущая директория
+   - Файлы: basemid.inc/h, utilmd*.inc/h
+   - Результат: таблица соответствий имя → номер
+5. Сканирование исходного файла:
+   - Поиск идентификаторов по префиксу (TXT_, MSG_)
+   - или поиск вызовов Dos* функций (режим /DOS)
+6. Разрешение имён в номера через таблицу соответствий
+7. Генерация контрольного файла
+```
+
+### 4.2. Поиск include файлов
+
+**Порядок поиска:**
+1. Путь, указанный в `/I`
+2. Переменная окружения `INCLUDE`
+3. Текущая директория
+
+**Файлы для поиска:**
+
+| Режим | Файлы |
+|-------|-------|
+| `/TXT` (ASM) | `basemid.inc`, `utilmd*.inc` |
+| `/MSG` (C) | `basemid.h`, `utilmd*.h` |
+
+### 4.3. Парсинг include файлов
+
+**Для ASM (.inc):**
+```
+Формат строки: <идентификатор> equ <номер>
+Пример: TXT_MSG_APPEND_INSTALLED equ 32
+```
+
+**Для C (.h):**
+```
+Формат строки: #define <идентификатор> <номер>
+Пример: #define MSG_ANSI_EXT_SCR_KEY_ON 1705
+```
+
+### 4.4. Сканирование исходного файла
+
+**Для режима `/TXT`:**
+- Поиск всех вхождений последовательности `TXT_` + допустимые символы идентификатора
+- Допустимые символы: буквы, цифры, подчёркивание
+
+**Для режима `/MSG`:**
+- Поиск всех вхождений последовательности `MSG_` + допустимые символы идентификатора
+
+**Для режима `/DOS`:**
+- Поиск всех вхождений имён функций из встроенного списка
+
+### 4.5. Разрешение имён
+
+Для каждого найденного идентификатора:
+1. Поиск в таблице соответствий (из include файлов)
+2. Если найден — получение номера сообщения
+3. Если не найден — пропуск (или предупреждение при `/V`)
+
+---
+
+## 5. Формат выходного файла
+
+### 5.1. Структура контрольного файла (.pro)
+
+```
+>source.asm
+<path\to\OSO001.MSG
+DOS0032
+DOS1205
+DOS1705
+...
+```
+
+### 5.2. Описание строк
+
+| Строка | Формат | Описание |
+|--------|--------|----------|
+| 1 | `>` + имя исходного файла | Имя сканируемого файла |
+| 2 | `<` + путь к MSG файлу | Путь к файлу сообщений |
+| 3+ | Префикс + 4-значный номер | Идентификаторы сообщений |
+
+### 5.3. Формат идентификатора сообщения
+
+```
+<префикс><номер>
+```
+
+- **Префикс:** 3 символа, по умолчанию `DOS` (из `/H`)
+- **Номер:** 4 цифры с ведущими нулями (например, `0032`, `1705`)
+
+**Примеры:**
+```
+DOS0032
+DOS1205
+DOS1705
+DOS8081
+```
+
+### 5.4. Правила формирования
+
+- Дубликаты удаляются
+- Сортировка: по возрастанию номеров (предположительно)
+- Пустой исходный файл → контрольный файл только с первыми двумя строками
+
+---
+
+## 6. Переменные окружения
+
+| Переменная | Назначение | Использование |
+|------------|-----------|---------------|
+| `INCLUDE` | Путь для поиска include файлов | Если не указан `/I` |
+| `MSGDIR` | Каталог с MSG файлами | Если не указан `/P` |
+
+---
+
+## 7. Сообщения и коды ошибок
+
+### 7.1. Информационные сообщения (при `/V`)
+```
+MSGPROF Version 1.4
+Creating %s for %s from %s
+Scanning source file: '%s'
+Searching include file: %s
+Source file empty
+DONE.
+```
+
+### 7.2. Ошибки
+```
+/TXT and /MSG flags incompatible.
+Could not find file
+Could not open file
+Could not close file
+Dos Function Name Too Long
+Msg Message Name Too Long
+String Too Short
+Error adding msg no %d.
+Error in Get Next Message
+Error writing to file
+Delete Message Out of Range
+WARNING: Invalid message file "%s".
+         Please set MSGDIR environment variable to
+         directory containing message file.
+FATAL ERROR: %s %s
+```
+
+### 7.3. Ошибки DBCS (отложено)
+```
+Invalid DBCS range (value too large):
+Invalid DBCS range (too many):
+Invalid DBCS range (delimiter):
+Invalid DBCS range (item count):
+Invalid DBCS range:
+Country not supported.
+More than %d DBCS ranges defined, possible table overflow
+```
+
+---
+
+## 8. Примеры использования
+
+### 8.1. Сканирование ASM файла
+```
+MSGPROF /ASM /TXT append.asm
+```
+
+**Входной файл `append.asm`:**
+```asm
+extern TXT_MSG_APPEND_INSTALLED: near
+extern TXT_MSG_INCORRECT_DOSVERSION: near
+...
+lea si, TXT_MSG_INCORRECT_DOSVERSION
+```
+
+**Include файл `utilmd01.inc`:**
+```asm
+TXT_MSG_APPEND_INSTALLED equ 32
+TXT_MSG_INCORRECT_DOSVERSION equ 1205
+```
+
+**Выходной файл `append.pro`:**
+```
+>append.asm
+<OSO001.MSG
+DOS0032
+DOS1205
+```
+
+### 8.2. Сканирование C файла
+```
+MSGPROF /MSG ansi.c /P D:\os2\msg
+```
+
+**Входной файл `ansi.c`:**
+```c
+cmd_ShowSystemMessage(MSG_ANSI_EXT_SCR_KEY_ON, 0);
+cmd_ShowSystemMessage(MSG_ANSI_INVAL_PARA, 0);
+```
+
+**Include файл `utilmd01.h`:**
+```c
+#define MSG_ANSI_EXT_SCR_KEY_ON  1705
+#define MSG_ANSI_INVAL_PARA      1001
+```
+
+**Выходной файл `ansi.pro`:**
+```
+>ansi.c
+<D:\os2\msg\OSO001.MSG
+DOS1001
+DOS1705
+```
+
+### 8.3. Сканирование с вызовами DOS API
+```
+MSGPROF /DOS myprogram.asm
+```
+
+**Входной файл `myprogram.asm`:**
+```asm
+call DOSOPEN
+call DOSREAD
+call DOSCLOSE
+```
+
+**Выходной файл `myprogram.pro`:**
+```
+>myprogram.asm
+<OSO001.MSG
+DOS????
+DOS????
+DOS????
+```
+*(номера определяются из встроенной таблицы соответствий)*
+
+---
+
+## 9. Ограничения и неясности
+
+### 9.1. Не реализовано / отложено
+| Элемент | Статус |
+|---------|--------|
+| `/DBCS` | Игнорируется |
+| `/REM` | Назначение не установлено |
+| Таблица соответствий для `/DOS` | Детали не установлены |
+| `MSG_RESPONSE_DATA`, `MSG_ABORT_RETRY_IGNORE`, `MSG_NO_COUNTRY_SYS` | Назначение не установлено |
+
+### 9.2. Предположения
+- Автоопределение режима по расширению файла (`.asm` → ASM, `.c` → C)
+- При `/ASM` без `/TXT`/`/MSG` — по умолчанию `/TXT`
+- Сортировка идентификаторов по возрастанию номеров
+
+---
+
+## 10. Требования к реализации
+
+### 10.1. Совместимость
+- Язык: C (совместимость с C89)
+- Компилятор: Open Watcom
+- Платформа: OS/2 (или кроссплатформенная сборка)
+
+### 10.2. Зависимости
+- `dlist.h` — библиотека двусвязных списков
+- `globals.h` — базовые типы данных
+- `mkmsgerr.h` — коды ошибок
+- Стандартные библиотеки: `stdio.h`, `stdlib.h`, `string.h`, `ctype.h`
+
+### 10.3. Структура данных
+
+```c
+/*! Информация о сообщении */
+typedef struct {
+    char name[81];      /*!< Символьное имя (например, "TXT_MSG_APPEND_INSTALLED") */
+    int  number;        /*!< Номер сообщения (например, 32) */
+} MSGIDENT;
+
+/*! Основная структура утилиты */
+typedef struct {
+    char infile[_MAX_PATH];     /*!< Входной файл */
+    char msgfile[_MAX_PATH];    /*!< MSG файл */
+    char include[_MAX_PATH];    /*!< Путь include */
+    char msgdir[_MAX_PATH];     /*!< Каталог MSG */
+    char header[8];             /*!< Префикс (по умолчанию "DOS") */
+    int  mode;                  /*!< Режим: /TXT, /MSG, /DOS */
+    int  verbose;               /*!< Подробный вывод */
+    DLIST msgids;               /*!< Список найденных идентификаторов */
+} MSGPROFINFO;
+```
+
+---
+
+## 11. Тестирование
+
+### 11.1. Тестовые файлы
+- `append.asm` — ASM файл с `TXT_MSG_*` идентификаторами
+- `assign.c` — C файл с `TXT_MSG_*` идентификаторами
+- `ansi.c` — C файл с `MSG_*` идентификаторами
+- `utilmd01.inc` — ASM include файл
+- `utilmd01.h` — C header файл
+
+### 11.2. Проверки
+- Корректность парсинга командной строки
+- Корректность поиска идентификаторов
+- Корректность разрешения имён в номера
+- Корректность формата выходного файла
+- Обработка ошибок (файл не найден, пустой файл и т.д.)
+- Удаление дубликатов
+- Взаимоисключаемость `/TXT` и `/MSG`
+
