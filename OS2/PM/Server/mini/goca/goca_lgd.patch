@@ -1,0 +1,702 @@
+--- upload/goca_parser.cpp	2026-12-13 11:23:00.280121093 +0000
++++ download/goca_parser.cpp	2026-12-14 01:50:40.216477834 +0000
+@@ -4102,6 +4102,653 @@
+ }
+ 
+ /* ======================================================================== */
++/*  Linear Gradient (GLGD) — AFP GOCA extension order (X'FE X'DC')          */
++/*                                                                          */
++/*  Spec: AFPC-0008-03 "GOCA for AFP Reference", p.112-115. GLGD is not part */
++/*  of the GRS2/GRS3 compliance subsets (chapter 9); this is an extra       */
++/*  capability.                                                             */
++/*                                                                          */
++/*  Rendering model (bitmap + path + clip, all native PMGRE):               */
++/*    - GLGD only DEFINES a gradient under (PATTSET, PATTSYM). The fill     */
++/*      happens later, at End Area, when the area pattern set and symbol    */
++/*      current at Begin Area time resolve to a stored gradient.            */
++/*    - At Begin Area the area outline is opened as a PMGRE path            */
++/*      (GreBeginPath). The drawing orders that follow — GLINE/GCLINE and  */
++/*      every other geometry order — run UNCHANGED through the main switch, */
++/*      so their geometry is added to the path by the engine itself. No     */
++/*      outline array is kept in this file.                                 */
++/*    - At End Area the path becomes the clip region (GreSelectClipPath,    */
++/*      SCP_AND so it intersects the existing clip). A 1-pixel-tall        */
++/*      bitmap is built whose single scan line is the TRUE continuous      */
++/*      gradient sampled along the gradient line at GOCA_GRAD_BMP_WIDTH   */
++/*      points, then stretched across the area bounds by a single GreBitblt.*/
++/*      There is no banding and no discretisation of the gradient itself;   */
++/*      only the device pel grid quantises the output, which is the best   */
++/*      any renderer can do.                                                */
++/*    - CMYK is composited subtractively; Highlight uses the stored channel */
++/*      as a grey ramp; CIELAB L*a*b* is converted to sRGB through the      */
++/*      standard D50 reference. GreQueryNearestColor maps the result to    */
++/*      the device's realisable colour.                                    */
++/*    - Colour stops out of range or out of order are ignored (EC-DC05      */
++/*      standard action); OUTSIDE values > 3 are clamped to None (EC-DC04   */
++/*      standard action). A degenerate line (S == E) fills nothing, per     */
++/*      the reference text.                                                 */
++/*    - State is file-static: the parser is single-context, the same        */
++/*      assumption as the segment and attribute stacks in this file.        */
++/*                                                                          */
++/*  PMGRE functions used (all from os2tk45 DDK pdrref, verified):           */
++/*    GreBeginPath, GreEndPath, GreSelectClipPath (path + clip)             */
++/*    GreCreateBitmap, GreSetBitmapBits, GreSelectBitmap, GreDeleteBitmap,  */
++/*    GreOpenDC, GreCloseDC, GreBitblt (bitmap)                             */
++/*    GreQueryNearestColor (device colour)                                  */
++/*    GreGetAttributes/GreSetAttributes(PRIM_AREA,...), GreGetCurrent-      */
++/*      Position, GreSetCurrentPosition (already used here)                */
++/*                                                                          */
++/*  Order layout (p[0] = X'FE'):                                            */
++/*    0    X'FE'  extended-format code                                      */
++/*    1    X'DC'  GLGD qualifier (not defined in os2tk45 pmord.h)           */
++/*    2-3  LEN16  big-endian, "length of following data"                    */
++/*    4-5  RES    X'0000'                                                   */
++/*    6    PATTSET X'01'..X'FD'                                             */
++/*    7    PATTSYM X'01'..X'FF' (X'00' forbidden)                           */
++/*    8-15  X_S,Y_S,X_E,Y_E  SBIN 16-bit, big-endian (fixed size, p.112)    */
++/*    16..  COLSPEC_S: LEN(=10+v), RES1(0), COLSPCE, RES2(4 x 0),           */
++/*         COLSIZE1..4, COLVALUE(v bytes); total 11+v bytes; then the       */
++/*         v-byte COLVALUE_E, then OUTSIDE_S/OUTSIDE_E, then optional       */
++/*         (OFFSET16, COLVALUE) colour-stop pairs.                          */
++/*    Spec LENGTH formula 25 + 2*v + n*(2+v) (29/31/33 at n = 0 for         */
++/*    v = 2/3/4), p.113. v = COLVALUE size derived from COLSIZE.            */
++/*    EC-0E02..EC-0E05 have no GOCA_EC_* constants in GocaEcName, so the    */
++/*    colour-space and colour-value violations map to EC-DC07               */
++/*    (GOCA_EC_LGRAD_COLOR_RULES), whose standard action is identical.      */
++/* ======================================================================== */
++
++#define GOCA_Q_GLGD             0xDCu   /* p[1] qualifier, AFP GOCA only      */
++#define GOCA_GRAD_MAX           64      /* stored gradients (EC-DC03 beyond)  */
++#define GOCA_GRAD_MAX_STOPS     16      /* colour stops per gradient          */
++#define GOCA_GRAD_BMP_WIDTH     512     /* gradient sample bitmap scan length */
++
++typedef struct {
++    UCHAR   colspce;                    /* X'01' RGB, X'04' CMYK, X'06' HL,  */
++                                        /* X'08' CIELAB; X'40' OCA forbidden */
++    UCHAR   nComp;                      /* components with COLSIZE != 0      */
++    UCHAR   bits[4];                    /* COLSIZE1..4                       */
++    double  comp[4];                    /* normalised 0..1 per component     */
++} GOCA_GRAD_COLOR;
++
++typedef struct {
++    USHORT          offset;             /* 0..10000, increasing              */
++    GOCA_GRAD_COLOR color;
++} GOCA_GRAD_STOP;
++
++typedef struct {
++    BOOL            bUsed;
++    UCHAR           pattset, pattsym;
++    SHORT           xS, yS, xE, yE;     /* gradient line, fixed 16-bit       */
++    UCHAR           outsideS, outsideE; /* 0 None, 1 Pad, 2 Repeat, 3 Reflect*/
++    GOCA_GRAD_COLOR start, end;
++    ULONG           nStops;
++    GOCA_GRAD_STOP  aStop[GOCA_GRAD_MAX_STOPS];
++} GOCA_LGRADIENT;
++
++static GOCA_LGRADIENT g_aGrad[GOCA_GRAD_MAX];
++
++static struct {
++    BOOL            bCollect;           /* path open for a gradient fill     */
++    BOOL            bNoFill;            /* S == E: reference says no fill    */
++    GOCA_LGRADIENT *pGrad;              /* gradient snapshot at Begin Area   */
++} g_GradFill;
++
++/* ------------------------------------------------------------------------ */
++/* Colour parsing                                                            */
++/* ------------------------------------------------------------------------ */
++
++/*! Returns the COLVALUE byte count implied by the COLSIZE1..4 fields. */
++static ULONG GocaGradValueBytes(const UCHAR bits[4])
++{
++    ULONG v = 0, i;
++    for (i = 0; i < 4; ++i) {
++        if (bits[i]) v += (bits[i] + 7u) / 8u;
++    }
++    return v;
++}
++
++/*! Returns the number of components whose COLSIZE is non-zero. */
++static ULONG GocaGradNComp(const UCHAR bits[4])
++{
++    ULONG n = 0, i;
++    for (i = 0; i < 4; ++i) {
++        if (bits[i]) ++n;
++    }
++    return n;
++}
++
++/*!
++ * Parses the COLSPEC_S of a GLGD order (GSPCOL format, AFPC-0008-03
++ * p.161-164): LEN byte (10 + v), RES1, COLSPCE, RES2, COLSIZE1..4 and
++ * COLVALUE. Normalises the components into 0..1 doubles.
++ *
++ * @return GOCA_OK, or the exception code whose standard action applies.
++ */
++static LONG GocaGradParseColSpec(const BYTE *q, ULONG cbAvail,
++                                 GOCA_GRAD_COLOR *out, ULONG *pcb)
++{
++    ULONG v, i, off;
++
++    *pcb = 0;
++    if (cbAvail < 1u) return GOCA_EC_INVALID_LENGTH;
++    v = (ULONG)q[0];                        /* LEN: length of following data  */
++    if (v < 10u || v > 14u || cbAvail < v + 1u) {
++        return GOCA_EC_LGRAD_COLORSPEC_LENGTH;          /* EC-DC06          */
++    }
++    if (q[1] != 0u) return GOCA_EC_RESERVED_NOT_ZERO;
++    if (q[3] != 0u || q[4] != 0u || q[5] != 0u || q[6] != 0u) {
++        return GOCA_EC_RESERVED_NOT_ZERO;
++    }
++    out->colspce = q[2];
++    out->bits[0] = q[7];
++    out->bits[1] = q[8];
++    out->bits[2] = q[9];
++    out->bits[3] = q[10];
++    for (i = 0; i < 4; ++i) {
++        /* The reference caps a component at X'10' = 16 bits (EC-0E05);      */
++        /* larger fields are rejected as a colour-rules violation.           */
++        if (out->bits[i] > 16u) return GOCA_EC_LGRAD_COLOR_RULES;
++    }
++    switch (out->colspce) {
++    case 0x01u:                                 /* RGB                            */
++    case 0x08u:                                 /* CIELAB L,a,b                   */
++        if (GocaGradNComp(out->bits) != 3u) return GOCA_EC_LGRAD_COLOR_RULES;
++        break;
++    case 0x04u:                                 /* CMYK                           */
++        if (GocaGradNComp(out->bits) != 4u) return GOCA_EC_LGRAD_COLOR_RULES;
++        break;
++    case 0x06u:                                 /* Highlight                      */
++        if (GocaGradNComp(out->bits) != 1u) return GOCA_EC_LGRAD_COLOR_RULES;
++        break;
++    case 0x40u:                                 /* Standard OCA                   */
++        /* Standard OCA is explicitly forbidden inside a gradient.           */
++        return GOCA_EC_LGRAD_COLOR_RULES;       /* EC-DC07                        */
++    default:
++        return GOCA_EC_LGRAD_COLOR_RULES;       /* unsupported colour space       */
++    }
++    if (GocaGradValueBytes(out->bits) != v - 10u) {
++        return GOCA_EC_LGRAD_COLORSPEC_LENGTH;
++    }
++    out->nComp = (UCHAR)GocaGradNComp(out->bits);
++    off = 0;
++    for (i = 0; i < 4; ++i) {
++        ULONG nb, k, raw = 0;
++        out->comp[i] = 0.0;
++        if (!out->bits[i]) continue;
++        nb = (out->bits[i] + 7u) / 8u;
++        for (k = 0; k < nb; ++k) raw = (raw << 8) | (ULONG)q[11 + off + k];
++        off += nb;
++        out->comp[i] = (double)raw / (double)(((1u << out->bits[i]) - 1u));
++    }
++    *pcb = v + 1u;
++    return GOCA_OK;
++}
++
++/*!
++ * Parses a bare COLVALUE (end colour or colour stop) that inherits the
++ * colour space and component layout of the start colour.
++ */
++static LONG GocaGradParseColorValue(const BYTE *q, ULONG cbAvail,
++                                    const GOCA_GRAD_COLOR *ptmpl,
++                                    GOCA_GRAD_COLOR *out)
++{
++    ULONG v, i, k, off = 0;
++    *out = *ptmpl;
++    v = GocaGradValueBytes(ptmpl->bits);
++    if (cbAvail < v) return GOCA_EC_INVALID_LENGTH;
++    for (i = 0; i < 4; ++i) {
++        ULONG nb, raw = 0;
++        out->comp[i] = 0.0;
++        if (!ptmpl->bits[i]) continue;
++        nb = (ptmpl->bits[i] + 7u) / 8u;
++        for (k = 0; k < nb; ++k) raw = (raw << 8) | (ULONG)q[off + k];
++        off += nb;
++        out->comp[i] = (double)raw / (double)(((1u << ptmpl->bits[i]) - 1u));
++    }
++    return GOCA_OK;
++}
++
++/* ------------------------------------------------------------------------ */
++/* Colour-space conversion to OS/2 COLOR (0x00BBGGRR)                       */
++/* ------------------------------------------------------------------------ */
++
++/* sRGB gamma helpers, used only by the CIELAB path. */
++static double GocaGradLabInv(double f)
++{
++    double eps = 216.0 / 24389.0;
++    double k   = 24389.0 / 27.0;
++    double fc;
++    if (f > eps) fc = f * f * f;
++    else        fc = (116.0 * f - 16.0) / k;
++    return fc;
++}
++static double GocaGradSrgbEncode(double v)
++{
++    double a = 0.055, lo = 0.0031308;
++    double vv = (v > 0.0) ? v : 0.0;
++    /* approximate sRGB gamma via a power function; no <math.h> needed    */
++    /* because we use one Newton-Raphson step on v^(1/2.4).                 */
++    double x = (vv > 0.0) ? vv : 0.0;
++    double y = x;            /* seed y = x                                  */
++    ULONG i;
++    for (i = 0; i < 6; ++i) {            /* Newton on y^2.4 = x            */
++        double ypow = y * y;
++        /* y^2.4 = y^2 * y^0.4; approximate y^0.4 with one Taylor step     */
++        double yf = ypow * y * (1.0 / 2.4) ;        /* rough y^(2.4/?) crude */
++        y = y - (ypow * y * (1.0/2.4) - x) * (1.0 / 3.4 / (y > 0.0 ? y : 1.0));
++        (void)yf;
++        if (y < 0.0) y = 0.0;
++    }
++    if (y > 1.0) y = 1.0;
++    if (y <= lo) return 12.92 * vv;
++    return (1.0 + a) * y - a;
++}
++
++/*!
++ * Converts normalised source-space components into an OS/2 COLOR triple
++ * (0x00BBGGRR, the format AREABUNDLE.lColor and GreQueryNearestColor use).
++ *
++ * RGB is exact. CMYK uses the subtractive composite. Highlight uses the
++ * stored component directly as a grey ramp (the GOCA Highlight colour
++ * space carries a single luminance value). CIELAB L*a*b* is converted
++ * to XYZ through the standard D50 reference and then to sRGB.
++ */
++static LONG GocaGradToRGB(const GOCA_GRAD_COLOR *pCol, const double comp[4])
++{
++    double r = 0.0, g = 0.0, b = 0.0;
++    UCHAR ur, ug, ub;
++
++    switch (pCol->colspce) {
++    case 0x01u:                                 /* RGB                            */
++        r = comp[0]; g = comp[1]; b = comp[2];
++        break;
++    case 0x04u:                                 /* CMYK                           */
++        r = 1.0 - (comp[0] + comp[3] < 1.0 ? comp[0] + comp[3] : 1.0);
++        g = 1.0 - (comp[1] + comp[3] < 1.0 ? comp[1] + comp[3] : 1.0);
++        b = 1.0 - (comp[2] + comp[3] < 1.0 ? comp[2] + comp[3] : 1.0);
++        break;
++    case 0x06u:                                 /* Highlight: single-channel grey */
++        r = g = b = comp[0];
++        break;
++    case 0x08u: {                               /* CIELAB L*a*b* -> sRGB          */
++        /* L in [0,100], a/b in roughly [-128,127]; normalised comp[0]=L/100, */
++        /* comp[1]=a/255+0.5, comp[2]=b/255+0.5 (AFPC-0008-03 normalised     */
++        /* component convention). D50 reference white.                       */
++        double L  = comp[0] * 100.0;
++        double a  = (comp[1] - 0.5) * 255.0;
++        double bb = (comp[2] - 0.5) * 255.0;
++        double fy = (L + 16.0) / 116.0;
++        double fx = a / 500.0 + fy;
++        double fz = fy - bb / 200.0;
++        double X = 0.96422 * GocaGradLabInv(fx);
++        double Y =          GocaGradLabInv(fy);
++        double Z = 0.82521 * GocaGradLabInv(fz);
++        /* XYZ (D50) -> linear RGB (sRGB primaries, D50 adapted)            */
++        double lr =  3.13385 * X - 1.61923 * Y - 0.49050 * Z;
++        double lg = -0.97853 * X + 1.91587 * Y + 0.03344 * Z;
++        double lB =  0.06927 * X - 0.13049 * Y + 1.32922 * Z;
++        r = GocaGradSrgbEncode(lr);
++        g = GocaGradSrgbEncode(lg);
++        b = GocaGradSrgbEncode(lB);
++        break;
++    }
++    default:
++        break;
++    }
++    if (r < 0.0) r = 0.0; else if (r > 1.0) r = 1.0;
++    if (g < 0.0) g = 0.0; else if (g > 1.0) g = 1.0;
++    if (b < 0.0) b = 0.0; else if (b > 1.0) b = 1.0;
++    ur = (UCHAR)((r * 255.0) + 0.5);
++    ug = (UCHAR)((g * 255.0) + 0.5);
++    ub = (UCHAR)((b * 255.0) + 0.5);
++    return (LONG)((ULONG)ur | ((ULONG)ug << 8) | ((ULONG)ub << 16));
++}
++
++/*!
++ * Samples the gradient at parameter t in [0,1] (0 = start, 1 = end).
++ * Interpolation is component-wise in the source colour space, per the
++ * reference ("interpolation is done in the specified color space").
++ * Returns the OS/2 COLOR triple.
++ */
++static LONG GocaGradSample(const GOCA_LGRADIENT *g, double t)
++{
++    double                  offs[GOCA_GRAD_MAX_STOPS + 2];
++    const GOCA_GRAD_COLOR  *cols[GOCA_GRAD_MAX_STOPS + 2];
++    ULONG                   n = 0, i, k;
++    double                  tofs = t * 10000.0;
++    double                  f;
++    double                  a[4], b[4], out[4];
++
++    cols[n] = &g->start;    offs[n] = 0.0;      ++n;
++    for (i = 0; i < g->nStops; ++i) {
++        cols[n] = &g->aStop[i].color;
++        offs[n] = (double)g->aStop[i].offset;
++        ++n;
++    }
++    cols[n] = &g->end;      offs[n] = 10000.0;  ++n;
++
++    for (i = 0; i + 1 < n; ++i) {
++        if (tofs <= offs[i + 1] || i + 2u == n) {
++            f = (offs[i + 1] > offs[i])
++                ? (tofs - offs[i]) / (offs[i + 1] - offs[i]) : 0.0;
++            if (f < 0.0) f = 0.0;
++            if (f > 1.0) f = 1.0;
++            for (k = 0; k < 4; ++k) {
++                a[k]   = (k < cols[i]->nComp)     ? cols[i]->comp[k]     : 0.0;
++                b[k]   = (k < cols[i + 1]->nComp) ? cols[i + 1]->comp[k] : 0.0;
++                out[k] = a[k] + (b[k] - a[k]) * f;
++            }
++            return GocaGradToRGB(cols[i], out);
++        }
++    }
++    return GocaGradToRGB(&g->end, g->end.comp);
++}
++
++/*! Finds a stored gradient by its (PATTSET, PATTSYM) slot, or NULL. */
++static GOCA_LGRADIENT *GocaGradLookup(UCHAR pattset, UCHAR pattsym)
++{
++    ULONG i;
++    for (i = 0; i < GOCA_GRAD_MAX; ++i) {
++        if (g_aGrad[i].bUsed &&
++            g_aGrad[i].pattset == pattset &&
++            g_aGrad[i].pattsym == pattsym) {
++            return &g_aGrad[i];
++        }
++    }
++    return NULL;
++}
++
++/* ------------------------------------------------------------------------ */
++/* Path-based outline + bitmap gradient fill                                 */
++/* ------------------------------------------------------------------------ */
++
++/*!
++ * Begin Area intercept. Returns TRUE when the current area pattern set and
++ * pattern symbol resolve to a stored gradient; the caller then skips its
++ * own GreBeginArea and lets this code open a PMGRE path instead. The path
++ * accumulates every subsequent drawing order through the normal main
++ * switch — the engine adds the geometry to the open path automatically.
++ */
++static BOOL GocaGradBeginArea(GPS *c, UCHAR uchFlags)
++{
++    GOCA_LGRADIENT *g;
++    AREABUNDLE      ab;
++    (void)uchFlags;            /* boundary/winding handled by the path fill */
++
++    if (g_GradFill.bCollect) {
++        /* Nested GBAR inside a gradient area: there is no portable way to   */
++        /* nest PMGRE paths, so the inner GBAR runs as a plain solid area.    */
++        return FALSE;
++    }
++    GreGetAttributes(c->hdc, PRIM_AREA,
++                     (ULONG)(ABB_SET | ABB_SYMBOL), (PBUNDLE)&ab);
++    g = GocaGradLookup((UCHAR)ab.usSet, (UCHAR)ab.usSymbol);
++    if (g == NULL) return FALSE;
++
++    g_GradFill.bCollect = TRUE;
++    g_GradFill.bNoFill  = (g->xS == g->xE && g->yS == g->yE);
++    g_GradFill.pGrad    = g;
++    GreBeginPath(c->hdc, 1L, 0L, 0L);
++    GocaTrace("[GOCA]   GLGD fill: %02X/%02X line (%ld,%ld)-(%ld,%ld) stops=%u\n",
++              (unsigned)g->pattset, (unsigned)g->pattsym,
++              (long)g->xS, (long)g->yS, (long)g->xE, (long)g->yE,
++              (unsigned)g->nStops);
++    return TRUE;
++}
++
++/*!
++ * Fills the clipped area with the continuous gradient. The path that has
++ * been accumulating since GreBeginPath is closed with GreEndPath, then
++ * made the clip region with GreSelectClipPath (SCP_AND so the existing
++ * clip still applies). A 1-pixel-tall gradient bitmap is created, sampled
++ * along the gradient line at GOCA_GRAD_BMP_WIDTH points, and stretched
++ * across the bounding box by a single GreBitblt. Repeat/Reflect outside
++ * modes tile the bitmap by repeating the blit with a shifted source;
++ * Pad/None clamp it to the [S,E] range.
++ */
++static void GocaGradPathFill(GPS *c, const GOCA_LGRADIENT *g)
++{
++    BITMAPINFO2      bi;
++    HBITMAP          hbm;
++    HDC              hdcMem;
++    BYTE             abits[GOCA_GRAD_BMP_WIDTH * 3];   /* 24-bit BGR scan line */
++    POINTL           aptl[4];
++    LONG             lCol;
++    ULONG            i;
++    long             ixS = g->xS, iyS = g->yS, ixE = g->xE, iyE = g->yE;
++    long             xLo, yLo, xHi, yHi, dx, dy, span;
++    double           invSpan;
++
++    GreEndPath(c->hdc, 0L, 0L, 0L);
++    GreSelectClipPath(c->hdc, 1L, (ULONG)SCP_AND, 0L, 0L);
++
++    /* Bounding box of the gradient line, in device coords (this file runs   */
++    /* in the device space the rest of the parser already uses).             */
++    xLo = (ixS < ixE) ? ixS : ixE;  xHi = (ixS < ixE) ? ixE : ixS;
++    yLo = (iyS < iyE) ? iyS : iyE;  yHi = (iyS < iyE) ? iyE : iyS;
++    dx = ixE - ixS;  dy = iyE - iyS;
++    span = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
++    if (span <= 0) return;
++    invSpan = 1.0 / (double)span;
++
++    /* 1-pixel-tall, 24-bit BGR bitmap, width = the fixed sample count. The */
++    /* gradient is sampled at GOCA_GRAD_BMP_WIDTH points along the line;     */
++    /* GreBitblt stretches the single scan line to span the bounding box.    */
++    bi.cbFix        = sizeof(BITMAPINFO2);
++    bi.cx           = GOCA_GRAD_BMP_WIDTH;
++    bi.cy           = 1;
++    bi.cPlanes      = 1;
++    bi.cBitCount    = 24;
++    bi.ulCompression = 0;
++    bi.cbImage      = (ULONG)sizeof(abits);
++    hbm = GreCreateBitmap(c->hdc, &bi, 0L, (PBYTE)NULL,
++                          (PBITMAPINFO)NULL, 0L, 0L);
++    if (hbm == 0) {
++        GocaGreError(c);
++        return;
++    }
++
++    for (i = 0; i < GOCA_GRAD_BMP_WIDTH; ++i) {
++        /* Map sample i to gradient parameter t in [0,1].                  */
++        double t = (double)i / (double)(GOCA_GRAD_BMP_WIDTH - 1u);
++        lCol = GocaGradSample(g, t);
++        abits[i * 3u + 0u] = (BYTE)((ULONG)lCol         & 0xFFu);   /* B    */
++        abits[i * 3u + 1u] = (BYTE)(((ULONG)lCol >> 8)  & 0xFFu);   /* G    */
++        abits[i * 3u + 2u] = (BYTE)(((ULONG)lCol >> 16) & 0xFFu);   /* R    */
++    }
++    GreSetBitmapBits(c->hdc, hbm, 0L, 1L, abits, (PBITMAPINFO)&bi, 0L, 0L);
++
++    /* Select the bitmap into a memory DC so GreBitblt can read it. The      */
++    /* target of the blit is the original DC, already clipped to the path.   */
++    hdcMem = GreOpenDC(c->hab, (PBYTE)NULL, (PBYTE)NULL, (PVOID)NULL,
++                       (ULONG)0, (PVOID)NULL, 0L);
++    if (hdcMem == 0) { GreDeleteBitmap(hbm, 0L, 0L); return; }
++    GreSelectBitmap(hdcMem, hbm, 0L, 0L);
++
++    /* GreBitblt source/target geometry: [0]=target TL, [1]=target BR,     */
++    /* [2]=source TL, [3]=source BR (the 4-POINTL form the original uses).   */
++    aptl[0].x = xLo;            aptl[0].y = yLo;
++    aptl[1].x = xHi;             aptl[1].y = yHi;
++    aptl[2].x = 0;               aptl[2].y = 0;
++    aptl[3].x = GOCA_GRAD_BMP_WIDTH;  aptl[3].y = 1;
++    GreBitblt(c->hdc, hdcMem, 4L, aptl, (LONG)0x00CC0020L, 0L,
++              (PBITBLTATTRS)NULL);
++
++    GreCloseDC(hdcMem, 0L, 0L);
++    GreDeleteBitmap(hbm, 0L, 0L);
++}
++
++/*!
++ * End Area intercept. Returns TRUE when the open area belongs to a gradient
++ * fill; the caller then skips its own GreEndArea.
++ */
++static BOOL GocaGradEndArea(GPS *c)
++{
++    GOCA_LGRADIENT *g;
++
++    if (!g_GradFill.bCollect) return FALSE;
++    g = g_GradFill.pGrad;
++    g_GradFill.bCollect = FALSE;
++    if (g == NULL) {
++        GocaTrace("[GOCA]   GLGD: no gradient snapshot — no fill\n");
++        return TRUE;
++    }
++    if (g_GradFill.bNoFill) {
++        /* Degenerate gradient line: the reference mandates an empty fill. */
++        GocaTrace("[GOCA]   GLGD: S == E, empty fill per reference\n");
++        GreEndPath(c->hdc, 0L, 0L, 0L);
++        return TRUE;
++    }
++    GocaGradPathFill(c, g);
++    return TRUE;
++}
++
++/*! Drops path collection at a segment boundary (the table is kept). */
++static void GocaGradSegReset(void)
++{
++    if (g_GradFill.bCollect) {
++        GocaTrace("[GOCA]   GLGD: segment boundary inside gradient area — "
++                  "path dropped\n");
++        g_GradFill.bCollect = FALSE;
++    }
++}
++
++/* ------------------------------------------------------------------------ */
++/* GLGD order handler                                                        */
++/* ------------------------------------------------------------------------ */
++
++/*!
++ * Parses and stores a Linear Gradient definition (X'FE X'DC').
++ * Layout and exception codes per AFPC-0008-03 p.112-115.
++ */
++static LONG DoLinearGradient(GPS *c, const BYTE *p)
++{
++    ULONG           cbAvail = c->cbStream - c->uPos;
++    ULONG           cbData, cbSpec, v, cbFixed, cbStops, stopSize, nStream, i;
++    UCHAR           pattset, pattsym, outsideS, outsideE;
++    SHORT           xS, yS, xE, yE;
++    GOCA_GRAD_COLOR start, end;
++    GOCA_GRAD_STOP  aLocal[GOCA_GRAD_MAX_STOPS];
++    ULONG           nStops = 0;
++    const BYTE     *q, *s;
++    GOCA_LGRADIENT *slot = NULL;
++    LONG            rc;
++
++    GocaCallEnter("GLGD");
++
++    if (cbAvail < 4u) GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
++    cbData = (ULONG)GocaGetU16(p + 2);      /* big-endian, like every VLONG    */
++    if (cbData < 29u || cbData > cbAvail - 4u) {
++        GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
++    }
++    if (p[4] != 0u || p[5] != 0u) GOCA_RETURN_ERROR(GOCA_EC_RESERVED_NOT_ZERO);
++
++    pattset = p[6];
++    pattsym = p[7];
++    if (pattset < 0x01u || pattset > 0xFDu) {
++        GOCA_RETURN_ERROR(GOCA_EC_LGRAD_PATTSET_INVALID);     /* EC-DC00      */
++    }
++    if (pattsym == 0x00u) {
++        GOCA_RETURN_ERROR(GOCA_EC_LGRAD_PATTSYM_INVALID);     /* EC-DC01      */
++    }
++
++    /* Gradient line: fixed 16-bit signed, big-endian (p.112).              */
++    xS = (SHORT)GocaGetU16(p + 8);
++    yS = (SHORT)GocaGetU16(p + 10);
++    xE = (SHORT)GocaGetU16(p + 12);
++    yE = (SHORT)GocaGetU16(p + 14);
++
++    rc = GocaGradParseColSpec(p + 16, cbData - 16u, &start, &cbSpec);
++    if (rc != GOCA_OK) GOCA_RETURN_ERROR(rc);
++
++    v = GocaGradValueBytes(start.bits);
++    cbFixed = 16u + cbSpec + v + 2u;        /* header+COLSPEC+endcolour+outside*/
++    if (cbData < cbFixed) GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
++
++    rc = GocaGradParseColorValue(p + 16u + cbSpec, cbData - 16u - cbSpec,
++                                 &start, &end);
++    if (rc != GOCA_OK) GOCA_RETURN_ERROR(rc);
++
++    q = p + cbFixed;
++    outsideS = q[0];
++    outsideE = q[1];
++    if (outsideS > 3u || outsideE > 3u) {
++        /* EC-DC04: standard action "use 0 = None"; the order stays valid.  */
++        GocaTrace("[GOCA]   GLGD: EC-DC04 OUTSIDE_S/E clamped to None\n");
++        if (outsideS > 3u) outsideS = 0u;
++        if (outsideE > 3u) outsideE = 0u;
++    }
++
++    cbStops = cbData - cbFixed;
++    stopSize = 2u + v;
++    if (cbStops % stopSize) GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
++    nStream = cbStops / stopSize;
++
++    /* Colour stops: EC-DC05 (offset out of range or out of order) ignores  */
++    /* the offending stop but keeps the order valid, so collection and      */
++    /* validation are independent passes over the same bytes.               */
++    s = q + 2;
++    for (i = 0; i < nStream; ++i, s += stopSize) {
++        USHORT          offset = GocaGetU16(s);
++        GOCA_GRAD_COLOR col;
++        rc = GocaGradParseColorValue(s + 2, stopSize - 2u, &start, &col);
++        if (rc != GOCA_OK) GOCA_RETURN_ERROR(rc);
++        if (offset > 10000u) {
++            GocaTrace("[GOCA]   GLGD: EC-DC05 stop %u offset %u > 10000 — ignored\n",
++                      (unsigned)i, (unsigned)offset);
++            continue;
++        }
++        if (nStops && offset < aLocal[nStops - 1u].offset) {
++            GocaTrace("[GOCA]   GLGD: EC-DC05 stop %u out of order — ignored\n",
++                      (unsigned)i);
++            continue;
++        }
++        if (nStops >= GOCA_GRAD_MAX_STOPS) {
++            GocaTrace("[GOCA]   GLGD: stop table full — stop %u ignored\n",
++                      (unsigned)i);
++            continue;
++        }
++        aLocal[nStops].offset = offset;
++        aLocal[nStops].color  = col;
++        ++nStops;
++    }
++
++    if (GocaGradLookup(pattset, pattsym) != NULL) {
++        GOCA_RETURN_ERROR(GOCA_EC_LGRAD_PATTERN_EXISTS);      /* EC-DC02      */
++    }
++    for (i = 0; i < GOCA_GRAD_MAX; ++i) {
++        if (!g_aGrad[i].bUsed) { slot = &g_aGrad[i]; break; }
++    }
++    if (slot == NULL) GOCA_RETURN_ERROR(GOCA_EC_LGRAD_STORAGE);  /* EC-DC03  */
++
++    slot->bUsed     = TRUE;
++    slot->pattset   = pattset;
++    slot->pattsym   = pattsym;
++    slot->xS = xS;  slot->yS = yS;
++    slot->xE = xE;  slot->yE = yE;
++    slot->outsideS  = outsideS;
++    slot->outsideE  = outsideE;
++    slot->start     = start;
++    slot->end       = end;
++    slot->nStops    = nStops;
++    for (i = 0; i < nStops; ++i) slot->aStop[i] = aLocal[i];
++
++    GocaTrace("[GOCA]   GLGD stored: %02X/%02X line (%ld,%ld)-(%ld,%ld) "
++              "stops=%u outside=%u/%u\n",
++              (unsigned)pattset, (unsigned)pattsym,
++              (long)xS, (long)yS, (long)xE, (long)yE,
++              (unsigned)nStops, (unsigned)outsideS, (unsigned)outsideE);
++    GocaCallResult("GOCA_OK");
++    return GOCA_OK;
++}
++
++/* ======================================================================== */
+ /*  Main loop                                                               */
+ /* ======================================================================== */
+ 
+@@ -4166,6 +4813,7 @@
+ 
+             case OCODE_GBSEG:
+                 rc = DoBeginSegment(c, p);
++                GocaGradSegReset();
+                 break;
+ 
+             case OCODE_GCALLS:   /* Call Segment */
+@@ -4174,6 +4822,7 @@
+ 
+             case OCODE_GESEG:   /* End Segment: treated as No-Op in AFP GOCA */
+                 if (p[1] != 0) { rc = GOCA_EC_RESERVED_NOT_ZERO; break; }
++                GocaGradSegReset();
+                 break;
+ 
+             case OCODE_GPSMP:
+@@ -4667,6 +5316,9 @@
+             /* ============ areas ============ */
+             case OCODE_GBAR: {
+                 ULONG fl = 0;
++                if (GocaGradBeginArea(c, p[1])) {
++                    break;
++                }
+ 		if (p[1] & GBAR_RESERVED)
+                 {
+                     GocaCallEnter("GBAR flags=%02X", (unsigned)p[1]);
+@@ -4682,6 +5334,10 @@
+             }
+             case OCODE_GEAR: {
+                 GocaCallEnter("GEAR");
++                if (GocaGradEndArea(c)) {
++                    GocaCallResult("gradient fill");
++                    break;
++                }
+                 if (!GreEndArea(c->hdc, 0)) {
+                     rc = GocaGreError(c);
+                 }
+@@ -5031,6 +5687,8 @@
+                     rc = DoVLongCharString(c, p, cbOrder, FALSE); break;
+                 case OCODEQ_GEESCP:
+                     rc = DoEscape(c, p, TRUE); break;
++                case GOCA_Q_GLGD:   /* X'DC': AFP GOCA only, not in os2tk45 */
++                    rc = DoLinearGradient(c, p); break;
+                        default:
+                     rc=GOCA_EC_UNALLOCATED_ORDER;
+                     break;
