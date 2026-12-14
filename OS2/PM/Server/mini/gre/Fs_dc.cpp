@@ -901,6 +901,132 @@ ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
 }
 
 
+static BOOL LoadGre2Sdl(void)
+{
+    CHAR         szError[256];
+    APIRET       rc;
+    FLParamsLst  flParams;
+    FLReturnsLst flReturns;
+    USHORT       fsDeviceFlags = 0;
+    ULONG        drvRc;
+    int          i;
+    int          nBad;
+
+    if (g_bDriverLoaded) return TRUE;
+
+    memset(szError, 0, sizeof(szError));
+
+    rc = DosLoadModule(szError, sizeof(szError), "GRE2SDL", &g_hmodGre2Sdl);
+    if (rc != 0) {
+        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                   "[GRE] DosLoadModule(GRE2SDL) failed rc=%lu (%s)",
+                   (unsigned long)rc, szError);
+        return FALSE;
+    }
+
+    rc = DosQueryProcAddr(g_hmodGre2Sdl, 200, NULL, (PFN *)&g_pfnEnable);
+    if (rc != 0 || g_pfnEnable == NULL) {
+        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                   "[GRE] GRE2SDL: ordinal 200 not found, rc=%lu",
+                   (unsigned long)rc);
+        DosFreeModule(g_hmodGre2Sdl);
+        g_hmodGre2Sdl = 0;
+        return FALSE;
+    }
+
+    memcpy(g_tblDriverBefore, g_tblDriver.pfnTblEntry, sizeof(g_tblDriver));
+
+    flParams.Version   = 0x00000210;
+    flParams.TableSize = MAXTABLEENTRIES;
+
+    flReturns.Flags   = &fsDeviceFlags;
+    flReturns.DispTab = g_tblDriver.pfnTblEntry;
+
+    drvRc = g_pfnEnable(EN_FILL_LDB, &flParams, &flReturns);
+    if (drvRc != 0) {
+        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                   "[GRE] GRE2SDL: FillLogicalDeviceBlock failed rc=%lu",
+                   (unsigned long)drvRc);
+        DosFreeModule(g_hmodGre2Sdl);
+        g_hmodGre2Sdl = 0;
+        g_pfnEnable   = NULL;
+        return FALSE;
+    }
+
+    nBad = 0;
+    for (i = 0; i < MANDATORY_COUNT; i++) {
+        ULONG fc = g_mandatorySlots[i];
+        if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
+            F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                       "[GRE] GRE2SDL: mandatory NGre 0x%04lx(%s) not hooked by driver",
+                       (unsigned long)fc, GreFuncName(fc));
+            nBad++;
+        }
+    }
+
+   /* GRE2SDL is a display driver, so the display-mandatory slots
+     * also apply.  If this mini-server ever loads a non-display
+     * driver, guard this loop with the appropriate device-type flag
+     * from fsDeviceFlags. */
+    for (i = 0; i < MANDATORY_DISPLAY_COUNT; i++) {
+        ULONG fc = g_mandatoryDisplaySlots[i];
+        if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
+            F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                       "[GRE] GRE2SDL: display-mandatory NGre 0x%04lx(%s) "
+                       "not hooked by driver",
+                       (unsigned long)fc, GreFuncName(fc));
+            nBad++;
+        }
+    }
+
+
+    if (nBad > 0) {
+        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                   "[GRE] GRE2SDL: %d mandatory slot(s) missing, "
+                   "rejecting driver", nBad);
+        DosFreeModule(g_hmodGre2Sdl);
+        g_hmodGre2Sdl = 0;
+        g_pfnEnable   = NULL;
+        return FALSE;
+    }
+
+    F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_INFO,
+               "[GRE] GRE2SDL loaded, flags=0x%04x, %d driver hooks",
+               (unsigned)fsDeviceFlags, HookedCount());
+
+    g_bDriverLoaded = TRUE;
+    return TRUE;
+}
+
+static ULONG NewDc(ULONG iHab, ULONG ulType)
+{
+    ULONG     newHdc = 0;
+    Fs_Dc    *pDc;
+    DENPARAMS den;
+    PVOID     pInstance;
+
+    if (!g_pfnEnable) return (ULONG)-1;
+
+    pDc = g_greDcs.Create(0, iHab, NULL, 640, 480, 32, &newHdc);
+    if (!pDc) return (ULONG)-1;
+
+    den.ulStateInfo = 0;
+    den.ulType      = ulType;
+    den.ulHDC       = newHdc;
+
+    pInstance = (PVOID)g_pfnEnable(EN_ENABLE_CTX, &den, NULL);
+    if (pInstance == (PVOID)-1) {
+        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
+                   "[GRE] NewDc: EnableDeviceContext failed");
+        g_greDcs.Destroy(newHdc);
+        return (ULONG)-1;
+    }
+
+    g_pfnEnable(EN_COMPLETE_OPENDC, (PVOID)newHdc, pInstance);
+    pDc->SetInstance(pInstance);
+    return newHdc;
+}
+
 /*!
  * @brief GreOpenDC — create an output device context (DC).
  *
@@ -1032,6 +1158,19 @@ HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
     }
     F_DbgCtxExitf(ctx, "hdc=%lu", (unsigned long)newHdc);
     return newHdc;
+}
+
+static BOOL DestroyDc(ULONG hdc)
+{
+    Fs_Dc *pDc = g_greDcs.Find(hdc);
+    if (!pDc) return FALSE;
+
+    if (g_pfnEnable) {
+        g_pfnEnable(EN_BEGIN_CLOSEDC, (PVOID)hdc, pDc->GetInstance());
+        g_pfnEnable(EN_DISABLE_CTX,   pDc->GetInstance(), NULL);
+    }
+    g_greDcs.Destroy(hdc);
+    return TRUE;
 }
 
 /*!

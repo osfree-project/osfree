@@ -21,3 +21,17 @@
 #include "F_debug.h"
 
 #include "Fs_dc.hpp"
+
+/*! @brief DC registry owned by GRE; keyed by HDC. */
+extern Fs_DcList              g_greDcs;
+
+/*! @brief OS2_PM_DRV_ENABLE entry point; NULL until loaded. */
+extern PFN_OS2_PM_DRV_ENABLE  g_pfnEnable      = NULL;
+
+/*! @brief TRUE after the driver has been loaded and FillLogicalDeviceBlock
+ *         has succeeded. */
+extern BOOL                   g_bDriverLoaded  = FALSE;
+
+/*! @brief Handle of GRE2SDL.DLL; 0 until loaded.  Never freed: the
+ *         dispatch table points into the driver's code. */
+extern HMODULE                g_hmodGre2Sdl    = 0;

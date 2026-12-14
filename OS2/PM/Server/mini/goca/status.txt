@@ -6,480 +6,548 @@ PM — подмножество: SHORT/LONG LE, LONG BE. AFPC-0008-03 — тол
 GDDM SC33-0868 — BYTE/SHORT BE.
 
 Контракт движка — EDM2 (`Gre*`); макросы — `pmddim.h`; опкоды и структуры — `pmord.h`;
-маски и бандлы — `pmgpi.h`; коды ошибок — `PMERR.H`; DDI — IBM PMDDI.H;
-реализация драйвера — OS/2 DDK. Раскладки FULL GOCA — **os2tk45 pmgpi**.
+маски и бандлы — `pmgpi.h`; коды ошибок — `PMERR.H`; DDI — IBM PMDDI.H.
+Раскладки FULL GOCA — **os2tk45 pmgpi**. AFP-раскладки — **AFPC-0008-03, 4-е изд.**
 
-**Правило:** один ордер за итерацию. Реализация — только после полного подтверждения
-раскладки, маппинга на GRE, сигнатур и типов возврата.
+**Правило:** один ордер за итерацию; реализация только после подтверждения раскладки,
+маппинга на GRE, сигнатур и типов возврата. `pmord.h` не правится.
 
 ## 0. Источник состояния
 
-**СБОРКА ПРОХОДИТ** (подтверждено, включая GSSB).
+Приняты последние загруженные редакции. Артефакты вставки (`<em>`, потеря `*`, `*/`,
+`>>`, разрывы идентификаторов) дефектами не считаются.
 
-| Файл | Признак принятой ревизии |
+| Файл | Опорные признаки |
 |---|---|
-| `goca_parser.cpp` | Тип `GPS`. Есть `DoCharStringMove`, `DoArc`, `DoSharpFillet`, `DoSetSegmentBoundary`, `DoSetModelTransform`, `DoSetViewingTransform`, `GocaPushModelXform`. `GEPROL` вынесен из тривиальной группы. Проверка `bInProlog` на конце потока. `GocaOrderName` содержит GSSB/GARC/GCARC/GSFLT/GCSFLT/GCHSTM/GCCHSTM |
-| `goca_parser.hpp` | `F_debug.h` перед `F_goca.h`; `INCL_GREALL` + `INCL_DDIMISC`; прототипы на `GPS` |
-| `F_goca.h` | Не приложен в этой итерации. Наличие `bInProlog`, `GOCA_STACK_MODELXFORM`, `GOCA_XFORM6`, `xformModel`, `xformSavedModel` выводится из факта сборки |
-| `pmddi.h` | `XFORM` — 6 полей; `SX_*`, `EA_*`, `BBO_TARGWORLD`, `BITBLT*`, `CHARMETRICS`, `HWSETPTRIN`; `INCL_GREALL` — 25 символов |
-| `pmord.h` | GBSEG MSB-first полный набор; `GSTM_M*`, `GSSB_*`, `GSIA_*`, `SICOL_*`, `GSVW_*` |
-| `F_gocaerr.h` | Алиасная расширенная; `GocaEcIsRetired` |
+| `goca_parser.cpp` | `GPS`; `DoCharStringMove`, `DoArc`, `DoSharpFillet`, `DoBitblt`, `DoEscapeBitblt`, `DoEscape`, `DoSetSegmentBoundary`, `DoSetViewingTransform`, `GocaPushModelXform`; `GEPROL` отдельной веткой; `bInProlog` в `DoBeginSegment` и на конце потока |
+| `F_goca.h` | `bInProlog` присутствует; kind 0…5 (`MODELXFORM 5`); `GOCA_XFORM6`; `xformModel` в union; `xformSavedModel` в call-frame |
+| `pmddi.h` | `XFORM` — 6 полей; `SX_*`, `EA_*`, `BBO_TARGWORLD`, `BLTMODE_*`, `BITBLTPARAMETERS`, `BITBLTATTRS`, `NCC_CLEANDC`, `CHARMETRICS`, `HWSETPTRIN` под `INCL_DDIMISC`; `INCL_GREALL` — 25 символов |
+| `pmord.h` | GBSEG MSB-first полный набор; `GSTM_M*`, `GSSB_*`, `GSIA_*`, `SICOL_*`, `GSVW_*`, `ORDERL_GEBB`, `ORDERL_GEFF`, `ORDERL_GEDB`, `GESCP_REG`, `GE*_REGID` |
+| `pmddim.h` | arity: `GreBitblt` 7, `GreDrawBits` 7, `GreCreateBitmap` **5**, `GreSetBitmapBits` **6**, `GreOpenDC` **5**, `GreCloseDC` **1**, `GreDeleteBitmap` **1**, `GreSelectBitmap` **2**, `GreBeginPath` **2**, `GreEndPath` **2**, `GreSelectClipPath` **3**, `GreFloodFill` 3, `GreSetPel` 2 |
+| `F_gocaerr.h` | **неалиасный**: собственные значения; `INVALID_DRAW_CONTROL` = `INVALID_DESCRIPTOR` = 0x000A; `GocaEcIsRetired`, `CHAR_ANGLE_UNSUPPORTED`, `MARKER_PRECISION_UNSUPPORTED`, `GECP_WITHOUT_GBCP`, цветовая группа 0x0Exx — **отсутствуют** |
+| `goca_lgd.patch.cpp` | патч GLGD, см. §3 |
 
-Артефакты вставки (потеря `*`, `*/`, `>>`, `\`, разрывы идентификаторов, `<em>`)
-дефектами не считаются.
+**Рассогласование комплекта:** `.cpp` использует `GOCA_EC_CHAR_ANGLE_UNSUPPORTED`,
+которого нет в приложенном `F_gocaerr.h`. Сборка возможна только с расширенной
+редакцией заголовка. Требуется зафиксировать эталон.
 
 ---
 
-## 1. Выполнено — подтверждено текущим текстом
+## 1. Реализовано — по опкодам
 
-| Пункт | Что сделано |
-|---|---|
-| C1–C13, C22 | `DoFullArc`/`DoPartialArc`/`DoMark`/`DoRelativeLine`/`DoBezier`/`DoFillet` на `bGiven`; `GocaGetMult`; точные длины; знаковые углы; массив без prepend CP; No-Op/Move |
-| C14 | Точные длины: GSCP, GSAP, GSFLW, GSECOL, GSPRP, GFARC/GCFARC, GPARC/GCPARC, GSCC/GSMC, GPOP, `DoBox` |
-| C15–C18 | GSLW/GSFLW `flDefs=LBB_WIDTH`; GSMC `||` + literal zero; GSPRP `ABB_REF_POINT`; GSCC `CBB_BOX` |
-| C20, C21 | GSMX — 5 бандлов с `flDefs`; GSBMX — 4 бандла без line |
-| C24, C26 | Отрицательные углы; `DoGSCP` без `bPush` |
-| C30 | `ib.lColor` в GSCOL/GSECOL; `ib.lBackColor` в GSBCOL |
-| C32 | `DoBeginImage`: `len != 2u * coordSize + 6u` |
-| C33 | GSCOL/GSECOL: `flDefs` при `clr==0` / `SECOL_DEFAULT0/1` |
-| C53 | GSCR: `UCHAR uchPrec`, `flDefs = CBB_MODE` |
-| C56 | GSIA: LEN 6/4 по ATYPE; mix читает `p[5]`; дубль `uchAType` устранён |
-| C25, C36, C42–C44 | Ранний выход при `cch==0`; `CHS_CLIP`; `BOXPARAMS`; `CHS_UNDERSCORE`/`STRIKEOUT`; `CHS_VECTOR` |
-| A1, B1/B2 | Голые бандлы; `GocaPushAttr` через `GreGetAttributes`; `usXxxDefs`; Pop передаёт их как `flDefsMask` |
-| Тип контекста | `GPS` в `.cpp` и `.hpp` |
-| Стек | kind 0…5: ATTR, CURPOS, ARCPARAMS, VIEWWINDOW, PICKID, MODELXFORM; `rclViewWindow` и `xformModel` в union |
-| `GocaPop` | `LONG rc`; VIEWWINDOW и MODELXFORM с проверкой `BOOL`; `return rc` |
-| **Call-frame: model transform** | `GocaSaveCallFrame` — `GreGetModelXform` с проверкой; `GocaRestoreCallFrame` — `GreSetModelXform(…, SX_OVERWRITE)` с проверкой |
-| **S20 / D4 (часть)** | `bInProlog` устанавливается в `DoBeginSegment` (`if (bChained && pSeg->bProlog)`); `GEPROL` — отдельная ветка с проверкой RES и `END_PROLOG_OUTSIDE`; конец потока при активном прологе → `INVALID_IN_PROLOG` |
-| Image state | `bInImage`, origin/size/row, bottom-up ULONG-aligned буфер, `GreDrawBits` + `BBO_TARGWORLD` |
-| W1–W3 | `HAB hab`; `GocaGreError(c)`; `GBAR`/`GEAR` без `bInArea` |
-| W5 (часть) | Area/Path/CloseFigure/ModifyPath/SelectClipPath, `GreSetViewingLimits`, `GreSetModelXform`, `GreGetModelXform`, `GreSetGlobalViewingXform`, `GreGetGlobalViewingXform`, `GreSetGraphicsField`, `GreGetGraphicsField`, `GreArc`, `GrePolyFilletSharp`, call-frame |
-| Каркас сегментов | `GocaFindSegment`, `GocaSaveCallFrame`, `GocaRestoreCallFrame`, `DoBeginSegment`, `DoCallSegment` |
-| S1–S9, S11–S13 | FLAG1/FLAG2 MSB-first, SEGL, длина 4/12, продвижение `uPos`, сканирование до X'71', переиспользование записи |
-| F1, F10, F12–F14, F16, F18 | Метка X'C5'; docstring GSCC; `GOCA_RETURN_ERROR`; `@retval`; `DoBeginSegment`; `@def` масок |
+### 1.1 Форматные классы
 
-### D1. Drawing defaults — ЗАВЕРШЕНО
-
-`flDefs` во всех атрибутных ордерах: GSLT, GSLW, GSFLW, GSLE, GSLJ, GSSLW, GSMT,
-GSMS, GSMC, GSPT, GSPS, GSPRP, GSCS, GSCD, GSCR, GSCA, GSCH, GSCC, GSCE, GSCBE,
-GSMX, GSBMX, GSCOL, GSECOL, GSBCOL. Остаток 0.
-
-GSMS/GSPS `X'00'` = drawing default по ос2тк45. AFPC p. 154/158 трактует как
-«default set» — диалектное расхождение; `arch.txt §6.5` ошибочен.
-
----
-
-## 1b. Заявлено выполненным, в тексте отсутствует
-
-| № | Заявлено | Факт в коде |
+| Класс | Опкоды | Статус |
 |---|---|---|
-| C37 | `DoSetCharCell`: `bHasFrac`/`bHasFlags` | Разбор через `rem >= 2u*fracSize` / `rem >= 2u`; в BYTE-профиле длина 4 неразличима |
-| C38 | GBAR: `GocaCallEnter` вне `if` | Внутри `if (p[1] & GBAR_RESERVED)` |
-| C47 | `DoEndImage`: `PBITMAPINFO2` | `(PBITMAPINFO)&bmi2` |
-| C48 | GEPTH: проверка `p[1] != 0` | Проверки нет |
-| C52 | `DoBeginImage`: CP в origin | `GreSetCurrentPosition` не вызывается |
-| D3 | GEAR: данные на X'00' | Цикла проверки нет |
-| F15 / C54 | Комментарий GPSMP | «Marker precision is obsolete…» |
-| W5 | `GreCharStringPos` проверяется | Возврат не проверяется в `DoCharString`, `DoCharStringMove`, `DoVLongCharString` |
-| **C59** | Ранняя проверка LEN в GSIA/GSVW | `uchAType = p[2]` и `fbFlag = p[2]; fbMask = p[3]` до проверки LEN |
+| Fixed 1-byte | 00 GNOP1, FF GESD | ✅ trivial |
+| Fixed 2-byte | 01 GCOMT, 04 GSGCH, 08 GSPS, 0A GSCOL, 0C GSMX, 0D GSBMX, 18 GSLT, 19 GSLW, 1A GSLE, 1B GSLJ, 28 GSPT, 29 GSMT, 38 GSCS, 39 GSCR, 3A GSCD, 3B GSMP, 3C GSMS, 3E GEPROL, 49 GEEL, 68 GBAR, 71 GESEG, 7D GCFIG | ✅ |
+| Long | 05 GSCBE, 07 GCALLS, 11 GSFLW, 14 GSIA, 15 GSSLW, 17 GSCE, 21 GSCP, 22 GSAP, 23 GPSPIK, 24 GSTM, 25 GSBCOL, 26 GSECOL, 27 GSVW, 31 GSTV, 32 GSSB, 33 GSCC, 34 GSCA, 35 GSCH, 37 GSMC, 43 GSPIK, 60 GEAR, 62 GPSAP, 70 GBSEG, 80 GCBOX, 81 GCLINE, 82 GCMRK, 83 GCCHST, 85 GCFLT, 86 GCARC, 87 GCFARC, 91 GCBIMG, 92 GIMD, 93 GEIMG, A0 GSPRP, A1 GCRLINE, A3 GCPARC, A4 GCSFLT, A5 GCBEZ, B1 GCCHSTM, B4 GSCPTH, C0 GBOX, C1 GLINE, C2 GMRK, C3 GCHST, C5 GFLT, C6 GARC, C7 GFARC, D0 GBPTH, D1 GBIMG, D2 GBEL, D3 GLABL, D5 GESCP, D6 GBBLT, D7 GFPTH, D8 GMPTH, D9 GOPTH, E1 GRLINE, E3 GPARC, E4 GSFLT, E5 GBEZ, F1 GCHSTM | ✅ |
+| Extended | FE B0 GCCHSTE, FE F0 GCHSTE, FE D5 GEESCP | ✅ |
+| Push-формы | 03 GPSCC, 09 GPSPT, 45 GPSCBE, 4A GPSCOL, 4C GPSMX, 4D GPSBMX, 51 GPSFLW, 54 GPSIA, 55 GPSSLW, 57 GPSCE, 58 GPSLT, 59 GPSLW, 5A GPSLE, 5B GPSLJ, 61 GPSCP, 64 GPSTM, 65 GPSBCOL, 66 GPSECOL, 67 GPSVW, 69 GPSMT, 74 GPSCA, 75 GPSCH, 77 GPSMC, 78 GPSCS, 79 GPSCR, 7A GPSCD, 7B GPSMP, 7C GPSMS, 48 GPSPS, E0 GPSPRP | ✅ |
+| Escape RID | 01 GEPEL, 02 GEBB, 03 GEFF | ✅ |
+
+### 1.2 Механизмы
+
+D1 drawing defaults — завершено (все атрибутные ордера).
+Стек kind 0…5, call-frame с model transform, image-скобка, каркас сегментов,
+пролог (`bInProlog` + GEPROL + конец потока).
+Диагностика: `GocaErrorName`, `GocaOrderName`. `GocaEcName` — **объявлен, не определён**.
 
 ---
 
-## 2. Дефекты каркаса сегментов
+## 2. НЕ РЕАЛИЗОВАНО — детально
 
-| № | Дефект |
-|---|---|
-| **S10** | Переполнение таблицы сегментов и глубины вызовов → `GOCA_EC_STACK_OVERFLOW` (определён как стек Push/Pop) |
-| **S14** | `bInSegmentDefinition` только `FALSE`; `ulCurrentSegmentIndex` не используется |
-| **S17** | Сужено: model transform сохраняется. **Viewing limits и viewing transform — нет.** `GSVW` внутри вызванного сегмента необратимо меняет окно вызывающего. GSTV защищён только веткой `uCallDepth != 0` |
-| **S18** | `GOCA_CALL_FRAME.ulSegmentId` не заполняется |
-| **S19** | `segCtx = *c` копирует `aSegments`/`cSegments`; определения внутри вызванного сегмента теряются при возврате |
-| **S21** | `bInProlog` не сохраняется в call-frame; вызванный сегмент с PROLOG устанавливает флаг в `segCtx`, вызывающий его не наследует — состояние пролога через `GCALLS` не согласовано |
+### 2.1 AFP GOCA (AFPC-0008-03, Summary List, pp. 80–81)
 
-S14: `segments.txt` описывает редактирование сегментов как механизм L3.
-На L2 поля либо удаляются, либо механизм реализуется.
+Из полного списка AFP GOCA не реализовано **7 приказов**:
+
+| Опкод | Имя | Формат | Стр. AFPC | Раскладка | GRE-приёмник | Блокер |
+|---|---|---|---|---|---|---|
+| **0x20** | **GSCLT** Set Custom Line Type | Long | 144 | ✅ полная | ✗ не найден | B-1 |
+| **0x5E** | **GECP** End Custom Pattern | Fixed 2-byte | 102 | ✅ полная | — | B-2 |
+| **0xB2** | **GSPCOL** Set Process Color | Long | 161 | ✅ полная | ◐ частично | B-3 |
+| **0xDE** | **GBCP** Begin Custom Pattern | Long | 84 | ✅ полная | ✗ не найден | B-2 |
+| **0xDF** | **GDPT** Delete Pattern | Long | 99 | ✅ полная | — | B-2 |
+| **0xFEDC** | **GLGD** Linear Gradient | Extended | 112 | ✅ полная | ◐ патч | B-4 |
+| **0xFEDD** | **GRGD** Radial Gradient | Extended | 122 | ✅ полная | ✗ не найден | B-4 |
+
+#### GSCLT (0x20) — Set Custom Line Type
+
+Раскладка подтверждена полностью (AFPC p. 144):
+```
+0     CODE  X'20'
+1     UBIN  LENGTH   0..n, кратно 4
+2     UBIN  DASH0H   целая часть длины первого штриха/точки
+3     UBIN  DASH0FR  дробная часть (÷256)
+4     UBIN  MOVE0H   целая часть первого пропуска
+5     UBIN  MOVE0FR  дробная часть
+...   пары (DASH_H, DASH_FR, MOVE_H, MOVE_FR)
+```
+Семантика: длины в единицах ширины линии; `DASH=0` — точка; `LENGTH=0` либо все
+нули — сплошная; ненулевая длина меньше пела округляется до пела, не до нуля.
+Стандартное действие EC-0003 при неверной длине.
+
+**B-1:** `LINEBUNDLE.usType` принимает только стандартные значения 1…8.
+Механизм передачи произвольного массива dash/move в GRE не найден ни в `pmddim.h`,
+ни в `pmddi.h`, ни в приложенных страницах EDM2. Требуется страница os2tk45 по
+GSCLT и подтверждение приёмника (либо решение рисовать штрихи вручную).
+
+#### GECP (0x5E) — End Custom Pattern
+
+```
+0  CODE  X'5E'
+1  RES   X'00'
+```
+Стандартное действие EC-5E00: «Ignore the End Custom Pattern order» (AFPC p. 102).
+Сейчас опкод не диспетчеризуется → `default` → EC-0001, и по D9 поток
+останавливается вместо пропуска.
+
+**B-2 (общий для GECP/GBCP/GDPT):** отсутствует хранилище паттернов.
+`GOCA_EC_CP_*` (0xDE00…0xDE07) и `GOCA_EC_GDP_*` (0xDF00…0xDF02) в `F_gocaerr.h`
+присутствуют, `GOCA_EC_GECP_WITHOUT_GBCP` (0x5E00) — отсутствует.
+
+#### GSPCOL (0xB2) — Set Process Color
+
+Раскладка подтверждена полностью (AFPC p. 161):
+```
+0     CODE  X'B2'
+1     UBIN  LENGTH  12..14
+2     RES1  X'00'
+3     CODE  COLSPCE 01 RGB | 04 CMYK | 06 Highlight | 08 CIELAB | 40 StdOCA
+4-7   RES2  X'00000000'
+8     UBIN  COLSIZE1  01..08, 10
+9     UBIN  COLSIZE2  00..08
+10    UBIN  COLSIZE3  00..08
+11    UBIN  COLSIZE4  00..08
+12..  COLVALUE  2..4 байта
+```
+Компоненты right-aligned, слева добиты нулями до границы байта.
+Ставит один и тот же цвет во все пять бандлов (char/image/line/marker/pattern).
+Коды: EC-0E02/03/04/05 (в приложенном `F_gocaerr.h` отсутствуют), EC-0004/000E.
+
+**B-3:** три подблокера.
+(а) Режим LCT: `lColor` как RGB требует `GreCreateLogColorTable` в режиме pure color;
+текущий парсер работает индексно.
+(б) CIELAB: a/b — **SBIN** со знаком, диапазон −(2^(n−1)−1)…+(2^(n−1)−1); L — UBIN
+0…100. Перевод в sRGB через D50 требует подтверждённой матрицы и гаммы.
+(в) Highlight: компонент 1 — **номер** highlight-цвета (COLSIZE1=0x10), компоненты
+2/3 — проценты покрытия и затемнения; разрешение через CMT/Indexed CMR.
+Ни CMT, ни CMR в материалах нет.
+
+#### GBCP (0xDE) — Begin Custom Pattern
+
+Раскладка подтверждена (AFPC p. 84):
+```
+0     CODE  X'DE'
+1     UBIN  LENGTH  13
+2-3   RES1  X'0000'
+4     BITS  FLAGS   бит 0 FULLCOLOR (0x80); биты 1-7 RES2 = 0
+5     CODE  PATTSET 01..FD
+6     CODE  PATTSYM 01..FF
+7-8   SBIN  XLWIND
+9-10  SBIN  XRWIND
+11-12 SBIN  YBWIND
+13-14 SBIN  YTWIND
+```
+Семантика: рисование уходит во **временный GPS**; при входе сохраняются все
+атрибуты и CP, при выходе восстанавливаются; при входе атрибуты сбрасываются
+к drawing defaults; окно задаёт тайл; bilevel-паттерн не окрашивается при
+определении, full-color окрашивается. Нельзя вкладывать, нельзя использовать
+паттерн внутри определения, нельзя удалять паттерн внутри определения.
+
+**B-2:** нужен второй GPS/DC и таблица паттернов с областью видимости «сегмент».
+Механизм в GRE не подтверждён.
+
+#### GDPT (0xDF) — Delete Pattern
+
+```
+0     CODE  X'DF'
+1     UBIN  LENGTH  3 или 4
+2-3   RES   X'0000'
+4     CODE  PATTSET 01..FD
+5     CODE  PATTSYM 01..FF  (необязателен)
+```
+Без PATTSYM удаляет все паттерны набора. Коды EC-DF00/01/02, стандартное
+действие — игнорировать приказ. Зависит от B-2.
+
+#### GLGD (0xFEDC) — Linear Gradient
+
+Раскладка подтверждена (AFPC p. 112), см. §3.1. Патч предложен, не принят.
+
+#### GRGD (0xFEDD) — Radial Gradient
+
+Раскладка подтверждена (AFPC p. 122):
+```
+0     CODE  X'FE'
+1     CODE  X'DD'
+2-3   UBIN  LENGTH  33..65535
+4-5   RES   X'0000'
+6     CODE  PATTSET
+7     CODE  PATTSYM
+8-9   SBIN  XPOS_S    центр стартовой полной дуги
+10-11 SBIN  YPOS_S
+12    UBIN  MH_S
+13    UBIN  MFR_S
+14-15 SBIN  XPOS_E    центр конечной полной дуги
+16-17 SBIN  YPOS_E
+18    UBIN  MH_E
+19    UBIN  MFR_E
+20..  COLSPEC_S (13..15), COLVALUE_E (v), OUTSIDE_S, OUTSIDE_E,
+      далее пары (OFFSET16, COLVALUE)
+```
+`LENGTH`: первый байт COLSPEC_S = 12 → 33+(n·4); 13 → 35+(n·5); 14 → 37+(n·6).
+Обе дуги используют текущие arc parameters. Нулевые множители обеих дуг либо
+совпадение центра и множителя → no fill. Коды EC-DD00…DD07, EC-C601.
+
+**B-4 (общий для GLGD/GRGD):** отсутствует приёмник для градиентной заливки.
+Ни одна приложенная страница EDM2/`pmddim.h` не описывает градиент.
+Единственный путь — растровая заливка через clip + BitBlt, что требует
+корректной геометрии (направление, Outside-режимы) и цветовых преобразований.
+
+### 2.2 FULL GOCA — не реализовано
+
+| Опкод | Имя | Раскладка | GRE-приёмник | Блокер |
+|---|---|---|---|---|
+| **0xA6 / 0xE6** | **GSICOL / GPSICOL** | ✅ `ORDER_GSBICOL`, LEN=4 | ✅ `GreSetAttributes`, 5 бандлов | B-5 |
+| **0xA7 / 0xE7** | **GSBICOL / GPSBICOL** | ✅ `ORDER_GSBICOL`, LEN=4 | ✅ `GreSetAttributes`, 4 бандла | B-5 |
+| **0xFEF4** | **GTCHSPA** Tabbed Char String At | ◐ `ORDERL_GTCHSPA` | ✅ `GreTabbedCharStringAt` (8 арг.) | B-6 |
+
+#### GSICOL / GPSICOL / GSBICOL / GPSBICOL
+
+```
+0  CODE  A6 / E6 / A7 / E7
+1  UBIN  LENGTH  4
+2  BITS  FLAGS   DEFAULT 0x80 | SPECIAL 0x40 | SPECIFY 0x00, RES 0x3F
+3-5  GINDEX3     3 байта, big-endian
+```
+Special: `SICOL_BLACK 1`, `SICOL_WHITE 2`, `SICOL_ONES 4`, `SICOL_ZEROES 5`.
+GSICOL — 5 бандлов (foreground), GSBICOL — 4 бандла (`lBackColor`, без line).
+
+**B-5:** тождество `SICOL_ONES` ↔ `CLR_TRUE` (−4) и `SICOL_ZEROES` ↔ `CLR_FALSE` (−5)
+не подтверждено цитатой. Тот же блокер разделяет GSIA в цветовой SPEC-ветке
+(там 4/5 уже реализованы по правилу −n и помечены в коде).
+
+#### GTCHSPA (0xFE F4)
+
+`pmord.h`:
+```c
+typedef struct _ORDERL_GTCHSPA {
+   UCHAR     fbFlags;
+   UCHAR     uchReserved;
+   POINTL    ptRect[2];
+   SWPUSHORT cchString;
+   CHAR      achString[1];
+   LONG      adx[2];
+   LONG      tabs[1];
+} ORDERL_GTCHSPA;
+#define GTCHSPA_STARTPOS   0x02
+#define GTCHSPA_NOSTARTPOS 0x00
+```
+Приёмник есть: `GreTabbedCharStringAt(a,b,c,d,e,f,g,h)` — 8 аргументов,
+`(hdc, PPOINTL, PRECTL, ULONG, ULONG, PCH, PLONG, PULONG)`.
+
+**B-6:** не подтверждены смещения и семантика `adx[2]` и `tabs[]` на проводе,
+число табуляций, наличие PAD, соответствие `flOptions`. Страница os2tk45
+«Tabbed Character String At» не приложена.
+
+### 2.3 Escape — не реализовано
+
+| RID | Имя | Раскладка | GRE | Блокер |
+|---|---|---|---|---|
+| **0x04** | **GEDB** Draw Bits | ✗ `ORDERL_GEDB` содержит `PVOID pBits`, `PBITMAPINFO2 pbmi` — указатели, не проводной формат | ✅ `GreDrawBits` (7 арг.) | B-7 |
+
+Сейчас возвращает `GOCA_EC_UNALLOCATED_ORDER`; по D9 это фатально.
+
+**B-7:** смещения и способ передачи растра и `BITMAPINFO2` в потоке неизвестны.
+Inline-растр 100×100 при 1 bpp = 1300 байт > 255 → требует GEESCP, а не GESCP.
+
+### 2.4 Сводка по опкодам, отсутствующим в диспетчере
+
+```
+0x20  GSCLT     AFP        B-1
+0x5E  GECP      AFP        B-2
+0xA6  GSICOL    FULL       B-5
+0xA7  GSBICOL   FULL       B-5
+0xB2  GSPCOL    AFP        B-3
+0xDE  GBCP      AFP        B-2
+0xDF  GDPT      AFP        B-2
+0xE6  GPSICOL   FULL       B-5
+0xE7  GPSBICOL  FULL       B-5
+0xFEDC GLGD     AFP        B-4
+0xFEDD GRGD     AFP        B-4
+0xFEF4 GTCHSPA  FULL       B-6
+RID 04 GEDB     FULL       B-7
+```
+Итого **12 опкодов + 1 escape-идентификатор**.
+
+### 2.5 Опкоды, отсутствующие в `pmord.h`
+
+Для нереализованных приказов в заголовке нет констант:
+`OCODE_GSCLT`, `OCODE_GECP`, `OCODE_GSPCOL`, `OCODE_GBCP`, `OCODE_GDPT`,
+`OCODEQ_GLGD`, `OCODEQ_GRGD`.
+По правилу «`pmord.h` не правится» вводятся литералами с описанием в Doxygen
+(прецедент: `GOCA_Q_GLGD 0xDCu` в патче).
 
 ---
 
-## 3. Прочие подтверждённые дефекты
+## 3. Ревизия патча `goca_lgd.patch.cpp`
 
-| № | Дефект |
-|---|---|
-| **C19** | Цветовая группа без разбора `0xFFnn`/`0x00nn` |
-| **C23** | `DoBox`: HAXIS/VAXIS без валидации 0–32767; тихий no-op при сброшенных обоих флагах |
-| **C27** | Обводка дуги/бокса не подчинена `BA_BOUNDARY` |
-| **C28** | Коды возврата `Gre*` не проверяются → W5 |
-| **C34** | Изменение состояния до валидации: GPSCP, GBEZ, GRLINE, GPARC, GFLT, **GSFLT, GARC** |
-| **C49** | `GCCHST` с `cch == 0` вызывает `GreCharStringPos` (AFPC p. 93 — No-Op) |
-| **C50** | `GCMRK` с `len == 0`: `aptl[0]` не заполнен. При `cPoints = 1` движок массив не читает — эффект нулевой |
-| **C54** | `GPSMP`: основание No-Op — отсутствие поля precision в `MARKERBUNDLE` |
-| **C57** | `GreGetViewingLimits` без проверки (2 места). Асимметрия: `GocaPushModelXform` откатывает `uStackDepth` при отказе, `GocaPushViewWindow` не проверяет |
-| **C58** | GSVW REPLACE при неполной MASK — «незаданные границы сохраняются», допущение |
-| **C59** | GSIA и GSVW читают операнды до проверки LEN → выход за границу ордера |
-| **C60** | `GECP` (X'5E', fixed 2-byte) не диспетчеризуется → `EC-0001` фатально вместо стандартного «игнорировать» (AFPC p. 102) |
-| **C61** | **MX в GSTM и GSTV читается несовместимо** — см. ниже |
-| **C62** | GSTV: `lM41`/`lM42` через `FIXEDINT()` — отбрасывает дробную часть; трасс с ненулевой трансляцией отсутствует |
-| **C63** | GSSB: код для «вне пролога корневого сегмента» — `GOCA_EC_SEGCHAR_OUTSIDE_PROLOG` (0x0400), документированный для GSGCH. Выделенного кода нет |
-| **C64** | GSSB: `GreGetGraphicsField` как база при неполной MASK — вывод по аналогии с GSVW; семантика незаданных границ по ос2тк45 не подтверждена |
-| D2b/D2c | Нет проверок допустимости приказов внутри area/path/image |
-| D4 (остаток) | GSGCH в тривиальной группе; проверка «вне пролога» для GSGCH не выполняется |
-| D6–D9 | Пустой стек GPOP → `GOCA_OK`; Pop в области/пути не ограничен; LCID байтом; `return rc` фатален и для standard action |
+Патч добавляет GLGD (0xFEDC): таблицы `g_aGrad[64]`, `g_GradFill`, парсер цвета,
+перехваты GBAR/GEAR через path+clip, заливку растяжением однострочного битмапа.
+**К применению не годится.** Ниже — подтверждённые дефекты.
 
-### C61 — детализация
+### 3.1 Арифметика смещений — приказ отвергается всегда
 
-| | GSTM | GSTV |
+Эталонные смещения (AFPC p. 112), `v` = размер COLVALUE (2/3/4):
+
+| Поле | Смещение в ордере | Байт |
 |---|---|---|
-| Чтение | `GocaGetCoord` | `GocaGetMult` |
-| Шаг | `coordSize` (BYTE→1) | `multSize` (LONG→4, иначе 2) |
-| LEN | `4 + n·coordSize` | `4 + n·multSize` |
-| В `fxM11` | `MAKEFIXED(v, 0)` | напрямую |
+| FE, DC | 0, 1 | 2 |
+| LEN16 | 2–3 | 2 |
+| RES | 4–5 | 2 |
+| PATTSET, PATTSYM | 6, 7 | 2 |
+| X_S, Y_S, X_E, Y_E | 8–15 | 8 |
+| COLSPEC_S | 16 … 16+(11+v)−1 | 11+v = 13/14/15 |
+| COLVALUE_E | 16+11+v = 27+v | v |
+| OUTSIDE_S | 27+v+v = 27+2v | 1 |
+| OUTSIDE_E | 28+2v | 1 |
+| первый стоп | 29+2v | 2+v каждый |
 
-Подстановка байтов трасса GSTV (`00 00 02 00` LE LONG; `00 02` LE SHORT):
+`LEN = (29+2v) − 4 = 25+2v` → 29/31/33 ✓ совпадает с AFPC p. 113.
 
-| Профиль | GSTM | GSTV |
-|---|---|---|
-| LONG | 131072 → `MAKELONG(0,(USHORT)131072)` = **0** → вырождение | `0x00020000` = **2.0** ✓ |
-| SHORT | 512 → `0x02000000` = **512.0** | `0x0200<<8` = **2.0** ✓ |
-| BYTE | шаг 1 байт | шаг 2 байта |
+В патче:
+```c
+cbFixed = 16u + cbSpec + v + 2u;      /* = 16+13+2+2 = 33 при v=2 */
+if (cbData < cbFixed) GOCA_RETURN_ERROR(GOCA_EC_INVALID_LENGTH);
+```
+`cbData` = LEN = 29, `cbFixed` = 33 → **условие истинно всегда**, любой корректный
+GLGD отвергается с EC-0003. Смешаны единицы: `cbData` считает от смещения 4,
+`cbFixed` — от смещения 0.
 
-Оба ордера объявляют MX как `GROSOL`. GSTV подтверждён трассом; GSTM — нет.
+Следствия того же сдвига:
+- `q = p + cbFixed` = p+33 — это первый **стоп**, а не OUTSIDE_S (должно быть p+31).
+- `GocaGradParseColorValue(p+16+cbSpec, cbData-16-cbSpec, …)`: avail = 29−16−13 = **0**
+  → отказ по длине ещё раньше.
+- `cbStops = cbData - cbFixed` = 29−33 → **переполнение ULONG**, gigantic count.
 
-### C51 — не дефект
+Корректно: `cbFixedData = 12u + cbSpec + v + 2u` (=29) для сравнения с `cbData`;
+`q = p + 4u + 12u + cbSpec + v` (=p+31) для OUTSIDE_S.
 
-`INCL_DDIDEFS` документирован в Module Header IBM PMDDI.H; в теле не тестируется.
-Эффект нулевой, удаление — косметика.
+### 3.2 Диапазон LEN в COLSPEC_S
 
-### C19 — детализация
+```c
+if (v < 10u || v > 14u || cbAvail < v + 1u) return GOCA_EC_LGRAD_COLORSPEC_LENGTH;
+```
+По AFPC первый байт COLSPEC_S ∈ {12, 13, 14}. Значения 10 и 11 приняты ошибочно
+(COLVALUE 0 или 1 байт). Должно быть `v < 12u`.
 
-| COLOR | В коде | Фактически PM | По спецификации |
+### 3.3 Arity GRE — не соответствует `pmddim.h`
+
+| Вызов в патче | Аргументов | `pmddim.h` | Итог |
 |---|---|---|---|
-| `0x0007` | 7 | `CLR_NEUTRAL` | White |
-| `0x0008` | 8 | `CLR_DARKGRAY` | Black |
-| `0xFF0n` (n=1…7) | 65280+n | вне LCT | index n |
-| `0xFF08` | 65288 | вне LCT | index 0 |
+| `GreCreateBitmap(hdc,&bi,0,NULL,NULL,0,0)` | 7 | **5** | ошибка компиляции |
+| `GreSetBitmapBits(hdc,hbm,0,1,abits,&bi,0,0)` | 8 | **6** | ошибка компиляции |
+| `GreOpenDC(hab,NULL,NULL,NULL,0,NULL,0)` | 7 | **5**, 1-й `HDC` не `HAB` | ошибка компиляции |
+| `GreCloseDC(hdcMem,0,0)` | 3 | **1** | ошибка компиляции |
+| `GreDeleteBitmap(hbm,0,0)` | 3 | **1** | ошибка компиляции |
+| `GreSelectBitmap(hdcMem,hbm,0,0)` | 4 | **2** | ошибка компиляции |
+| `GreBeginPath(hdc,1,0,0)` | 4 | **2** | ошибка компиляции |
+| `GreEndPath(hdc,0,0,0)` | 4 | **2** | ошибка компиляции |
+| `GreSelectClipPath(hdc,1,SCP_AND,0,0)` | 5 | **3** | ошибка компиляции |
+
+Девять вызовов с лишними параметрами. Лишние `0L` имитируют `pInstance`/`lFunction`,
+которые макрос уже подставляет сам.
+
+### 3.4 Цветовые преобразования
+
+**CIELAB — знак и диапазон.** AFPC p. 163: компоненты 2 и 3 — **signed binary**,
+диапазон −127…+127, отображаемый в −(2^(n−1)−1)…+(2^(n−1)−1).
+`GocaGradParseColSpec` нормализует **беззнаково** (`raw / (2^bits − 1)`), затем
+`GocaGradToRGB`recoverит `a = (comp[1] − 0.5) * 255`. Двойная ошибка: знак не учтён
+и масштаб не тот.
+
+**sRGB-гамма.** `GocaGradSrgbEncode` содержит итерацию Ньютона по выражению
+`ypow*y*(1.0/2.4)` = y³/2.4, что не есть y^2.4. Комментарии в самом патче:
+«rough y^(2.4/?) crude», «approximate y^0.4 with one Taylor step», `(void)yf`.
+Результат не является sRGB-кодированием.
+
+**Highlight.** Патч требует `nComp == 1` и трактует компонент как яркость
+(`r = g = b = comp[0]`). По AFPC компонент 1 — двухбайтовый **номер** цвета
+(COLSIZE1 = 0x10), компоненты 2/3 — проценты. Индекс ≠ яркость. additionally
+AFPC требует, чтобы все цвета Highlight разрешались в Indexed CMR Color Palette
+tags — не проверяется.
+
+### 3.5 Геометрия заливки
+
+- Градиент сэмплируется вдоль линии и растягивается **по оси** bounding box.
+  Для наклонной линии направление градиента теряется: AFPC требует излучение
+  цвета **перпендикулярно** gradient line.
+- `outsideS`/`outsideE` читаются, проверяются, сохраняются — и **не используются**.
+  Комментарий заявляет «Repeat/Reflect … tile the bitmap by repeating the blit»,
+  код одного blit'а делает только Pad-подобное поведение.
+- `GreQueryNearestColor` заявлен в шапке патча как используемый — в коде отсутствует.
+
+### 3.6 Область и путь
+
+- `GocaGradBeginArea` открывает path **вместо** `GreBeginArea`: граница области
+  не обводится, `BA_BOUNDARY` теряется.
+- Вложенный GBAR возвращает FALSE → вызывается `GreBeginArea` при открытом path
+  → `PMERR_INV_IN_PATH`.
+- `GocaGradEndArea` при вырожденной линии вызывает `GreEndPath`, но не снимает
+  clip и не восстанавливает состояние.
+- `g_GradFill.pGrad` — указатель в `g_aGrad`, а не снимок, вопреки комментарию
+  «gradient snapshot at Begin Area».
+
+### 3.7 Область видимости и рекурсия
+
+`g_aGrad`/`g_GradFill` — file-static. Комментарий: «the parser is single-context».
+Это неверно: `DoCallSegment` рекурсивно вызывает `GocaParseStream(&segCtx)`.
+Таблица общая для всех уровней. AFPC p. 41/49: паттерн/градиент живёт **в пределах
+сегмента** и не может использоваться вне его — сегментная область видимости
+не реализована, GDPT отсутствует.
+
+### 3.8 Прочее
+
+- `GocaOrderName` не пополнен ни GLGD, ни GRGD.
+- Коды EC-0E02…0E05 отображены в EC-DC07 с обоснованием «нет констант» — для
+  приложенного `F_gocaerr.h` это верно; в расширенной редакции они есть.
+- Патч содержит `<em>`-артефакты и иное форматирование `case` (5 пробелов),
+  чем текущий файл → `patch` начисто не применится.
+
+**Вывод:** патч отклонён. GLGD остаётся нереализованным (B-4).
 
 ---
 
-## 4. Расхождения теста со спецификацией (не дефекты парсера)
+## 4. Дефекты реализованного
 
-| Тест | Ожидание | Спецификация |
-|---|---|---|
-| GIMD/GEIMG без GBIMG | `GOCA_OK` | EC-9200 / EC-9300 |
-| GBAR с брошенным битом 0 | `GreBeginArea` | AFPC p. 82: RES1 = B'1'; текущий fall-through — GDDM |
-| GEAR без GBAR | не вызывать | Делегировано движку (`PMERR_NOT_IN_AREA`) |
-| GCHST/GCCHST | CP авансирует | AFPC p. 92–93; для авансирования есть GCHSTM/GCCHSTM |
+### 4.1 Критические
 
-Прогон GOCA_TEST устарел в части GESEG, GCFIG, Path, GLABL, GBEL/GEEL, GPSMP,
-GSCE, GSCBE, GSBCOL, GSIA, GSVW, GSTM, GSTV, GSSB, GARC/GCARC, GSFLT/GCSFLT,
-GCHSTM/GCCHSTM.
-
----
-
-## A. Контракт GRE — ЗАВЕРШЕНО
-
-Голые бандлы; драйвер кастует к `PD*BUNDLE` (`EDDASETB.C`).
-Проверяется только `flAttrsMask`; для drawing default бит в обе маски.
-`GreSaveDC`/`GreRestoreDC` не применяются.
-`D*BUNDLE`: `cAttr`/`cDefs` — `LONG`, байтовые размеры.
-
----
-
-## B. Drawing defaults
-
-`GreGetAttributes` для default-атрибута возвращает undefined-значение →
-`usXxxDefs` в стеке необходим, при Pop передаётся в `flDefsMask`.
-
-Per-attribute маски в `DC` (`EDDTYPET.H`) отсутствуют; в `STATEINFO1`
-(IBM PMDDI.H, `INCL_VMANDDI`) есть `line_default`…`image_default` (`LONG`).
-Соотношение структур не подтверждено; на архитектуру стека не влияет.
-
-Расхождения дефолтов PM и AFP (LINE END, LINE JOIN, CHAR PRECISION) —
-платформенная особенность. `MARKSYM_*` совпадают 1:1.
-В `MARKERBUNDLE` поля precision нет.
-
-### B3. Цвета PM
-
-`CLR_ERROR` −255, `CLR_FALSE` −5, `CLR_TRUE` −4, `CLR_DEFAULT` −3, `CLR_WHITE` −2,
-`CLR_BLACK` −1, `CLR_BACKGROUND` 0, 1…6 базовые, 7 neutral, 8 dark gray, 9…15.
-Маппинг: `0007`→`CLR_WHITE`, `0008`→`CLR_BLACK`, `FF07`→7, `FF08`→0.
-
----
-
-## B2. Единое пространство кодов ошибок
-
-Значения `GOCA_EC_*` = `PMERR_*`; имена GOCA-специфичны; конверсия не требуется;
-коллизии many-to-one допустимы, различие — в `c->uErrOrder` и трассе.
-
-**Внесено:** 32 алиаса. Коллизия EC-000A снята
-(`INVALID_DRAW_CONTROL = INVALID_DESCRIPTOR`). `GocaEcIsRetired` покрывает
-`RESERVED_NOT_ZERO`, `MARKER_PRECISION_UNSUPPORTED`. Дубликатов `case` нет —
-подтверждено сборкой.
-
-**Кандидаты на алиасинг:** `GOCA_ERR_NOMEM`→`PMERR_INSUFFICIENT_MEMORY`,
-`PATH_NESTED`→`PMERR_ALREADY_IN_PATH`, `PATH_UNCLOSED`→`PMERR_PATH_INCOMPLETE`,
-`ARC_ENDPOINTS_IDENTICAL`→`PMERR_INV_ARC_POINTS`,
-`ARC_DEGENERATE_ELLIPSE`→`PMERR_INV_ARC_CONTROL`,
-`ESCAPE_UNREG_ID`→`PMERR_INV_ESC_CODE`,
-`MODIFYPATH_OVERFLOW`→`PMERR_PATH_LIMIT_EXCEEDED`,
-`BITBLT_INVALID_MIX`→`PMERR_INV_BITBLT_MIX`.
-
-**Коды трансформаций, graphics field, arc, sharp fillet**
-(`PMERR_INV_MATRIX_ELEMENT`, `PMERR_INV_TRANSFORM_TYPE`, `PMERR_INV_GRAPHICS_FIELD`,
-`PMERR_INV_NESTED_FIGURES`, `PMERR_INV_LENGTH_OR_COUNT`) отдельных `GOCA_EC_*`
-не требуют: движок постит их сам, `GocaGreError` возвращает как есть.
-
-**Отсутствует:** определение `GocaEcName`; фильтр retired EC-0002 в
-`GocaParseStream`; выделенный код для GSSB вне пролога (C63).
-
----
-
-## W. Переход на `WinGetLastError`
-
-| Класс возврата | Проверка |
+| № | Дефект |
 |---|---|
-| `BOOL` | `if (!Gre*(...)) rc = GocaGreError(c)` |
-| `LONG` (запрос) | сравнение с `GPI_ALTERROR` |
-| `LONG` (примитив с корреляцией) | сравнение с `GPI_ERROR`, затем `GocaGreError` |
+| **C59** | GSIA читает `p[2]`, GSVW читает `p[2]`,`p[3]` **до** проверки LEN. При LEN=0 `cbOrder=2`, валидны только `p[0]`,`p[1]` → чтение за границей ордера |
+| **C61** | GSTM читает MX через `GocaGetCoord`+`MAKEFIXED` с шагом `coordSize`; GSTV — через `GocaGetMult` с шагом `multSize`. На байтах трасса GSTV: LONG GSTM даёт 0 (вырождение), SHORT — 512.0 вместо 2.0 |
+| **C62** | GSTV: `lM41`/`lM42` через `FIXEDINT()` — дробная часть отбрасывается |
+| **C60** | GECP не диспетчеризуется → EC-0001 фатально вместо стандартного «игнорировать» |
+| **C65** | `GocaEcName` объявлен в `F_gocaerr.h`, **не определён** |
+| **C66** | `GocaErrorName` не покрывает возвращаемые коды: `PATH_ID_ZERO` (GBPTH), `BITBLT_INVALID_MIX` (DoBitblt), `ESCAPE_UNREG_ID` (DoEscape) → «unknown» |
 
-| № | Содержание | Статус |
-|---|---|---|
-| W1 | `HAB` в `GPS`; параметр в `GocaInit` | ✅ |
-| W2 | `GocaGreError(GPS*)`; `INCL_GPIERRORS`, `INCL_WINERRORS` | ✅ |
-| W3 | `GBAR`/`GEAR` без `bInArea` | ✅ |
-| W4 | Алиасы; коллизия; `GocaEcIsRetired` | ◐ остаток — кандидаты |
-| W5 | Проверка возврата остальных `Gre*` (C28) | ◐ Area/Path/call-frame/трансформации/graphics field/GreArc/GrePolyFilletSharp готовы; `GrePolyLine`, `GrePolyMarker`, `GrePolySpline`, `GrePolyFillet`, `GrePartialArc`, `GreFullArcBoundary`, `GreBox*`, `GreCharStringPos`, `GreDrawBits`, `DoSet*`, `GreGetViewingLimits`, ветки цвета не начаты |
-| W6 | `GocaErrorName` / `GocaEcName` | ◐ `GocaEcName` не реализован; фильтр EC-0002 не применён |
+### 4.2 Прочие
 
----
+| № | Дефект |
+|---|---|
+| C19 | Цветовая группа без разбора `0xFFnn`/`0x00nn` |
+| C23 | `DoBox`: HAXIS/VAXIS без валидации 0–32767; тихий no-op при сброшенных обоих флагах |
+| C27 | Обводка дуги/бокса не подчинена `BA_BOUNDARY` |
+| C28 | Возвраты `Gre*` не проверяются в примитивах, `DoSet*`, ветках цвета |
+| C34 | Изменение состояния до валидации: GPSCP, GBEZ, GRLINE, GPARC, GFLT, GSFLT, GARC |
+| C37 | `DoSetCharCell`: в BYTE-профиле длина 4 неразличима (int vs frac) |
+| C47 | `DoEndImage`: `(PBITMAPINFO)&bmi2` при `BITMAPINFO2` |
+| C48 | GEPTH: нет проверки `p[1] != 0` |
+| C52 | `DoBeginImage`: CP не ставится в origin |
+| C57 | `GreGetViewingLimits` без проверки возврата (2 места) |
+| C58 | GSVW REPLACE при неполной MASK — допущение |
+| C63 | GSSB вне пролога: использован `SEGCHAR_OUTSIDE_PROLOG` (0x0400), документированный для GSGCH |
+| C64 | GSSB при неполной MASK: база из `GreGetGraphicsField` — семантика не подтверждена |
+| C67 | GEBB: `fbFlags` как reserved по аналогии; `BLTMODE_ATTRS_PRES` снимается принудительно |
+| C68 | GEFF: `auchColor[3]` как `GINDEX3` — по прецеденту, не по цитате |
+| C69 | GEPEL: `cbParms == 2·coordSize` подтверждено только LONG-трассом |
+| D2 | Нет проверок допустимости приказов внутри area/path/image; нет детекта незакрытой скобки |
+| D3 | GEAR: данные на X'00' не проверяются |
+| D4 | GSGCH в тривиальной группе, проверка «вне пролога» не выполняется |
+| D6–D9 | Пустой GPOP → OK; Pop в области/пути не ограничен; LCID байтом; `return rc` фатален и для standard action |
+| S10 | Переполнение таблицы сегментов/глубины → `STACK_OVERFLOW` (код определён как стек Push/Pop) |
+| S14 | `bInSegmentDefinition` только FALSE; `ulCurrentSegmentIndex` не используется |
+| S17 | Viewing limits и viewing transform не сохраняются в call-frame |
+| S18 | `ulSegmentId` не заполняется |
+| S19 | `segCtx = *c` теряет определения сегментов при возврате |
+| S21 | `bInProlog` не сохраняется в call-frame |
 
-## C. Сводка
+### 4.3 Не дефекты
 
-**Завершено:** C1–C18, C20, C21, C22, C24–C26, C30–C33, C36, C42–C44, C53, C56.
-**Не выполнено:** C19, C23, C27, C28, C34, C37, C38, C47–C50, C52, C54,
-C57–C64.
-**Не дефект:** C51.
+- **C49** — `GCCHST` с `cch==0` вызывает `GreCharStringPos` с `CHS_LEAVEPOS`:
+  ничего не рисуется, CP не меняется. AFPC p. 93 предписывает **результат** No-Op,
+  а не запрет вызова. Эффект совпадает.
+- **C51** — `INCL_DDIDEFS` документирован в Module Header IBM PMDDI.H;
+  в теле не тестируется, эффект нулевой.
 
----
+### 4.4 Диагностика и комментарии
 
-## D. Архитектурные механизмы
+| № | Что |
+|---|---|
+| F2 | `GocaOrderName`: нет GSCLT, GECP, GSICOL, GPSICOL, GSBICOL, GPSBICOL, GSPCOL, GBCP, GDPT, GLGD, GRGD, GTCHSPA |
+| F8 | `GOCA_MAX_POINTS`: две строки `@def` |
+| F9 | `GPS`: «four GOCA foreground bundles … kept in sync with the DC» — бандлов в структуре нет; примитивов пять |
+| F15 | Комментарий GPSMP: «obsolete» вместо отсутствия поля precision в `MARKERBUNDLE` |
+| F21 | `GocaTrace`: `@param [in] c` при сигнатуре `(const char*, ...)` |
+| F22 | `GocaPutU16`: `@param [in] c` при `(PBYTE, USHORT)` |
+| F23 | `GOCA_STACK_ENTRY`: «Drawing defaults … are not saved» противоречит `usXxxDefs` |
+| F25–F27 | `.hpp`: `GOCA_CTX` вместо `GPS`; «pulls live bundles … from the device» — обращений к DC нет; `@return GOCA_ERR_*` вместо `GOCA_EC_*` |
+| F28–F30 | `GocaPop` не описывает MODELXFORM; call-frame не описывает model transform |
+| F31 | `DoBeginSegment` не описывает `bInProlog` |
+| F33 | `DoEscape`: «Bitblt and Draw Bits are not decoded … Both report EC-0001» — устарело, GEBB реализован |
+| F34 | `DoEscape`: `@retval` не покрывает `RESERVED_NOT_ZERO` из `DoEscapeBitblt` |
 
-### D10. Остаток приказов
+### 4.5 Заголовки
 
-**Применено:** GSCE/GPSCE, GSCBE/GPSCBE, GSBCOL/GPSBCOL, GSCOL, GSECOL,
-GSMX, GSBMX, GSIA/GPSIA, GSVW/GPSVW, GSTM/GPSTM, GSTV, **GSSB**,
-**GARC/GCARC**, **GSFLT/GCSFLT**, **GCHSTM/GCCHSTM**.
-
-**Заблокировано:** GSICOL/GPSICOL (0xA6/0xE6) — SPEC: тождество
-`SICOL_ONES`↔`CLR_TRUE`, `SICOL_ZEROES`↔`CLR_FALSE` не подтверждено цитатой.
-Тот же блокер разделяет GSIA в цветовой SPEC-ветке.
-
-**Не начаты:** GSBICOL/GPSBICOL, GTCHSPA, GBBLT, GESCP/GEESCP, GECP;
-AFP-группа GSCLT, GSPCOL, GBCP/GDPT, GLGD/GRGD; GDDM-коды.
-
-### D11. Подтверждённые раскладки
-
-**GSCE/GPSCE, GSCBE/GPSCBE** — общий typedef `_ORDER_GSCBE`; LEN=6;
-DEFAULT 0x80, RES1 0x7F; RES2; INC=FIXED (4 байта, coordEndian).
-
-**GSBCOL** — LEN=2, COLOR=GBIT16. **GSCOL** — X'00' default.
-**GSECOL** — `SECOL_DEFAULT0/1` default. **GSMX** — X'00' default, 5 бандлов.
-**GSBMX** — X'00' default, 4 бандла без line.
-
-**GSICOL/GPSICOL** — LEN=4; DEFAULT 0x80, SPEC 0x40, RES 0x3F; GINDEX3.
-Special: BLACK 1, WHITE 2, ONES 4, ZEROES 5.
-
-**GSIA/GPSIA** — ATYPE 1/2 → GINDEX3 (3 байта BE), LEN=6; ATYPE 3/4 → GUCHAR
-(`p[5]`), LEN=4. FLAGS: DEFAULT 0x80, SPEC 0x40, RES 0x3F. PTYPE 1…5 →
-`PRIM_LINE/CHAR/MARKER/AREA/IMAGE`. `ATYPE_*` из IBM PMDDI.H совпадают с `GSIA_*`.
-
-**GSVW/GPSVW** — `(LEN, FLAG, MASK, WW[n])`; REPLACE 0x80, RES 0x7F;
-MASK: RES1 0xC0, XL 0x20, XR 0x10, YB 0x08, YT 0x04, RES2 0x03;
-`LEN = 2 + n·cs`. INTERSECT = max/min; вырожденный прямоугольник → NULL-rect
-(`GreSetViewingLimits` терпим).
-
-**GSSB** — `(LEN, RES, MASK, BB[n])`; RES=0; MASK — **один байт**,
-reserved 0xC3, XL/XR/YB/YT = 0x20/0x10/0x08/0x04; `LEN = 2 + n·cs`.
-Валиден только в прологе корневого сегмента (`uCallDepth == 0 && bInProlog`).
-Root segment = весь DC → приёмник `GreSetGraphicsField`, база —
-`GreGetGraphicsField`. Границы включительные; **отказ** при инверсии →
-нормализация min/max обязательна.
-
-**GSTM/GPSTM** — `(LEN, RES, FLAGS, MASK, MX[n])`; RES=0; FLAGS.RES 0xFC,
-CM 0x03 ≡ `SX_*`; MASK BE (GBIT16), row-major M11 0x8000…M44 0x0001.
-`GreSetModelXform(hdc, PXFORM, LONG)` / `GreGetModelXform(hdc, PXFORM)` → BOOL.
-Десять элементов вне `XFORM` читаются и отбрасываются. **LEN и тип MX — C61.**
-
-**GSTV** — `(LEN, RES, FLAGS, MASK, MX[n])`; RES=0; RES1 0xF8, CONTROL 0x04,
-RES2 0x03 → reserved 0xFB. CONTROL B'0' → `SX_OVERWRITE`, B'1' → `SX_CAT_BEFORE`.
-MASK BE, та же раскладка. `multSize` = LONG→4, иначе 2; `LEN = 4 + n·multSize`.
-MX — фиксированная точка (трасс: LONG `LEN=0x1C`, MASK `0xCC0C`,
-M11=M22=`0x00020000`; SHORT `LEN=0x10`, тот же MASK, M11=M22=`0x0200`).
-Push-формы нет (`0x31+0x40 = 0x71` = GESEG). Внутри вызванного сегмента
-игнорируется. `GreSetGlobalViewingXform` / `GreGetGlobalViewingXform` → BOOL.
-
-**GARC/GCARC** — `(LEN, [P0,] P1, P2)`; `LEN = (bGiven ? 3 : 2)·ps`, точно.
-`GreArc(hdc, PPOINTL)` → `LONG`; массив — только P1 (intermediate) и P2 (end),
-старт из CP; CP → конец дуги. Совпадение P1 со стартом или концом → прямая.
-Проверка `lRc == GPI_ERROR`.
-
-**GSFLT/GCSFLT** — `(LEN, [P0,] P1…PN, S1…SN/2)`; пары (control, end),
-sharpness по одной на кривую, **FIXED 4 байта в обоих профилях**.
-`curveSize = 2·ps + 4`; `nCurves = rem / curveSize`; `nPts = 2·nCurves`.
-`GrePolyFilletSharp(hdc, PPOINTL, LONG cPoints, PFIXED)` → `LONG`;
-`cPoints` — число пар, не кривых; `cPoints = 0` → Successful.
-Проверка `lRc == GPI_ERROR`.
-
-**GCHSTM/GCCHSTM** — `(LEN, [P0,] CP)`; `LEN = ps + cch` / `cch`.
-Отличие от GCHST/GCCHST — CP авансирует в конец строки: `CHS_LEAVEPOS`
-**не ставится** (`GCCHSTE_MOVEPOS` = B'0', `LEAVEPOS` = 0x10).
-GCHSTM добавляет `CHS_START_XY`. Лимиты `GCHSTM_SMC 251` / `GCHSTM_LMC 247`
-соответствуют ps = 4 / 8.
+| № | Что |
+|---|---|
+| E5 | `F_gocaerr.h`: коллизия 0x000A; нет `CHAR_ANGLE_UNSUPPORTED` (используется в `.cpp`), `GocaEcIsRetired`, `MARKER_PRECISION_UNSUPPORTED`, `GECP_WITHOUT_GBCP`, цветовой группы 0x0Exx |
+| E6 | `pmord.h`: `OCODE_GOPTH 0xD9` с `@warning` (X'D4' vs X'D9'); X'E5'/X'A5' — «name differs» |
+| E10 | `pmddim.h`: `GreBitblt` кастует 4-й аргумент к `PBITBLTPARAMETERS`, EDM2 и код передают `PPOINTL`; `GreDrawBits` 3-й — `PBITMAPINFO2`, код передаёт `(PBITMAPINFO)` |
+| E18 | `GOCA_STACK_PICKID 4`, `LONG lPickId;` в union без Doxygen |
+| E19 | Нет опкодов из §2.5 |
+| E21–E23 | `GATTR_DEFAULT`/`ATYPE_*`, `OPTH_*`, `LCID`/`LCID_*` отсутствуют в проектном `pmddi.h` |
 
 ---
 
-## E. Заголовки
-
-| № | Что | Статус |
-|---|---|---|
-| E1 | `XFORM` — 6 полей | ✅ |
-| E2 | `INCL_GREALL` — 25 символов incl. `INCL_GRE_SCREEN` | ✅ |
-| E3c/E3e | `CHARMETRICS`, `BITBLTPARAMETERS`/`BITBLTATTRS` | ✅ |
-| E5 | `F_gocaerr.h` — алиасная расширенная | ✅ |
-| E8 | `EN_*`, `DDI_CALLCONV`, `FLParamsLst`, `FLReturnsLst`, `PFN_OS2_PM_DRV_ENABLE` помечены «Not part of IBM PMDDI.H» — расширение проекта | ✅ by design |
-| E9 | `cAttr`/`cDefs` — `LONG`, байтовые размеры | ✅ |
-| E11 | `INCL_GREALL` → `INCL_GRE_XFORMS`; `INCL_DDIMISC` в `.hpp` | ✅ |
-| E17 | GBSEG MSB-first полный набор | ✅ |
-| E20 | `SX_*` под `INCL_DDIMISC` | ✅ |
-| E31 | `GOCA_STACK_MODELXFORM`, `GOCA_XFORM6`, `xformModel`, `xformSavedModel` — сборка проходит | ✅ |
-| E3 | `typedef LONG LCID`, `HDEVPAL` — отсутствуют; `PHID` под `INCL_GRE_ARCS` (в IBM безусловно) | ✗ |
-| E3a/E3b/E3d | `VIEWPORTSIZE`, `BITMAPFORMAT`, `DC_BLOCK` — отсутствуют | ✗ |
-| E6 | `OCODE_GOPTH 0xD9` с `@warning` (X'D4' vs X'D9'); X'E5'/X'A5' — «name differs» | ✗ |
-| E7 | EC-0002 retired; фильтр не применён | ◐ |
-| E10 | `pmddim.h` не приложен: списки ошибок `Gre*` не сверены | ✗ |
-| E12–E16 | `pmgpi.h` не приложен: маски, бандлы, `CLR_*`, `MARKSYM_*`, `FPATH_*`, `SCP_*`, `GPI_*`, `CHS_*` — по прежней сверке | ◐ |
-| E18 | `GOCA_STACK_PICKID 4`, `LONG lPickId;` в union без Doxygen | ✗ |
-| E19 | Нет `OCODE_GECP`, `GSCLT`, `GSPCOL`, `GBCP`, `GDPT`, `GLGD`, `GRGD` | ✗ |
-| E21 | `GATTR_DEFAULT`, `ATYPE_*` — в IBM есть, в проектном нет | ✗ |
-| E22 | `OPTH_NO_CLIPPING_REQD 0x0001`, `OPTH_QRY_PATH_POINTS 0x0002` — отсутствуют; GOPTH пробрасывает `p[2]` напрямую | ✗ |
-| E23 | `LCID_*`, `LCID_RANGE_*`, `LCID_GRAPHICS_MIN/MAX` — отсутствуют | ✗ |
-| E24–E29 | `MATRIX_*`/`NOTIFYTRANSFORMDATA`, `INAT_*`, `PCTL_*`/`CAPS_*`/`DCCAPS_*`, `STATEINFO1/2`/`DEVICESURFACE`/dither, прототипы `GreInitialize`/`SSAllocMem`/…, `RECTS`/`RECTFX`/`COM_*`/`QCO_*`/`RS_*`/`CPO_*`/`GSB_OPT_*`/`MCDESCRIPTION`/`DI_*` | ✗ не блокирует |
-| E33–E36 | `pmord.h`: `ORDERL_GSSB.fbFLags`; `ORDERS_GSSB.alMatrix` типа `SHORT`; `ORDERL_GCSFLT` использует `GCSFLT_SMF`; `LORDER_ML`/`VORDER_ML` против комментариев | ✗ pmord.h не правится |
-| **E37** | `F_goca.h`: наличие `bInProlog` выведено из сборки; текст не приложен — прямая сверка не выполнена | ◐ |
-
----
-
-## F. Диагностика и комментарии
-
-| № | Что | Статус |
-|---|---|---|
-| F1, F10, F12–F14, F16, F18 | Метка X'C5'; docstring GSCC; `GOCA_RETURN_ERROR`; `@retval`; `DoBeginSegment`; `@def` масок | ✅ |
-| F2 | `GocaOrderName`: есть GSIA/GPSIA/GSVW/GPSVW/GSTM/GPSTM/GSTV/GSSB/GARC/GCARC/GSFLT/GCSFLT/GCHSTM/GCCHSTM; нет GSICOL, GPSICOL, GSBICOL, GPSBICOL, GESCP, GEESCP, GBBLT, GTCHSPA, GECP, GSCLT, GSPCOL, GBCP, GDPT, GLGD, GRGD | ◐ |
-| F3 | `GocaErrorName`: нет части кодов; `GocaEcName` не реализован | ◐ |
-| F4–F7 | «pulls live bundles», «cached bundles», «cached CHARBUNDLE…» | ✗ |
-| F8 | `GOCA_MAX_POINTS`: две строки `@def` | ✗ |
-| F9 | `GPS`: «four GOCA foreground bundles … kept in sync with the DC» — бандлов нет; примитивов пять | ✗ |
-| F11 | Форматирование GBAR, GSMT/GSPT/GPSMT/GPSPT | ◐ |
-| F15 | `OCODE_GPSMP`: комментарий не исправлен | ✗ |
-| F17 | Источник ос2тк45 в новых обработчиках; в `DoSetCharCell`, `DoSetMarkerCell`, `DoSetCharShear`, `DoSetPickId` — 64F0277/GDDM | ◐ |
-| F21 | Doxygen `GocaTrace`: `@param [in] c` при `(const char *fmt, ...)` | ✗ |
-| F22 | `GocaPutU16`: `@param [in] c` при `(PBYTE p, USHORT v)` | ✗ |
-| F23 | `GOCA_STACK_ENTRY`: «Drawing defaults … are not saved» противоречит `usXxxDefs` | ✗ |
-| F25 | `.hpp`: «Common types (GOCA_CTX, …)» — тип `GPS` | ✗ |
-| F26 | `.hpp`, `GocaInit`: «pulls live bundles plus the current position from the device» — обращений к DC нет | ✗ |
-| F27 | `.hpp`, `GocaParseStream`: `@return … GOCA_ERR_*` — фактически `GOCA_EC_*`/PMERR | ✗ |
-| F28 | Doxygen `GocaPop`: описана только VIEWWINDOW; MODELXFORM не упомянута | ✗ |
-| F29 | Doxygen `GocaSaveCallFrame`/`GocaRestoreCallFrame`: model transform не упомянут | ✗ |
-| F30 | `GOCA_CALL_FRAME`: описание не упоминает `xformSavedModel` | ✗ |
-| **F31** | Doxygen `DoBeginSegment`: не описано установление `bInProlog` | ✗ |
-| **F32** | Doxygen `GocaParseStream`: `@retval` только `GOCA_OK`; не описаны EC-0008, EC-000C и коды обработчиков | ✗ |
-
----
-
-## G. Расхождения `arch.txt` с кодом
-
-| § | Документ | Код |
-|---|---|---|
-| §2.1 | состав без сегментных полей и `bInProlog` | присутствуют |
-| §2.2 | «Model / viewing transform, clip, viewport — не адресуется парсером» | GSVW, GSTM, GSTV, GSSB адресуют |
-| §4 | «Рекурсия отсутствует» | `DoCallSegment` → `GocaParseStream(&segCtx)` |
-| §6.5 | GSMS/GSPS X'00' — значения | ос2тк45: drawing default; прав код |
-| §6.5 | матрица без GSCE, GSCBE, GSBCOL, GSIA, GSVW, GSTM, GSTV, GSSB | все реализованы |
-| §7.1/§7.2 | нет `rclViewWindow`, `xformModel`; PICKID = 3 | union содержит оба; PICKID = 4, VIEWWINDOW = 3, MODELXFORM = 5 |
-| §8.28 | GEPROL — fixed 2-byte, EC-3E00/EC-000C | реализовано отдельной веткой |
-| §8.66 | GSFLT «[start] SBIN точки, FIXED afxSharpness[]» | уточнено: `curveSize = 2·ps + 4`, `cPoints` = число пар |
-| §8.67 | GARC/GCARC «Point Arc» | уточнено: `GreArc`, массив из двух точек |
-| §8.68 | GSTV «—»; GSSB «flags, mask, bounds[4]» | уточнённые раскладки, D11 |
-| §9.1 | таблица `bGiven` без `DoArc`, `DoSharpFillet`, `DoCharStringMove` | все три реализованы |
-| I-1 | «GPS ≡ `GOCA_CTX`» | тип `GPS` |
-| §5 | XFORM не описан; нет `GreArc`, `GrePolyFilletSharp`, `GreSetGraphicsField` | 6 полей; все три применяются |
-
----
-
-## Порядок выполнения
+## 5. Порядок выполнения
 
 | Шаг | Содержание | Состояние |
 |---|---|---|
-| **1** | **C59** — выход за границу ордера в GSIA/GSVW | не начат |
-| **2** | **C61, C62** — тип и шаг MX в GSTM против GSTV; трансляция через `FIXEDINT` | ◐ нужен трасс GSTM |
-| 3 | S17, S21 — viewing limits, viewing transform, `bInProlog` в call-frame | не начат |
-| 4 | C60 — GECP со стандартным действием | не начат |
-| 5 | C63, C64 — код GSSB вне пролога; семантика неполной MASK | не начат |
-| 6 | S10, S14, S18, S19 | не начат |
-| 7 | Раздел 1b: C37, C38, C47, C48, C52, D3, F15, W5 | не начат |
-| 8 | W5 остаток — примитивы, `DoSet*`, `GreCharStringPos`, `GreGetViewingLimits` (C57) | не начат |
-| 9 | W6 остаток — `GocaEcName`, фильтр EC-0002, `GocaErrorName` | не начат |
-| 10 | W4 остаток — кандидаты на алиасинг | не начат |
-| 11 | C23, C27 | не начат |
-| 12 | C34 — validate-before-act (включая GSFLT, GARC) | не начат |
-| 13 | C49, C50 | не начат |
-| 14 | D2b/D2c, D3 — скобки area/path/image | не начат |
-| 15 | D4 остаток (GSGCH), D6–D9 | не начат |
-| 16 | D1 — drawing defaults | ✅ |
-| 17 | D10: GSCE, GSCBE, GSBCOL, GSCOL, GSECOL, GSMX, GSBMX, GSIA, GSVW, GSTM, GSTV, GSSB, GARC, GSFLT, GCHSTM | ✅ |
-| 18 | D10: GSICOL/GPSICOL — снять блокер SPEC | ◐ |
-| 19 | D10: GSBICOL/GPSBICOL, GTCHSPA, GBBLT, escape | не начат |
-| 20 | D10: AFP-группа по AFPC-0008-03 | не начат |
-| 21 | E3, E6, E7, E10, E18, E19, E21–E29, E37; F2–F9, F11, F15, F17, F21–F32; G | не начат |
-| 22 | Повторный прогон GOCA_TEST | не начат |
+| **0** | Зафиксировать эталон `F_gocaerr.h` (добавить `CHAR_ANGLE_UNSUPPORTED`, снять коллизию 0x000A) | ◐ блокирует сборку |
+| **1** | **C59** — чтение за границей ордера | не начат |
+| **2** | **C65** — определить `GocaEcName` | не начат |
+| **3** | **C66** — имена для PATH_ID_ZERO, BITBLT_INVALID_MIX, ESCAPE_UNREG_ID | не начат |
+| 4 | C61, C62 — тип/шаг MX в GSTM; трансляция в GSTV | ◐ нужен трасс GSTM |
+| 5 | C60 — GECP со стандартным действием (без GBCP: EC-5E00 → игнор) | не начат |
+| 6 | D9 — standard action не должен останавливать поток | не начат |
+| 7 | S17, S21 — viewing limits/transform, `bInProlog` в call-frame | не начат |
+| 8 | S10, S14, S18, S19 | не начат |
+| 9 | C23, C27, C34, C37, C47, C48, C52, C57, D2, D3, D4 | не начат |
+| 10 | W5 остаток — проверка возвратов | не начат |
+| **11** | **B-5 → GSICOL/GPSICOL, GSBICOL/GPSBICOL** (4 опкода, ближайший резерв) | ◐ |
+| 12 | B-6 → GTCHSPA | ◐ |
+| 13 | B-7 → GEDB | ◐ |
+| 14 | B-1 → GSCLT | ◐ |
+| 15 | B-3 → GSPCOL | ◐ |
+| 16 | B-2 → GBCP/GECP/GDPT (хранилище паттернов) | ◐ |
+| 17 | B-4 → GLGD/GRGD | ◐ патч отклонён |
+| 18 | E, F, `arch.txt` | не начат |
+| 19 | Пересборка и прогон GOCA_TEST | не начат |
 
 ---
 
-## Решения, нужные до кода
+## 6. Решения, нужные до кода
 
-1. **C19** — цвета без констант GPI и разбор `0xFFnn`/`0x00nn`.
-2. **Shorthand** — `GATTR_DEFAULT`/`ATYPE_*` есть в IBM, в проектном нет;
-   сигнатура `GreSetGlobalAttribute` не приложена.
-3. ~~`GreBox*` и CP~~ — закрыто.
-4. **`DoBox`: флаги** — PM 0x40/0x20 против AFP RES=`X'2000'`; поведение при
-   сброшенных обоих битах.
-5. ~~`GSCC` `bZero`~~ — зафиксировано.
-6. **`adx`** — фиксированный буфер или `DosAllocMem`.
-7. **EC-0002** — репортировать или игнорировать.
-8. ~~Отклонения PM-дефолтов~~ — зафиксированы.
-9. ~~Пространство кодов ошибок~~ — принято.
-10. ~~HAB в контексте~~ — реализовано.
-11. **Диалект GBAR при бит 0 = 0** — GDDM или строгий AFP.
-12. ~~Диалект CP для GCHST/GCCHST~~ — закрыто: пара GCHSTM/GCCHSTM реализована.
-13. **Скобка area** — признак в контекст или делегирование движку.
-14. **GOPTH** — X'D4' vs X'D9'; `OPTH_*` в проектном `pmddi.h` нет.
-15. **Модель сегментов** — исполнение в `DoBeginSegment` или вынос в цикл.
-16. **Глубина рекурсии** — `segCtx = *c` копирует `GPS` целиком; точный
-    `sizeof(GPS)` требует `pmgpi.h`.
-17. ~~`GSBCOL` маппинг~~ — закрыто, учтено в C19.
-18. **GSICOL/GSIA SPEC** — подтвердить `CLR_TRUE`/`CLR_FALSE`.
-19. ~~`pmord.h` не правится~~ — зафиксировано без исключений.
-20. ~~Doxygen масок~~ — закрыто.
-21. ~~`rclViewWindow`, `xformModel` в union~~ — закрыто.
-22. **PICKID = 4 vs `arch.txt` = 3** — прав код, правится документ.
-23. **GSVW REPLACE при неполной MASK** (C58).
-24. **`bInSegmentDefinition` / `ulCurrentSegmentIndex`** (S14).
-25. **D8 LCID** — валидация диапазона или `GreQuerySetIds`; константы в
-    проектном `pmddi.h` отсутствуют.
-26. **C61** — MX в GSTM: целые или фиксированные, как в GSTV.
-27. **C62** — трансляция M41/M42 в GSTV: `FIXEDINT` или иной перевод.
-28. **C63** — GSSB вне пролога: оставить 0x0400 или ввести выделенный код.
-29. **C64** — GSSB при неполной MASK: база из `GreGetGraphicsField` или
-    требование полной MASK.
-30. **Проектный `pmddi.h`** — синхронизировать оставшиеся блоки с IBM
-    (`OPTH_*`, `ATYPE_*`/`GATTR_DEFAULT`, `LCID`/`LCID_*` в первую очередь).
+1. **B-5** — подтвердить `SICOL_ONES`↔`CLR_TRUE`, `SICOL_ZEROES`↔`CLR_FALSE`.
+   Разблокирует сразу 4 опкода и снимает оговорку в GSIA.
+2. **B-6** — страница os2tk45 «Tabbed Character String At»: `adx[2]`, `tabs[]`, PAD.
+3. **B-7** — проводная раскладка GEDB: где растр и BMI, GESCP или GEESCP.
+4. **B-1** — приёмник custom line type в GRE; либо решение рисовать штрихи вручную.
+5. **B-3** — режим LCT (индексный vs pure color); CIELAB SBIN и матрица D50→sRGB;
+   Highlight через CMT/CMR.
+6. **B-2** — механизм второго GPS и таблицы паттернов с сегментной областью видимости.
+7. **B-4** — приёмник градиента; при растровом пути — геометрия направления и
+   Outside-режимы, корректные цветовые преобразования.
+8. **C19** — разбор `0xFFnn`/`0x00nn` и константы для Orange/Purple/Mustard/Gray/Brown.
+9. **C61/C62** — MX в GSTM целые или фиксированные; перевод M41/M42 в GSTV.
+10. **C63/C64** — код GSSB вне пролога; семантика неполной MASK.
+11. **C67/C68/C69** — GEBB `fbFlags`; GEFF кодировка цвета; GEPEL для SHORT/BYTE.
+12. **D9** — фатальность standard action.
+13. **GOPTH** — X'D4' vs X'D9', нужен прогон.
+14. **Shorthand** — переводить ли GSMX/GSBMX/GSCOL/GSECOL/GSBCOL на
+    `GreSetGlobalAttribute` (подтверждён EDM2, `ATYPE_BACK_*` не applies к line).
+15. **Сегменты** — глубина рекурсии (`segCtx = *c` копирует `GPS` целиком),
+    судьба `bInSegmentDefinition`/`ulCurrentSegmentIndex`.
+16. **`arch.txt`** — расхождения по составу `GPS`, стеку, трансформациям, рекурсии.
 ```

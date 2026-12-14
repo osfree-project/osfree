@@ -47,16 +47,63 @@
 /*  Driver hook shapes (arity 2..10)                                      */
 /* ======================================================================== */
 
+/*! @brief Dispatcher call shape of arity 2.
+ *
+ *  Used by Gre32Entry2 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE2)(ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 3.
+ *
+ *  Used by Gre32Entry3 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE3)(ULONG, ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 4.
+ *
+ *  Used by Gre32Entry4 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE4)(ULONG, ULONG, ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 5.
+ *
+ *  Used by Gre32Entry5 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE5)(ULONG, ULONG, ULONG, ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 6.
+ *
+ *  Used by Gre32Entry6 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE6)(ULONG, ULONG, ULONG, ULONG, ULONG,
                                    ULONG);
+
+/*! @brief Dispatcher call shape of arity 7.
+ *
+ *  Used by Gre32Entry7 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE7)(ULONG, ULONG, ULONG, ULONG, ULONG,
                                    ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 8.
+ *
+ *  Used by Gre32Entry8 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE8)(ULONG, ULONG, ULONG, ULONG, ULONG,
                                    ULONG, ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 9.
+ *
+ *  Used by Gre32Entry9 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE9)(ULONG, ULONG, ULONG, ULONG, ULONG,
                                    ULONG, ULONG, ULONG, ULONG);
 typedef ULONG (__cdecl *PFN_GRE10)(ULONG, ULONG, ULONG, ULONG, ULONG,
@@ -66,19 +113,8 @@ typedef ULONG (__cdecl *PFN_GRE10)(ULONG, ULONG, ULONG, ULONG, ULONG,
 /*  Module state                                                          */
 /* ======================================================================== */
 
-/*! @brief DC registry owned by GRE; keyed by HDC. */
-static Fs_DcList              g_greDcs;
 
-/*! @brief Handle of GRE2SDL.DLL; 0 until loaded.  Never freed: the
- *         dispatch table points into the driver's code. */
-static HMODULE                g_hmodGre2Sdl    = 0;
 
-/*! @brief OS2_PM_DRV_ENABLE entry point; NULL until loaded. */
-static PFN_OS2_PM_DRV_ENABLE  g_pfnEnable      = NULL;
-
-/*! @brief TRUE after the driver has been loaded and FillLogicalDeviceBlock
- *         has succeeded. */
-static BOOL                   g_bDriverLoaded  = FALSE;
 
 /*! @brief Snapshot of g_tblDriver taken just before FillLogicalDeviceBlock,
  *         used by HookedCount() to count the slots the driver actually
@@ -159,6 +195,13 @@ static const ULONG            g_mandatorySlots[] = {
     NGreUnrealizeColorTable,        /* 0x60C7 */
 };
 
+/*! @brief Slots that MUST be filled by the presentation driver for
+ *         display devices in FillLogicalDeviceBlock.
+ *
+ *         Display-only mandatory status per EDM2 "PDRREF: Mandatory and
+ *         Simulated Graphics Engine Function Reference".  These slots
+ *         are checked in addition to g_mandatorySlots[] whenever the
+ *         loaded driver is a display driver. */
 static const ULONG            g_mandatoryDisplaySlots[] = {
     NGreSaveScreenBits,           /* 0x402C */
     NGreRestoreScreenBits,        /* 0x402D */
@@ -166,25 +209,25 @@ static const ULONG            g_mandatoryDisplaySlots[] = {
     NGreSetColorCursor,           /* 0x4032 */
 };
 
-/*! @brief Number of entries in g_mandatorySlots[]. */
+/*! @def MANDATORY_COUNT
+ *  @brief Number of entries in g_mandatorySlots[]. */
 #define MANDATORY_COUNT ((int)(sizeof(g_mandatorySlots) / sizeof(g_mandatorySlots[0])))
 
-/*! @brief Number of entries in g_mandatoryDisplaySlots[]. */
+/*! @def MANDATORY_DISPLAY_COUNT
+ *  @brief Number of entries in g_mandatoryDisplaySlots[]. */
 #define MANDATORY_DISPLAY_COUNT \
     ((int)(sizeof(g_mandatoryDisplaySlots) / sizeof(g_mandatoryDisplaySlots[0])))
 
-/* ======================================================================== */
-/*  Forward declarations                                                    */
-/* ======================================================================== */
-
-static BOOL  LoadGre2Sdl(void);
-static ULONG NewDc(ULONG iHab, ULONG ulType);
-static BOOL  DestroyDc(ULONG hdc);
 
 /* ======================================================================== */
 /*  Stub macros - used only for unimplemented slots                         */
 /* ======================================================================== */
 
+/*! @def GRE_STUB_2
+ *  @brief Emit a stub handler of arity 2 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_2(name) \
 static ULONG __cdecl name(ULONG a1, ULONG fnCode) \
 { \
@@ -196,6 +239,11 @@ static ULONG __cdecl name(ULONG a1, ULONG fnCode) \
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_3
+ *  @brief Emit a stub handler of arity 3 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_3(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG fnCode) \
 { \
@@ -207,6 +255,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG fnCode) \
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_4
+ *  @brief Emit a stub handler of arity 4 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_4(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG fnCode) \
 { \
@@ -218,6 +271,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG fnCode) \
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_5
+ *  @brief Emit a stub handler of arity 5 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_5(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG fnCode) \
 { \
@@ -229,6 +287,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG fnCode) 
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_6
+ *  @brief Emit a stub handler of arity 6 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_6(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULONG fnCode) \
 { \
@@ -240,6 +303,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_7
+ *  @brief Emit a stub handler of arity 7 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_7(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULONG a6, ULONG fnCode) \
 { \
@@ -251,6 +319,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_8
+ *  @brief Emit a stub handler of arity 8 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_8(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULONG a6, ULONG a7, ULONG fnCode) \
 { \
@@ -262,6 +335,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_9
+ *  @brief Emit a stub handler of arity 9 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_9(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULONG a6, ULONG a7, ULONG a8, ULONG fnCode) \
 { \
@@ -273,6 +351,11 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_STUB_10
+ *  @brief Emit a stub handler of arity 10 that logs the call and returns
+ *         GPI_ERROR.
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_STUB_10(name) \
 static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULONG a6, ULONG a7, ULONG a8, ULONG a9, ULONG fnCode) \
 { \
@@ -284,21 +367,134 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
     return (ULONG)GPI_ERROR; \
 }
 
+/*! @def GRE_DRV_2
+ *  @brief Emit a driver-table stub of arity 2.
+ *
+ *  Alias for GRE_STUB_2; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_2(name) GRE_STUB_2(name)
+
+/*! @def GRE_DRV_3
+ *  @brief Emit a driver-table stub of arity 3.
+ *
+ *  Alias for GRE_STUB_3; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_3(name) GRE_STUB_3(name)
+
+/*! @def GRE_DRV_4
+ *  @brief Emit a driver-table stub of arity 4.
+ *
+ *  Alias for GRE_STUB_4; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_4(name) GRE_STUB_4(name)
+
+/*! @def GRE_DRV_5
+ *  @brief Emit a driver-table stub of arity 5.
+ *
+ *  Alias for GRE_STUB_5; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_5(name) GRE_STUB_5(name)
+
+/*! @def GRE_DRV_6
+ *  @brief Emit a driver-table stub of arity 6.
+ *
+ *  Alias for GRE_STUB_6; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_6(name) GRE_STUB_6(name)
+
+/*! @def GRE_DRV_7
+ *  @brief Emit a driver-table stub of arity 7.
+ *
+ *  Alias for GRE_STUB_7; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_7(name) GRE_STUB_7(name)
+
+/*! @def GRE_DRV_8
+ *  @brief Emit a driver-table stub of arity 8.
+ *
+ *  Alias for GRE_STUB_8; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_8(name) GRE_STUB_8(name)
+
+/*! @def GRE_DRV_9
+ *  @brief Emit a driver-table stub of arity 9.
+ *
+ *  Alias for GRE_STUB_9; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_9(name) GRE_STUB_9(name)
+
+/*! @def GRE_DRV_10
+ *  @brief Emit a driver-table stub of arity 10.
+ *
+ *  Alias for GRE_STUB_10; used to populate g_tblDriver entries whose
+ *  handling routine is not implemented yet.
+ *
+ *  @param name  Identifier assigned to the generated static function.
+ */
 #define GRE_DRV_10(name) GRE_STUB_10(name)
 
 /* ======================================================================== */
 /*  Real internal handlers                                                */
-/* ======================================================================== */
-
-
+/*!
+ * @brief Internal GRE handler for GreQueryEngineVersion - return the
+ *        graphics engine version in BCD form.
+ *
+ * @param [in] a       Unused argument.  Present so that the internal
+ *                     dispatch shape matches the arity of Gre32Entry2,
+ *                     which is the entry point the public macro
+ *                     NGreQueryEngineVersion expands to.
+ * @param [in] fnCode  High-order WORD=flags; low-order
+ *                     WORD=NGreQueryEngineVersion.
+ *
+ * @return Engine version in BCD form.
+ * @retval 0x00000210UL  GRE Revision 2.10 in BCD.
+ *
+ * @par EDM2 Reference
+ * GreQueryEngineVersion
+ * (https://www.edm2.com/index.php/GreQueryEngineVersion):
+ * "GreQueryEngineVersion returns the version number of the graphics
+ * engine in BCD format."  The public entry point is exposed through
+ * pmddim.h as NGreQueryEngineVersion (0x020A); the handler itself is
+ * GRE-internal and has no separate PDRREF page.  The PDRREF page
+ * leaves the possible-error list undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @note Installed in g_tblInternal slot 0x0A.  Never forwarded to the
+ *       presentation driver - the internal dispatch table is consulted
+ *       whenever bit 9 of fnCode (mask 0x0200) is clear, and the
+ *       handler is invoked directly.  The unused argument exists
+ *       because every Gre32EntryN wrapper passes at least one
+ *       functional argument before fnCode, even when the target
+ *       function takes none.
+ */
 static ULONG __cdecl GreIntQueryEngineVersion(ULONG a, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
@@ -309,6 +505,51 @@ static ULONG __cdecl GreIntQueryEngineVersion(ULONG a, ULONG fnCode)
     return 0x00000210UL;
 }
 
+/*!
+ * @brief Internal GRE handler for GreQueryDeviceNames - enumerate the
+ *        presentation driver and device names supported by the
+ *        mini-server.
+ *
+ * @param [out] pszDriverName   Receives the presentation driver name
+ *                              ("GRE2SDL") or is ignored when NULL.
+ * @param [out] plDriverTypes   Receives the driver type bit-mask
+ *                              (1 = display) or is ignored when NULL.
+ * @param [out] pszDriverNames  Receives the presentation driver name
+ *                              ("GRE2SDL") or is ignored when NULL.
+ * @param [out] pszDeviceNames  Receives the device name ("DISPLAY") or
+ *                              is ignored when NULL.
+ * @param [out] plDriverSizes   Receives the driver data size (2) or is
+ *                              ignored when NULL.
+ * @param [out] pszLogAddress   Receives the logical address ("*") or is
+ *                              ignored when NULL.
+ * @param [in]  pInstance       Pointer to instance data (unused; the
+ *                              function is GRE-internal and has no DC).
+ * @param [in]  fnCode          High-order WORD=flags; low-order
+ *                              WORD=NGreQueryDeviceNames.
+ *
+ * @return Number of devices reported.
+ * @retval 1  One display device is reported.
+ *
+ * @par EDM2 Reference
+ * GreQueryDeviceNames:
+ * "GreQueryDeviceNames returns the names and types of the presentation
+ * drivers and devices supported by the graphics engine."  The exact
+ * PDRREF page is not present in the publicly mirrored EDM2 tree; the
+ * handler is GRE-internal and has no separate PDRREF page.  The
+ * possible-error list is therefore left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @note Installed in g_tblInternal slot 0x09.  Public entry point is
+ *       exposed through pmddim.h as NGreQueryDeviceNames (0x0209) and
+ *       expands to Gre32Entry8.  The handler fills only those output
+ *       buffers whose pointer is non-NULL; a NULL pointer silently
+ *       suppresses the corresponding output, which mirrors the EDM2
+ *       enumeration convention for list-query functions.
+ */
 static ULONG __cdecl GreIntQueryDeviceNames(
     ULONG pszDriverName, ULONG plDriverTypes, ULONG pszDriverNames,
     ULONG pszDeviceNames, ULONG plDriverSizes, ULONG pszLogAddress,
@@ -333,6 +574,55 @@ static ULONG __cdecl GreIntQueryDeviceNames(
 /*  Clip dispatchers (real)                                               */
 /* ======================================================================== */
 
+/*!
+ * @brief Dispatch for GreSelectClipPath - select or reset the DC clip
+ *        path.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] idPath     Path identifier.  0 clears the clip path;
+ *                        1 merges the current path into the clip path.
+ * @param [in] flOptions  SCP_AND / SCP_RESET selector.
+ * @param [in] pInstance  Pointer to instance data (unused).
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSelectClipPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path applied.
+ * @retval FALSE  No DC, or idPath not 0/1, or path>region conversion
+ *                failed.
+ *
+ * @par EDM2 Reference
+ * GreSelectClipPath
+ * (https://www.edm2.com/index.php/GreSelectClipPath):
+ * "When this is passed as 0, it indicates "no clipping". Otherwise,
+ * the new clip path is intersected with the existing clip path."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_HDC
+ * - PMERR_INV_IN_PATH
+ * - PMERR_NOT_IN_PATH
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ *
+ * Refer to the "Error Explanations" section in the Presentation
+ * Manager Programming Reference for further explanation.
+ *
+ * @note Installed in g_tblDriver slot 0x4F.  The handler queries the
+ *       Fs_Dc registry and delegates to Fs_Dc::SelectClipPath, which
+ *       maintains the clip-selected flag of the merged region so that
+ *       subsequent GreDestroyRegion / GreCombineRegion calls fail with
+ *       PMERR_REGION_IS_CLIP_REGION as EDM2 requires.
+ */
 static ULONG __cdecl GreDrvSelectClipPath(ULONG hdc, ULONG idPath,
                                            ULONG flOptions,
                                            ULONG pInstance, ULONG lFunction)
@@ -342,76 +632,2980 @@ static ULONG __cdecl GreDrvSelectClipPath(ULONG hdc, ULONG idPath,
     if (!pDc) return (ULONG)FALSE;
     return (ULONG)pDc->SelectClipPath(idPath, flOptions);
 }
-
-static ULONG __cdecl GreDrvClipPathCurves(ULONG hdc, ULONG pPath,
-                                           ULONG pPipeline,
-                                           ULONG pInstance, ULONG lFunction)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    (void)pPath; (void)pPipeline; (void)pInstance; (void)lFunction;
-    return (ULONG)(pDc ? TRUE : FALSE);
-}
-
 /* ======================================================================== */
 /*  Remaining driver-table stubs (not implemented)                        */
 /* ======================================================================== */
 
+/*!
+ * @brief Dispatch for GreOpenScreenChangeArea - open a screen change
+ *        area for the DC.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2 and not used
+ *                        by the GRE simulation.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreOpenScreenChangeArea.
+ *
+ * @return Screen change area handle, or GPI_ERROR on failure.
+ * @retval non-zero   Handle of the newly opened screen change area.
+ * @retval GPI_ERROR  Error.
+ *
+ * @par EDM2 Reference
+ * GreOpenScreenChangeArea (INCL_GRE_SCREEN, NGre 0x00004012):
+ * "GreOpenScreenChangeArea opens a screen change area.  The area is
+ * used to record the portions of the screen that change while the
+ * area is open, so that the changes can be retrieved later by
+ * GreGetScreenChangeArea without re-scanning the whole screen."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_MEMORY_ALLOCATION_ERR
+ *
+ * @par Remarks
+ * Only one screen change area can be open per device at a time.  The
+ * caller is responsible for closing the area with
+ * GreCloseScreenChangeArea once the changed regions have been
+ * retrieved.  Region coordinates returned through
+ * GreGetScreenChangeArea are in screen coordinates.
+ *
+ * @note Installed in g_tblDriver slot 0x12.  The public macro
+ *       GreOpenScreenChangeArea(a) expands to Gre32Entry3 with a
+ *       single functional argument, so the handler receives the
+ *       driver stub shape GRE_DRV_3: (a1, a2, fnCode).  a2 is the
+ *       pmddim-inserted placeholder replaced by Gre32Entry3 with the
+ *       instance pointer before the call; the handler must not
+ *       interpret it.
+ */
 GRE_DRV_3 (GreDrvOpenScreenChangeArea)
+
+/*!
+ * @brief Dispatch for GreGetScreenChangeArea - retrieve the regions
+ *        that changed inside the currently open screen change area.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Selection code identifying which changed
+ *                        region is to be returned (e.g. the changed
+ *                        rectangles accumulated since the area was
+ *                        opened).
+ * @param [in] a3         Zero-based index selecting an element within
+ *                        a2 when a2 enumerates multiple items.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetScreenChangeArea.
+ *
+ * @return Handle or value identifying the requested changed region,
+ *         or 0 when no region matches.
+ * @retval non-zero   Handle to the requested changed region.
+ * @retval 0          No such region / no change recorded.
+ *
+ * @par EDM2 Reference
+ * GreGetScreenChangeArea (INCL_GRE_SCREEN, NGre 0x00004013):
+ * "GreGetScreenChangeArea retrieves a region that has changed since
+ * the screen change area was opened.  The returned value is a handle
+ * that identifies the changed region; region coordinates are in screen
+ * coordinates."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_NO_HANDLE
+ *
+ * @par Remarks
+ * Must be called while a screen change area is open on a1 (see
+ * GreOpenScreenChangeArea).  The caller may call this function
+ * repeatedly with increasing a3 values to enumerate all regions that
+ * have changed since the area was opened.
+ *
+ * @note Installed in g_tblDriver slot 0x13.  The public macro
+ *       GreGetScreenChangeArea(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvGetScreenChangeArea)
+
+/*!
+ * @brief Dispatch for GreCloseScreenChangeArea - close a screen change
+ *        area previously opened by GreOpenScreenChangeArea.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Screen change area handle returned by
+ *                        GreOpenScreenChangeArea.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCloseScreenChangeArea.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Area closed successfully.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreCloseScreenChangeArea (INCL_GRE_SCREEN, NGre 0x00004014):
+ * "GreCloseScreenChangeArea closes a screen change area and releases
+ * the resources associated with it.  Any regions returned earlier by
+ * GreGetScreenChangeArea remain valid until the area is closed."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_NO_HANDLE
+ *
+ * @par Remarks
+ * After this call the handle a2 is invalid and must not be referenced.
+ * Opening a new area on the same device context after closing the
+ * previous one yields a fresh handle.
+ *
+ * @note Installed in g_tblDriver slot 0x14.  The public macro
+ *       GreCloseScreenChangeArea(a,b) expands to Gre32Entry4, so the
+ *       handler receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode);
+ *       a3 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_4 (GreDrvCloseScreenChangeArea)
+
+/*!
+ * @brief Dispatch for GreSetCurrentPosition - set the current (X,Y)
+ *        position of the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a POINTL structure containing the
+ *                        new current position.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetCurrentPosition.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Position updated.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetCurrentPosition (INCL_GRE_LINES, NGre 0x00004018):
+ * "GreSetCurrentPosition sets the current (X,Y) position of the
+ * device context.  If the position lies outside the device, the
+ * position is updated but the graphics engine records a coordinate
+ * overflow."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_COORD_SPACE
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The new position is expressed in device coordinates unless the
+ * COM_TRANSFORM flag is set in fnCode, in which case the point is
+ * first transformed through the current model, viewing and
+ * window-to-viewport transforms.  A subsequent GreGetCurrentPosition
+ * returns the position last set by this function.
+ *
+ * @note Installed in g_tblDriver slot 0x18.  The public macro
+ *       GreSetCurrentPosition(a,b) expands to Gre32Entry4, so the
+ *       handler receives the GRE_DRV_4 stub shape (a1, a2, a3,
+ *       fnCode); a3 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_4 (GreDrvSetCurrentPosition)
+
+/*!
+ * @brief Dispatch for GreGetScreenBits - retrieve screen bits from a
+ *        device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags selecting what is captured and
+ *                        how the bits are packed.
+ * @param [in] a3         Count of pixels (or bytes, according to a2)
+ *                        to capture.
+ * @param [in] a4         First request parameter: either destination
+ *                        point or destination buffer address,
+ *                        according to a2.
+ * @param [in] a5         Second request parameter: additional
+ *                        argument required by some a2 combinations.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetScreenBits.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Requested bits captured.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreGetScreenBits (INCL_GRE_SCREEN, NGre 0x0000401D):
+ * "GreGetScreenBits retrieves screen bits from a device.  The exact
+ * parameters and return value depend on the option flags, which
+ * select the source rectangle and the destination format."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_DC_TYPE
+ * - PMERR_INV_FORMAT_CONTROL
+ *
+ * @par Remarks
+ * GreGetScreenBits is mandatory for display drivers; it is the
+ * primitive used by the Window Manager and the spooler to capture
+ * screen content.  Drivers that cannot service a particular a2
+ * combination must post PMERR_INV_FORMAT_CONTROL and return 0.
+ *
+ * @note Installed in g_tblDriver slot 0x1D.  The public macro
+ *       GreGetScreenBits(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives the GRE_DRV_7 stub shape (a1, a2, a3, a4,
+ *       a5, a6, fnCode); a6 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_7 (GreDrvGetScreenBits)
+
+/*!
+ * @brief Dispatch for GreSetScreenBits - write screen bits into a
+ *        device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags selecting the source format and
+ *                        how the bits are interpreted.
+ * @param [in] a3         Count of pixels (or bytes, according to a2)
+ *                        to write.
+ * @param [in] a4         First request parameter: either source point
+ *                        or source buffer address, according to a2.
+ * @param [in] a5         Second request parameter: additional
+ *                        argument required by some a2 combinations.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetScreenBits.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Requested bits written.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreSetScreenBits (INCL_GRE_SCREEN, NGre 0x0000401E):
+ * "GreSetScreenBits writes screen bits into a device.  The exact
+ * parameters depend on the option flags, which select the source
+ * format and the destination rectangle."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_NOT_SELECTED
+ * - PMERR_INCOMPAT_COLOR_FORMAT
+ * - PMERR_INV_DC_TYPE
+ * - PMERR_INV_IMAGE_DIMENSION
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_INV_RECT
+ *
+ * @par Remarks
+ * GreSetScreenBits is mandatory for display drivers.  A driver that
+ * cannot service a particular a2 combination must post
+ * PMERR_INV_FORMAT_CONTROL and return 0.  The bits written through
+ * this entry point are not affected by the current pattern, mix or
+ * clip attributes; the caller is responsible for any clipping that
+ * must be applied.
+ *
+ * @note Installed in g_tblDriver slot 0x1E.  The public macro
+ *       GreSetScreenBits(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvSetScreenBits)
+
+/*!
+ * @brief Dispatch for GreCharRect - output characters in a grid
+ *        rectangle.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a VioPresentationSpace describing
+ *                        the logical video buffer to be used as the
+ *                        source of character cells.
+ * @param [in] a3         Pointer to a grid rectangle reference that
+ *                        identifies the rectangle to be output.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCharRect.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Rectangle output.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreCharRect (INCL_AVIOP, NGre 0x0000403B):
+ * "GreCharRect outputs characters in a rectangle.  The characters
+ * are taken from the logical video buffer described by the
+ * presentation space and written into the device context at the
+ * cells selected by the grid rectangle reference."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is used by the AVIO (advanced video I/O) subsystem to
+ * copy rectangular blocks of character cells from a VIO presentation
+ * space to a PM device context.  The cell positions are expressed in
+ * grid coordinates, not in pels; the driver converts them using the
+ * current character cell metrics.
+ *
+ * @note Installed in g_tblDriver slot 0x3B.  The public macro
+ *       GreCharRect(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       a4 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_5 (GreDrvCharRect)
+
+/*!
+ * @brief Dispatch for GreCharStr - output a string of character cells
+ *        from a logical video buffer.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a VioPresentationSpace describing
+ *                        the logical video buffer to be used as the
+ *                        source of character cells.
+ * @param [in] a3         Pointer to a grid string reference that
+ *                        identifies the string to be output.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCharStr.
+ *
+ * @return ULONG result.
+ * @retval NO_ERROR  String output successfully.
+ * @retval non-zero  Error code.
+ *
+ * @par EDM2 Reference
+ * GreCharStr (INCL_AVIOP, NGre 0x0000403C):
+ * "GreCharStr outputs a string of character cells from the logical
+ * video buffer to the device context.  The characters are taken from
+ * the presentation space described by the grid string reference."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is used by the AVIO subsystem to copy a run of
+ * character cells from a VIO presentation space to a PM device
+ * context.  Cell positions are expressed in grid coordinates, not in
+ * pels; the driver converts them using the current character cell
+ * metrics.  The output continues until the string reference is
+ * exhausted or the destination boundary is reached.
+ *
+ * @note Installed in g_tblDriver slot 0x3C.  The public macro
+ *       GreCharStr(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       a4 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_5 (GreDrvCharStr)
+
+/*!
+ * @brief Dispatch for GreScrollRect - scroll a rectangle of character
+ *        cells in a logical video buffer.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a VioPresentationSpace describing
+ *                        the logical video buffer to be scrolled.
+ * @param [in] a3         Pointer to a scroll rectangle reference that
+ *                        selects the source and destination cells and
+ *                        the scroll direction.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreScrollRect.
+ *
+ * @return ULONG result.
+ * @retval NO_ERROR  Rectangle scrolled successfully.
+ * @retval CE_INVALID_PRESENTATION_SPACE  a2 is not a valid
+ *                        presentation space.
+ * @retval non-zero  Other error code.
+ *
+ * @par EDM2 Reference
+ * GreScrollRect (INCL_AVIOP, NGre 0x0000403D):
+ * "GreScrollRect scrolls a rectangle of character cells in the
+ * logical video buffer described by the presentation space.  The
+ * scroll rectangle reference selects the source and destination
+ * cells and the scroll direction."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - CE_INVALID_PRESENTATION_SPACE
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is used by the AVIO subsystem to scroll part of a VIO
+ * presentation space without rewriting every affected cell from the
+ * application.  Cell positions are expressed in grid coordinates,
+ * not in pels; the driver converts them using the current character
+ * cell metrics.  Cells left uncovered by the scroll are filled with
+ * the current background attribute.
+ *
+ * @note Installed in g_tblDriver slot 0x3D.  The public macro
+ *       GreScrollRect(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       a4 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_5 (GreDrvScrollRect)
+
+/*!
+ * @brief Dispatch for GreUpdateCursor - refresh the displayed cursor
+ *        image.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a VioPresentationSpace describing
+ *                        the logical video buffer whose cursor position
+ *                        is to be reflected.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreUpdateCursor.
+ *
+ * @return ULONG result.
+ * @retval NO_ERROR  Cursor updated successfully.
+ * @retval non-zero  Error code.
+ *
+ * @par EDM2 Reference
+ * GreUpdateCursor (INCL_AVIOP, NGre 0x0000403E):
+ * "GreUpdateCursor refreshes the cursor image displayed on the
+ * device.  It is used by the AVIO subsystem when the cursor position
+ * in the logical video buffer has changed."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function redraws the cursor at its current position after the
+ * logical video buffer has been modified; it does not change the
+ * cursor shape or position.  Drivers that maintain a hardware cursor
+ * may simply reprogram the cursor registers; drivers that emulate
+ * the cursor in software must save and restore the cells that the
+ * cursor overlaps.
+ *
+ * @note Installed in g_tblDriver slot 0x3E.  The public macro
+ *       GreUpdateCursor(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_4 (GreDrvUpdateCursor)
+
+/*!
+ * @brief Dispatch for GreClip1DPath - clip a one-dimensional path
+ *        against the DC region.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a PATH structure.
+ * @param [in] a3         Pointer to a PIPELINEINFO structure that
+ *                        describes the current rendering pipeline.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreClip1DPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path clipped.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreClip1DPath (INCL_GRE_PATHS, NGre 0x00004052):
+ * "GreClip1DPath clips a path that consists only of straight line
+ * segments against the DC region.  The result is written back into
+ * the same path structure."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ * - PMERR_PATH_UNKNOWN
+ *
+ * @par Remarks
+ * The function is a fast path for paths that contain only line
+ * segments; it is used by the area and path simulations when the
+ * driver has not hooked the full path functions.  The PIPELINEINFO
+ * selects whether the path represents an area boundary or a line
+ * path and which clipping rules apply.
+ *
+ * @note Installed in g_tblDriver slot 0x52.  The public macro
+ *       GreClip1DPath(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       a4 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_5 (GreDrvClip1DPath)
+
+/*!
+ * @brief Dispatch for GreDrawRawPath - draw a path supplied in its raw
+ *        form.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a PATH structure that has not yet
+ *                        been converted into device-space curves.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDrawRawPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path drawn.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDrawRawPath (INCL_GRE_PATHS, NGre 0x00004053):
+ * "GreDrawRawPath draws a path in its raw form.  The path may still
+ * contain curves; the presentation driver is responsible for cooking
+ * the path before rendering it, unless the engine has already cooked
+ * it through GreCookWholePath or GreCookPathCurves."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ * - PMERR_PATH_UNKNOWN
+ *
+ * @par Remarks
+ * A raw path is the exact sequence of primitives as issued by the
+ * application.  Drivers that implement path rendering in hardware
+ * may consume the raw form directly; drivers that work in device
+ * space use GreDrawCookedPath instead.  Drawing a raw path updates
+ * the current position to the last point of the path.
+ *
+ * @note Installed in g_tblDriver slot 0x53.  The public macro
+ *       GreDrawRawPath(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_4 (GreDrvDrawRawPath)
+
+/*!
+ * @brief Dispatch for GreDrawCookedPath - draw a path that has already
+ *        been converted into device-space lines and curves.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a PATH structure that has been
+ *                        cooked by GreCookWholePath or
+ *                        GreCookPathCurves.
+ * @param [in] a3         Pointer to a CURVE structure that describes
+ *                        the cooked curve segments, or NULL if the
+ *                        path contains lines only.
+ * @param [in] a4         Number of curve segments, or 0 if a3 is
+ *                        NULL.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDrawCookedPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path drawn.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDrawCookedPath (INCL_GRE_PATHS, NGre 0x00004054):
+ * "GreDrawCookedPath draws a path that has already been converted
+ * into device-space lines and curves.  The presentation driver can
+ * render the cooked form directly without repeating the cooking
+ * step."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ * - PMERR_PATH_UNKNOWN
+ *
+ * @par Remarks
+ * Cooking a path applies the current model, viewing and
+ * window-to-viewport transforms and flattens curves into line
+ * segments.  The cooked form is therefore reusable across redraws as
+ * long as the transforms do not change.  Drawing a cooked path
+ * updates the current position to the last point of the path.
+ *
+ * @note Installed in g_tblDriver slot 0x54.  The public macro
+ *       GreDrawCookedPath(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvDrawCookedPath)
+
+/*!
+ * @brief Dispatch for GrePathToRegion - convert a path into a region.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Path identifier.  Must be 1 (the current
+ *                        path) for the function to succeed.
+ * @param [in] a3         Conversion mode flag selecting how the path
+ *                        is interpreted (boundary fill rule,
+ *                        winding vs. alternate).
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGrePathToRegion.
+ *
+ * @return HRGN handle of the newly created region, or RGN_ERROR on
+ *         failure.
+ * @retval non-zero   Handle of the region built from the path.
+ * @retval RGN_ERROR  Error.
+ *
+ * @par EDM2 Reference
+ * GrePathToRegion (INCL_GRE_PATHS, NGre 0x00004057):
+ * "GrePathToRegion converts the current path into a region.  The
+ * current path is consumed by the conversion and must be re-created
+ * if it is still needed."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ * - PMERR_PATH_UNKNOWN
+ *
+ * @par Remarks
+ * The resulting region contains the area enclosed by the path; it
+ * can subsequently be selected as a clip region or combined with
+ * other regions.  The path is destroyed as a side effect.  Drivers
+ * that do not implement path rendering natively can return the
+ * engine-simulated form by chaining to the default entry.
+ *
+ * @note Installed in g_tblDriver slot 0x57.  The public macro
+ *       GrePathToRegion(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       a4 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_5 (GreDrvPathToRegion)
+
+/*!
+ * @brief Dispatch for GreConvertPath - convert a path between
+ *        coordinate spaces.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a PATH structure to convert.
+ * @param [in] a3         Source coordinate space (CVTC_* constant).
+ * @param [in] a4         Destination coordinate space (CVTC_*
+ *                        constant).
+ * @param [in] a5         Pointer to a CURVE structure that receives
+ *                        the converted curve segments, or NULL when
+ *                        the path contains lines only.
+ * @param [in] a6         Number of curve segments available at a5, or
+ *                        0 if a5 is NULL.
+ * @param [in] a7         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreConvertPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path converted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreConvertPath (INCL_GRE_XFORMS, NGre 0x00004097):
+ * "GreConvertPath converts a path from one coordinate space to
+ * another.  The source and destination spaces are identified by the
+ * CVTC_* constants used by GreConvert.  Curves are converted in
+ * place; line vertices are converted through the same accumulated
+ * transform."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_COORD_SPACE
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ * - PMERR_PATH_UNKNOWN
+ *
+ * @par Remarks
+ * The transform between a3 and a4 is built from the DC's current
+ * model, viewing, window-to-viewport and device transforms using the
+ * same composition rules as GreConvert.  Converting a path does not
+ * change the current position and does not modify the DC's
+ * transforms.
+ *
+ * @note Installed in g_tblDriver slot 0x97.  The public macro
+ *       GreConvertPath(a,b,c,d,e,f) expands to Gre32Entry8, so the
+ *       handler receives the GRE_DRV_8 stub shape (a1, a2, a3, a4,
+ *       a5, a6, a7, fnCode); a7 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_8 (GreDrvConvertPath)
+
+/*!
+ * @brief Dispatch for GreDeviceGetAttributes - query presentation
+ *        driver attributes.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Primitive type whose attributes are queried
+ *                        (lPrimType).
+ * @param [in] a3         Attribute selector (lAttribute).
+ * @param [in] a4         Pointer to a BUNDLE structure that receives
+ *                        the current attribute value.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceGetAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attribute copied into a4.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceGetAttributes (INCL_GRE_DEVMISC1, NGre 0x0000609D):
+ * "GreDeviceGetAttributes copies the current value of a single
+ * presentation driver attribute into the bundle pointed to by the
+ * caller.  The attribute is selected by lPrimType and lAttribute,
+ * which follow the same encoding as GreSetAttributes."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreSetAttributes.  It is used by GpiQueryAttrs to
+ * return attribute values to the application in the same encoding
+ * that GreSetAttributes accepts.  A driver that does not cache an
+ * attribute value itself must chain to the default entry, which
+ * reads the value from the graphics engine's simulation state.
+ *
+ * @note Installed in g_tblDriver slot 0x9D.  The public macro
+ *       GreDeviceGetAttributes(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives the GRE_DRV_6 stub shape (a1, a2, a3,
+ *       a4, a5, fnCode); a5 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvDeviceGetAttributes)
+
+/*!
+ * @brief Dispatch for GreDeviceSetAVIOFont2 - install an AVIO font.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a FATTRS structure describing the
+ *                        logical font to install.
+ * @param [in] a3         Pointer to a FOCAFONT structure that receives
+ *                        the realized font data.
+ * @param [in] a4         Locale identifier (LCID) selecting the code
+ *                        page context in which the font is installed.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceSetAVIOFont2.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Font installed.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceSetAVIOFont2 (INCL_GRE_DEVMISC1, NGre 0x0000409E):
+ * "GreDeviceSetAVIOFont2 installs an AVIO font in the device
+ * context.  The font is selected by the FATTRS structure; the
+ * realized form is returned through the FOCAFONT structure so that
+ * the caller can reuse it without re-resolving the font for every
+ * character."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_FONT_FILE_NOT_LOADED
+ * - PMERR_FONT_NOT_LOADED
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_INV_FONT_FILE_DATA
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreDeviceSetAVIOFont2 differs from GreDeviceSetAVIOFont in that the
+ * realized font data is returned to the caller rather than cached
+ * only inside the driver; the caller is expected to pass the
+ * realized form back on subsequent character output calls.  The
+ * function is used by the AVIO subsystem together with GreCharRect,
+ * GreCharStr and GreScrollRect.
+ *
+ * @note Installed in g_tblDriver slot 0x9E.  The public macro
+ *       GreDeviceSetAVIOFont2(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives the GRE_DRV_6 stub shape (a1, a2, a3,
+ *       a4, a5, fnCode); a5 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvDeviceSetAVIOFont2)
+
+/*!
+ * @brief Dispatch for GreGetPairKerningTable - retrieve the pair
+ *        kerning table for a font.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Code point (lCode) whose kerning pairs are to
+ *                        be retrieved.
+ * @param [in] a3         Pointer to a KERNINGPAIRS structure that
+ *                        receives the kerning pairs, or NULL to query
+ *                        the required buffer size.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetPairKerningTable.
+ *
+ * @return ULONG result.
+ * @retval >0   Number of kerning pairs written (or required).
+ * @retval 0    No kerning pairs available for a2.
+ *
+ * @par EDM2 Reference
+ * GreGetPairKerningTable (INCL_GRE_DEVMISC1, NGre 0x000040A0):
+ * "GreGetPairKerningTable returns the kerning pairs associated with
+ * the code point lCode.  When the caller passes a NULL destination,
+ * the function returns the number of pairs that would be written."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers; it is used
+ * by GpiQueryFonts to report kerning information to the application.
+ * A NULL a3 is the standard two-call idiom: first call to learn the
+ * pair count, second call to fetch the pairs.
+ *
+ * @note Installed in g_tblDriver slot 0xA0.  The public macro
+ *       GreGetPairKerningTable(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvGetPairKerningTable)
+
+/*!
+ * @brief Dispatch for GreDeviceSetAVIOFont - install an AVIO font
+ *        without returning the realized form.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a FOCAFONT structure that selects
+ *                        the font to install.
+ * @param [in] a3         Locale identifier (LCID) selecting the code
+ *                        page context in which the font is installed.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceSetAVIOFont.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Font installed.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceSetAVIOFont (INCL_GRE_DEVMISC1, NGre 0x000040A1):
+ * "GreDeviceSetAVIOFont installs an AVIO font in the device context
+ * from a realized FOCAFONT structure.  Unlike
+ * GreDeviceSetAVIOFont2, the function does not return realized font
+ * data to the caller; the font is cached only inside the driver."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_FONT_FILE_NOT_LOADED
+ * - PMERR_FONT_NOT_LOADED
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_INV_FONT_FILE_DATA
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The caller must already hold a realized FOCAFONT obtained through
+ * an earlier GreRealizeFont or GreDeviceSetAVIOFont2 call.  This
+ * entry point is used by the AVIO subsystem when the realized data
+ * is already cached on the caller side; GreDeviceSetAVIOFont2 is
+ * used otherwise.
+ *
+ * @note Installed in g_tblDriver slot 0xA1.  The public macro
+ *       GreDeviceSetAVIOFont(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvDeviceSetAVIOFont)
+
+/*!
+ * @brief Dispatch for GreDeviceSetAttributes - set one or more
+ *        presentation driver attributes.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Primitive type whose attributes are set
+ *                        (lPrimType).
+ * @param [in] a3         Attribute selector (lAttribute).
+ * @param [in] a4         Attribute value mask (flAttrsMask), used to
+ *                        distinguish "leave alone" from "set to zero".
+ * @param [in] a5         Pointer to a BUNDLE structure holding the
+ *                        new attribute values.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceSetAttributes.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Attributes accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceSetAttributes (INCL_GRE_DEVMISC1, NGre 0x000060A2):
+ * "GreDeviceSetAttributes updates one or more presentation driver
+ * attributes.  The attribute set is selected by lPrimType and
+ * lAttribute; the flAttrsMask identifies which fields within the
+ * bundle are valid."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is the
+ * primary entry point used by GpiSetAttrs and is paired with
+ * GreDeviceGetAttributes.  Drivers that cannot accept an attribute
+ * value must post PMERR_UNSUPPORTED_ATTR_VALUE and leave the
+ * existing value untouched; partial acceptance is not permitted.
+ *
+ * @note Installed in g_tblDriver slot 0xA2.  The public macro
+ *       GreDeviceSetAttributes(a,b,c,d,e) expands to Gre32Entry7, so
+ *       the handler receives the GRE_DRV_7 stub shape (a1, a2, a3,
+ *       a4, a5, a6, fnCode); a6 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_7 (GreDrvDeviceSetAttributes)
+
+/*!
+ * @brief Dispatch for GreDeviceSetGlobalAttribute - set a global
+ *        presentation driver attribute.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Attribute selector (lAttribute).
+ * @param [in] a3         Attribute value mask (flAttrsMask).
+ * @param [in] a4         New attribute value.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceSetGlobalAttribute.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Attribute accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceSetGlobalAttribute (INCL_GRE_DEVMISC1, NGre 0x000060A3):
+ * "GreDeviceSetGlobalAttribute updates a presentation driver
+ * attribute that is global to the device rather than specific to a
+ * single primitive type.  Global attributes include settings such as
+ * the DC's background mix, the pick aperture and the correlation
+ * mode."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiSetGlobalAttrs and by the graphics engine itself when
+ * a global attribute has to be propagated to the driver.  Attributes
+ * not supported by a particular driver must be rejected as a whole,
+ * not partially applied.
+ *
+ * @note Installed in g_tblDriver slot 0xA3.  The public macro
+ *       GreDeviceSetGlobalAttribute(a,b,c,d) expands to Gre32Entry6,
+ *       so the handler receives the GRE_DRV_6 stub shape (a1, a2,
+ *       a3, a4, a5, fnCode); a5 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvDeviceSetGlobalAttribute)
+
+/*!
+ * @brief Dispatch for GreNotifyTransformChange - notify the driver
+ *        that one or more coordinate transforms have changed.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags identifying which transforms
+ *                        changed (model, viewing, window-to-viewport,
+ *                        device).
+ * @param [in] a3         Pointer to a NOTIFYTRANSFORMDATA structure
+ *                        that carries the new transform values, or
+ *                        NULL to indicate that the driver should
+ *                        query them itself.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreNotifyTransformChange.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Driver updated.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreNotifyTransformChange (INCL_GRE_DEVMISC2, NGre 0x000040A5):
+ * "GreNotifyTransformChange informs the presentation driver that the
+ * current model, viewing, window-to-viewport or device transforms
+ * have been modified.  The driver may cache the new transform to
+ * avoid re-querying it on every primitive."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_COORD_SPACE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  The
+ * graphics engine calls it after GpiSetModelTransform,
+ * GpiSetPageViewport, GpiSetViewingTransformMatrix and similar
+ * transform-changing functions.  A driver that caches transforms
+ * must refresh its cache; a driver that reads the transforms
+ * directly on demand may return TRUE immediately.
+ *
+ * @note Installed in g_tblDriver slot 0xA5.  The public macro
+ *       GreNotifyTransformChange(a,b,c) expands to Gre32Entry5, so
+ *       the handler receives the GRE_DRV_5 stub shape (a1, a2, a3,
+ *       a4, fnCode); a4 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_5 (GreDrvNotifyTransformChange)
+
+/*!
+ * @brief Dispatch for GreRealizeFont - realize a logical font in the
+ *        presentation driver.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags (lOptions) selecting how the
+ *                        realization is performed.
+ * @param [in] a3         Pointer to a FATTRS structure describing the
+ *                        logical font to realize.
+ * @param [in] a4         Pointer to a FOCAFONT structure that receives
+ *                        the realized font data.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreRealizeFont.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Font realized.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreRealizeFont (INCL_GRE_DEVMISC2, NGre 0x000040A6):
+ * "GreRealizeFont realizes a logical font in the presentation
+ * driver.  The realized font data is returned through the FOCAFONT
+ * structure and can be selected by a subsequent
+ * GreDeviceSetAVIOFont or GreSetAttributes call."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_COORD_SPACE
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiCreateLogFont and is the font counterpart of the
+ * attribute realization performed by GreDeviceSetAttributes.
+ * Realization binds a logical font to a specific device font; the
+ * realized FOCAFONT is portable across DCs opened on the same
+ * driver but not across drivers.
+ *
+ * @note Installed in g_tblDriver slot 0xA6.  The public macro
+ *       GreRealizeFont(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvRealizeFont)
+
+/*!
+ * @brief Dispatch for GreErasePS - erase the presentation space.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreErasePS.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Presentation space erased.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreErasePS (INCL_GRE_DEVMISC2, NGre 0x000040A7):
+ * "GreErasePS erases the presentation space using the current
+ * background color and mix.  The whole device rectangle is erased,
+ * subject to the current clip region."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiErase and also by the engine when a memory DC is
+ * opened or reset.  The function must respect the current clip
+ * region and the current background mix; it must not modify the
+ * current position, the path state or any attributes.
+ *
+ * @note Installed in g_tblDriver slot 0xA7.  The public macro
+ *       GreErasePS(a) expands to Gre32Entry3, so the handler receives
+ *       the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvErasePS)
+
+/*!
+ * @brief Dispatch for GreSetStyleRatio - set the geometric line style
+ *        ratio.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a data block carrying the new
+ *                        style ratio (two FIXED values: pattern and
+ *                        gap lengths relative to the line width).
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetStyleRatio.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Style ratio accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetStyleRatio (INCL_GRE_DEVMISC2, NGre 0x000040A8):
+ * "GreSetStyleRatio informs the presentation driver of the current
+ * geometric line style ratio.  The ratio determines the lengths of
+ * the dash and gap segments of geometric line styles as multiples of
+ * the line width."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiSetStyleRatio whenever the application changes the
+ * geometric line style ratio.  Drivers that implement geometric
+ * lines in hardware may cache the ratio; drivers that render lines
+ * in software may read the ratio on demand.  The function must not
+ * affect any other attribute.
+ *
+ * @note Installed in g_tblDriver slot 0xA8.  The public macro
+ *       GreSetStyleRatio(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3 is
+ *       the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvSetStyleRatio)
+
+/*!
+ * @brief Dispatch for GreDeviceQueryFontAttributes - retrieve the
+ *        FONTMETRICS of a device font.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Font identifier (lCode) selecting the font
+ *                        whose metrics are requested.
+ * @param [in] a3         Pointer to a FONTMETRICS structure that
+ *                        receives the font metrics.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceQueryFontAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Metrics copied into a3.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceQueryFontAttributes (INCL_GRE_DEVMISC2, NGre 0x000040A9):
+ * "GreDeviceQueryFontAttributes fills the FONTMETRICS structure
+ * pointed to by the caller with the metrics of the device font
+ * selected by lCode."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * used by GpiQueryFontMetrics and by the font-matching code inside
+ * the graphics engine.  The FONTMETRICS structure must be filled
+ * completely; fields that do not apply to the device are set to
+ * zero rather than left untouched.
+ *
+ * @note Installed in g_tblDriver slot 0xA9.  The public macro
+ *       GreDeviceQueryFontAttributes(a,b,c) expands to Gre32Entry5,
+ *       so the handler receives the GRE_DRV_5 stub shape (a1, a2,
+ *       a3, a4, fnCode); a4 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_5 (GreDrvDeviceQueryFontAttributes)
+
+/*!
+ * @brief Dispatch for GreDeviceQueryFonts - enumerate the device
+ *        fonts supported by the presentation driver.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Option flags (lOptions) selecting the
+ *                        subset of fonts to enumerate.
+ * @param [in]  a3        Pointer to a face-name string, or NULL to
+ *                        enumerate fonts of all faces.
+ * @param [out] a4        Pointer to an array of FONTMETRICS that
+ *                        receives the fonts, or NULL to query the
+ *                        required buffer size.
+ * @param [in]  a5        Number of FONTMETRICS elements available in
+ *                        a4, or 0 when a4 is NULL.
+ * @param [out] a6        Pointer to a LONG that receives the number
+ *                        of fonts matched (or required).
+ * @param [in]  a7        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceQueryFonts.
+ *
+ * @return LONG result.
+ * @retval >0  Number of fonts returned (or required).
+ * @retval 0   No fonts match the selection.
+ *
+ * @par EDM2 Reference
+ * GreDeviceQueryFonts (INCL_GRE_DEVMISC2, NGre 0x000040AA):
+ * "GreDeviceQueryFonts returns the metrics of the device fonts that
+ * match the selection criteria.  The caller passes a face-name
+ * string to restrict the enumeration, or NULL to enumerate all
+ * fonts.  When a4 is NULL the function returns the number of fonts
+ * that would be written."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_COORD_SPACE
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * used by GpiQueryFonts and is the primary enumeration path for the
+ * application-visible font list.  The two-call idiom (a4 NULL first,
+ * then a4 non-NULL) is standard; a6 receives the same count in both
+ * calls.
+ *
+ * @note Installed in g_tblDriver slot 0xAA.  The public macro
+ *       GreDeviceQueryFonts(a,b,c,d,e,f) expands to Gre32Entry8, so
+ *       the handler receives the GRE_DRV_8 stub shape (a1, a2, a3,
+ *       a4, a5, a6, a7, fnCode); a7 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_DRV_8 (GreDrvDeviceQueryFonts)
+
+/*!
+ * @brief Dispatch for GreDeviceInvalidateVisRegion - mark the
+ *        DC's visible region as invalid.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags (lMode) selecting which part of
+ *                        the visible region is invalidated.
+ * @param [in] a3         Pointer to a DC_BLOCK structure describing
+ *                        the visible region state, or NULL to
+ *                        invalidate the whole visible region.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceInvalidateVisRegion.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Visible region invalidated.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceInvalidateVisRegion (INCL_GRE_DEVMISC2,
+ * NGre 0x000040AB):
+ * "GreDeviceInvalidateVisRegion informs the presentation driver
+ * that the visible region of the device context has changed and must
+ * be re-read.  The DC_BLOCK structure carries the new state so that
+ * the driver can avoid a full re-query."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is the notification counterpart of
+ * GreSetupDC and is called by the Window Manager when the visible
+ * region of the window changes without a full setup call.  A driver
+ * that caches the visible region must discard its cache; a driver
+ * that reads the region on demand may return TRUE immediately.
+ *
+ * @note Installed in g_tblDriver slot 0xAB.  The public macro
+ *       GreDeviceInvalidateVisRegion(a,b,c) expands to Gre32Entry5,
+ *       so the handler receives the GRE_DRV_5 stub shape (a1, a2,
+ *       a3, a4, fnCode); a4 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_5 (GreDrvDeviceInvalidateVisRegion)
+
+/*!
+ * @brief Dispatch for GreGetPickWindow - retrieve the current pick
+ *        aperture rectangle.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to a RECTL that receives the current
+ *                        pick aperture rectangle.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetPickWindow.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Rectangle copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetPickWindow (INCL_GRE_PICK, NGre 0x000040AC):
+ * "GreGetPickWindow copies the current pick aperture rectangle into
+ * the buffer pointed to by the caller.  The pick aperture is
+ * expressed in device coordinates."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiQueryPickAperturePosition and by the engine's
+ * correlation code.  The rectangle returned must match the value
+ * last stored by GreSetPickWindow.
+ *
+ * @note Installed in g_tblDriver slot 0xAC.  The public macro
+ *       GreGetPickWindow(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvGetPickWindow)
+
+/*!
+ * @brief Dispatch for GreSetPickWindow - set the pick aperture
+ *        rectangle.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a RECTL that holds the new pick
+ *                        aperture rectangle, in device coordinates.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetPickWindow.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Rectangle accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetPickWindow (INCL_GRE_PICK, NGre 0x000040AD):
+ * "GreSetPickWindow replaces the current pick aperture rectangle
+ * with the one supplied by the caller.  The rectangle is expressed
+ * in device coordinates and is used by the correlation logic of all
+ * subsequent primitive calls."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_COORD_SPACE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiSetPickAperturePosition and paired with
+ * GreGetPickWindow.  A rectangle with zero width or zero height
+ * disables correlation; the driver must still accept it and return
+ * TRUE.
+ *
+ * @note Installed in g_tblDriver slot 0xAD.  The public macro
+ *       GreSetPickWindow(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvSetPickWindow)
+
+/*!
+ * @brief Dispatch for GreResetBounds - reset the bounding-box
+ *        accumulator.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reset mode (lMode) selecting whether the
+ *                        bounds are cleared, primed with the current
+ *                        position, or preserved for accumulation.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreResetBounds.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Bounds reset.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreResetBounds (INCL_GRE_DEVMISC3, NGre 0x000040AE):
+ * "GreResetBounds resets the bounding-box accumulator of the device
+ * context.  Subsequent primitive calls contribute their extents to
+ * the accumulator until it is reset again or read by
+ * GreGetBoundsData."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiResetBoundaryData and is the entry point of the
+ * boundary-data accumulation protocol that ends with
+ * GreAccumulateBounds and GreGetBoundsData.
+ *
+ * @note Installed in g_tblDriver slot 0xAE.  The public macro
+ *       GreResetBounds(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvResetBounds)
+
+/*!
+ * @brief Dispatch for GreGetBoundsData - retrieve the accumulated
+ *        bounding data.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Option flags (lOptions) selecting which
+ *                        parts of the bounds data are returned.
+ * @param [out] a3        Pointer to a RECTL that receives the
+ *                        accumulated bounding rectangle, or NULL to
+ *                        skip the rectangle output.
+ * @param [in]  a4        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetBoundsData.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Data copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetBoundsData (INCL_GRE_DEVMISC3, NGre 0x000040AF):
+ * "GreGetBoundsData returns the accumulated bounding data of the
+ * device context.  The data reflects all primitive calls made since
+ * the accumulator was last reset by GreResetBounds."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiQueryBoundaryData and is the read side of the
+ * boundary-data accumulation protocol.  The rectangle returned is
+ * the smallest rectangle that encloses all primitives drawn since
+ * the accumulator was reset; when nothing has been drawn, the
+ * rectangle is empty (left equals right, bottom equals top).
+ *
+ * @note Installed in g_tblDriver slot 0xAF.  The public macro
+ *       GreGetBoundsData(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvGetBoundsData)
+
+/*!
+ * @brief Dispatch for GreAccumulateBounds - add a rectangle to the
+ *        bounding-box accumulator.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a RECTL whose extents are to be
+ *                        merged into the accumulator.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreAccumulateBounds.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Rectangle merged.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreAccumulateBounds (INCL_GRE_DEVMISC3, NGre 0x000040B0):
+ * "GreAccumulateBounds merges the extents of the supplied rectangle
+ * into the device context's bounding-box accumulator.  The
+ * accumulator is read by GreGetBoundsData and reset by
+ * GreResetBounds."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called both by the engine when simulating primitives that the
+ * driver does not implement natively and by GpiAccumulateBounds for
+ * application-driven accumulation.  The rectangle is expressed in
+ * device coordinates and may be merged in any order; overlapping and
+ * disjoint rectangles are both valid.
+ *
+ * @note Installed in g_tblDriver slot 0xB0.  The public macro
+ *       GreAccumulateBounds(a,b) expands to Gre32Entry4, so the
+ *       handler receives the GRE_DRV_4 stub shape (a1, a2, a3,
+ *       fnCode); a3 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_4 (GreDrvAccumulateBounds)
+
+/*!
+ * @brief Dispatch for GreGetExtraError - retrieve the driver-specific
+ *        error value.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetExtraError.
+ *
+ * @return Driver-specific error value as FIXED.
+ * @retval any  Last value stored by GreSetExtraError.
+ *
+ * @par EDM2 Reference
+ * GreGetExtraError (INCL_GRE_DEVMISC3, NGre 0x000040B1):
+ * "GreGetExtraError returns the driver-specific error value last
+ * stored by GreSetExtraError.  The value is opaque to the graphics
+ * engine and is used by the presentation driver to report
+ * additional diagnostic information to the application through
+ * WinGetLastError."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * The function does not report errors of its own; it returns the
+ * value most recently stored through GreSetExtraError, or 0 when
+ * none has been stored.
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by WinGetLastError when the application asks for the
+ * extra-error value.  The value is per-DC; two device contexts may
+ * hold different extra-error values at the same time.
+ *
+ * @note Installed in g_tblDriver slot 0xB1.  The public macro
+ *       GreGetExtraError(a) expands to Gre32Entry3, so the handler
+ *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is
+ *       the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvGetExtraError)
+
+/*!
+ * @brief Dispatch for GreSetExtraError - store the driver-specific
+ *        error value.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Driver-specific error value (FIXED).
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetExtraError.
+ *
+ * @return Nothing (VOID).
+ *
+ * @par EDM2 Reference
+ * GreSetExtraError (INCL_GRE_DEVMISC3, NGre 0x000040B2):
+ * "GreSetExtraError stores a driver-specific error value in the
+ * device context.  The value is later returned by
+ * GreGetExtraError and reported to the application through
+ * WinGetLastError."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * The function does not report errors of its own; it always stores
+ * the supplied value.  The driver-specific error value is
+ * meaningful only when an accompanying PMERR_* code has already
+ * been posted through WinSetErrorInfo.
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * the write side of the extra-error protocol and is used by the
+ * driver to communicate fine-grained diagnostics that cannot be
+ * expressed in the standard PMERR_* space.  The value is per-DC and
+ * persists until the next GreSetExtraError or until the device
+ * context is closed.
+ *
+ * @note Installed in g_tblDriver slot 0xB2.  The public macro
+ *       GreSetExtraError(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.  The handler returns VOID, which is the only stub
+ *       shape in the driver table whose declared return type is not
+ *       a code.
+ */
 GRE_DRV_4 (GreDrvSetExtraError)
+
+/*!
+ * @brief Dispatch for GreGetCodePage - retrieve the current code page
+ *        of the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetCodePage.
+ *
+ * @return Current code page number, or 0 on error.
+ * @retval non-zero  Code page in effect for the device context.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreGetCodePage (INCL_GRE_DEVMISC3, NGre 0x000040B3):
+ * "GreGetCodePage returns the code page currently in effect for the
+ * device context.  The code page determines how character codes in
+ * string primitives are mapped to glyphs."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreSetCodePage.  The value returned is the one
+ * last set by GreSetCodePage on this device context or, if none was
+ * set, the code page inherited from the process that opened the
+ * device context.
+ *
+ * @note Installed in g_tblDriver slot 0xB3.  The public macro
+ *       GreGetCodePage(a) expands to Gre32Entry3, so the handler
+ *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvGetCodePage)
+
+/*!
+ * @brief Dispatch for GreSetCodePage - set the code page of the
+ *        device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         New code page number.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetCodePage.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Code page accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetCodePage (INCL_GRE_DEVMISC3, NGre 0x000040B4):
+ * "GreSetCodePage sets the code page used by the device context for
+ * character mapping.  The code page must be one of those supported
+ * by the presentation driver; unsupported code pages are rejected
+ * with PMERR_INV_CODEPAGE."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_CODEPAGE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiSetCp and by the engine when a code page change
+ * propagates from the process to the device context.  A driver that
+ * cannot honor the requested code page must reject the call as a
+ * whole; partial acceptance is not permitted.
+ *
+ * @note Installed in g_tblDriver slot 0xB4.  The public macro
+ *       GreSetCodePage(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvSetCodePage)
+
+/*!
+ * @brief Dispatch for GreLockDevice - lock the device for exclusive
+ *        access by the calling thread.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreLockDevice.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Device locked.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreLockDevice (INCL_GRE_DEVMISC3, NGre 0x000040B5):
+ * "GreLockDevice acquires exclusive access to the device for the
+ * calling thread.  The lock is released by GreUnlockDevice.  Nested
+ * locking by the same thread is permitted."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * used by the engine when a sequence of driver calls must be
+ * performed atomically, for example while a hardware cursor is being
+ * moved.  A driver that serializes all entry points through a
+ * single mutex may implement both GreLockDevice and
+ * GreUnlockDevice as trivial TRUE returns.
+ *
+ * @note Installed in g_tblDriver slot 0xB5.  The public macro
+ *       GreLockDevice(a) expands to Gre32Entry3, so the handler
+ *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is
+ *       the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvLockDevice)
+
+/*!
+ * @brief Dispatch for GreUnlockDevice - release exclusive access to
+ *        the device.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreUnlockDevice.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Lock released.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreUnlockDevice (INCL_GRE_DEVMISC3, NGre 0x000040B6):
+ * "GreUnlockDevice releases exclusive access to the device acquired
+ * by GreLockDevice.  The number of GreUnlockDevice calls must match
+ * the number of GreLockDevice calls."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreLockDevice.  The lock is reference-counted; each
+ * GreLockDevice must be matched by exactly one GreUnlockDevice, and
+ * the device is fully unlocked when the count reaches zero.
+ *
+ * @note Installed in g_tblDriver slot 0xB6.  The public macro
+ *       GreUnlockDevice(a) expands to Gre32Entry3, so the handler
+ *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvUnlockDevice)
+
+/*!
+ * @brief Dispatch for GreDeath - notify the driver that the device is
+ *        about to go offline.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Device marked as dying.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeath (INCL_GRE_DEVMISC3, NGre 0x000040B7):
+ * "GreDeath informs the presentation driver that the device is
+ * about to be removed from the system, for example because the
+ * underlying hardware is being shut down or the user is logging
+ * off.  The driver must release any hardware resources it holds and
+ * must not issue further hardware access until GreResurrection is
+ * called."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is the
+ * first half of the device suspend/resume protocol; the second half
+ * is GreResurrection.  A driver that receives GreDeath while it is
+ * in the middle of a drawing operation must complete that operation
+ * before marking itself offline.
+ *
+ * @note Installed in g_tblDriver slot 0xB7.  The public macro
+ *       GreDeath(a) expands to Gre32Entry3, so the handler receives
+ *       the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvDeath)
+
+/*!
+ * @brief Dispatch for GreResurrection - notify the driver that the
+ *        device is available again.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Resume flags selecting which parts of the
+ *                        device state are restored by the caller and
+ *                        which must be re-established by the driver.
+ * @param [in] a3         Pointer to a data block carrying the saved
+ *                        device state, or NULL when the driver is
+ *                        expected to reinitialize from its own
+ *                        persistent state.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreResurrection.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Device resumed.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreResurrection (INCL_GRE_DEVMISC3, NGre 0x000040B8):
+ * "GreResurrection informs the presentation driver that the device
+ * that was previously taken offline by GreDeath is available again.
+ * The driver must restore its hardware state and must accept new
+ * drawing calls.  The resume flags indicate which parts of the
+ * device state the engine has already restored."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * second half of the device suspend/resume protocol started by
+ * GreDeath.  A driver that failed to release its hardware resources
+ * during GreDeath must release them here before reinitializing.  The
+ * call is the first driver entry point invoked after the device
+ * becomes available again; all subsequent drawing calls are handled
+ * normally.
+ *
+ * @note Installed in g_tblDriver slot 0xB8.  The public macro
+ *       GreResurrection(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       a4 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_5 (GreDrvResurrection)
+
+/*!
+ * @brief Dispatch for GreGetDCOrigin - retrieve the device context
+ *        origin.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to a POINTL that receives the DC
+ *                        origin, in screen coordinates.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetDCOrigin.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Origin copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetDCOrigin (INCL_GRE_DEVMISC3, NGre 0x000040BA):
+ * "GreGetDCOrigin returns the origin of the device context in screen
+ * coordinates.  The DC origin is the screen position of the
+ * device-space point (0,0)."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreDeviceSetDCOrigin.  The value returned matches
+ * the origin last stored by GreDeviceSetDCOrigin or, when none was
+ * stored, the origin established by the most recent GreSetupDC.
+ *
+ * @note Installed in g_tblDriver slot 0xBA.  The public macro
+ *       GreGetDCOrigin(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvGetDCOrigin)
+
+/*!
+ * @brief Dispatch for GreGetLineOrigin - retrieve the current line
+ *        origin of the device context.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to a POINTL that receives the line
+ *                        origin, in device coordinates.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetLineOrigin.
+ *
+ * @return LONG result.
+ * @retval non-zero  Origin copied into a2.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreGetLineOrigin (INCL_GRE_DEVMISC3, NGre 0x000040BC):
+ * "GreGetLineOrigin returns the line origin used by the geometric
+ * line rendering of the device context.  The line origin anchors
+ * the dash pattern of geometric line styles."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreSetLineOrigin.  The line origin is expressed in
+ * device coordinates and is used together with the line style ratio
+ * to determine where the dash pattern starts on each geometric line.
+ *
+ * @note Installed in g_tblDriver slot 0xBC.  The public macro
+ *       GreGetLineOrigin(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvGetLineOrigin)
+
+/*!
+ * @brief Dispatch for GreSetLineOrigin - set the line origin of the
+ *        device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a POINTL holding the new line
+ *                        origin, in device coordinates.
+ * @param [in] a3         Line origin mode (lStyle) selecting whether
+ *                        the origin is fixed at a2 or moves with the
+ *                        current position.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetLineOrigin.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Line origin accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetLineOrigin (INCL_GRE_DEVMISC3, NGre 0x000040BD):
+ * "GreSetLineOrigin sets the line origin used by the geometric line
+ * rendering of the device context.  The line origin anchors the dash
+ * pattern of geometric line styles."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_COORD_SPACE
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiSetLineOrigin to control where the dash pattern of
+ * geometric lines begins.  When a3 selects a moving origin, the
+ * pattern follows the current position; when a3 selects a fixed
+ * origin, the pattern is anchored at a2 regardless of where the line
+ * is drawn.
+ *
+ * @note Installed in g_tblDriver slot 0xBD.  The public macro
+ *       GreSetLineOrigin(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvSetLineOrigin)
+
+/*!
+ * @brief Dispatch for GreGetStyleRatio - retrieve the geometric line
+ *        style ratio.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to a buffer that receives the style
+ *                        ratio (two FIXED values: dash length and gap
+ *                        length relative to the line width).
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetStyleRatio.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Ratio copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetStyleRatio (INCL_GRE_DEVMISC2, NGre 0x000040BE):
+ * "GreGetStyleRatio returns the geometric line style ratio currently
+ * in effect for the device context.  The ratio determines the
+ * lengths of the dash and gap segments of geometric line styles as
+ * multiples of the line width."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreSetStyleRatio.  The value returned matches the
+ * one last stored by GreSetStyleRatio or, when none was stored, the
+ * default ratio established by the driver at device open.
+ *
+ * @note Installed in g_tblDriver slot 0xBE.  The public macro
+ *       GreGetStyleRatio(a,b) expands to Gre32Entry4, so the handler
+ *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       is the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_4 (GreDrvGetStyleRatio)
+
+/*!
+ * @brief Dispatch for GreQueryColorData - query the logical color
+ *        table of the device context.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Index of the first color table entry to
+ *                        return.
+ * @param [out] a3        Pointer to an array of LONG values that
+ *                        receives the color table entries, or NULL to
+ *                        query only the number of entries.
+ * @param [in]  a4        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryColorData.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Color data returned.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryColorData (INCL_GRE_COLORTABLE, NGre 0x000060C3):
+ * "GreQueryColorData returns entries from the logical color table of
+ * the device context.  The function is used by GpiQueryLogColorTable
+ * to expose the current color mapping to the application."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ * - PMERR_COL_TABLE_NOT_REALIZED
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  Entries
+ * are returned in the format currently selected by the logical
+ * color table, which may be indexed or direct RGB depending on the
+ * table format established by GreCreateLogColorTable.  A NULL a3
+ * causes the function to report only the number of entries that
+ * would be returned.
+ *
+ * @note Installed in g_tblDriver slot 0xC3.  The public macro
+ *       GreQueryColorData(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryColorData)
+
+/*!
+ * @brief Dispatch for GreQueryLogColorTable - query entries from the
+ *        logical color table.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Option flags (lOptions) selecting the
+ *                        interpretation of the returned entries.
+ * @param [in]  a3        Index of the first color table entry to
+ *                        return.
+ * @param [in]  a4        Number of entries to return.
+ * @param [out] a5        Pointer to an array of LONG values that
+ *                        receives the color table entries, or NULL to
+ *                        query only the number of matching entries.
+ * @param [in]  a6        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryLogColorTable.
+ *
+ * @return LONG result.
+ * @retval >=0  Number of entries returned (or required).
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryLogColorTable (INCL_GRE_COLORTABLE, NGre 0x000060C4):
+ * "GreQueryLogColorTable returns entries from the logical color
+ * table of the device context.  The function is called by
+ * GpiQueryLogColorTable and reports the entries in the format
+ * selected by lOptions."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_COLOR_OPTIONS
+ * - PMERR_INV_COLOR_START_INDEX
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  The
+ * returned entries may be indexed colors, RGB colors or palette
+ * indexes according to the value of a2; the caller must know which
+ * format it asked for.  A NULL a5 causes the function to return
+ * only the number of entries that match the selection, which is the
+ * standard two-call idiom.
+ *
+ * @note Installed in g_tblDriver slot 0xC4.  The public macro
+ *       GreQueryLogColorTable(a,b,c,d,e) expands to Gre32Entry7, so
+ *       the handler receives the GRE_DRV_7 stub shape (a1, a2, a3,
+ *       a4, a5, a6, fnCode); a6 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_7 (GreDrvQueryLogColorTable)
+
+/*!
+ * @brief Dispatch for GreCreateLogColorTable - create a logical color
+ *        table in the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Color table format (lFormat) selecting the
+ *                        interpretation of the entries in a6.
+ * @param [in] a3         Option flags (lOptions) selecting whether the
+ *                        existing table is replaced or merged.
+ * @param [in] a4         Index of the first entry to be written.
+ * @param [in] a5         Number of entries to write.
+ * @param [in] a6         Pointer to an array of LONG values holding the
+ *                        new entries, in the format selected by a2.
+ * @param [in] a7         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCreateLogColorTable.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Logical color table updated.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreCreateLogColorTable (INCL_GRE_COLORTABLE, NGre 0x000060C5):
+ * "GreCreateLogColorTable creates or replaces entries in the logical
+ * color table of the device context.  The entries are supplied in
+ * the format selected by lFormat, and the option flags select whether
+ * the existing table is replaced as a whole or partially updated."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_COLOR_OPTIONS
+ * - PMERR_INV_COLOR_START_INDEX
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiCreateLogColorTable and is paired with
+ * GreQueryLogColorTable.  The table format selected by a2 determines
+ * whether the entries in a6 are indexed colors, direct RGB values or
+ * palette indexes; the caller must supply them in the matching
+ * format.  After the table is created it must be realized through
+ * GreRealizeColorTable before the new mapping takes effect on the
+ * physical device.
+ *
+ * @note Installed in g_tblDriver slot 0xC5.  The public macro
+ *       GreCreateLogColorTable(a,b,c,d,e,f) expands to Gre32Entry8,
+ *       so the handler receives the GRE_DRV_8 stub shape (a1, a2,
+ *       a3, a4, a5, a6, a7, fnCode); a7 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_DRV_8 (GreDrvCreateLogColorTable)
+
+/*!
+ * @brief Dispatch for GreRealizeColorTable - realize the logical color
+ *        table on the device.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreRealizeColorTable.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Table realized.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreRealizeColorTable (INCL_GRE_COLORTABLE, NGre 0x000060C6):
+ * "GreRealizeColorTable realizes the logical color table of the
+ * device context on the physical device.  The realized table
+ * determines how subsequent color values are mapped to the device
+ * palette."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COL_TABLE_NOT_REALIZABLE
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_REALIZE_NOT_SUPPORTED
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiRealizeColorTable and is paired with
+ * GreUnrealizeColorTable.  A driver that cannot realize the table,
+ * for example because the hardware palette is already fully used by
+ * other applications, must post PMERR_COL_TABLE_NOT_REALIZABLE and
+ * leave the previous mapping in place.  Realization may be deferred
+ * by the driver until the next drawing call; in that case the call
+ * returns TRUE and the actual palette update happens later.
+ *
+ * @note Installed in g_tblDriver slot 0xC6.  The public macro
+ *       GreRealizeColorTable(a) expands to Gre32Entry3, so the handler
+ *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_DRV_3 (GreDrvRealizeColorTable)
+
+/*!
+ * @brief Dispatch for GreUnrealizeColorTable - unrealize the logical
+ *        color table on the device.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreUnrealizeColorTable.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Table unrealized.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreUnrealizeColorTable (INCL_GRE_COLORTABLE, NGre 0x000060C7):
+ * "GreUnrealizeColorTable releases the physical palette resources
+ * that were allocated by a previous GreRealizeColorTable call.  The
+ * logical color table itself is preserved and may be realized again
+ * later."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COL_TABLE_NOT_REALIZED
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ * - PMERR_INV_IN_AREA
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers and is the
+ * counterpart of GreRealizeColorTable.  It is called by
+ * GpiUnrealizeColorTable when the application no longer needs the
+ * custom mapping.  After the call the physical palette returns to
+ * the default system mapping; any drawing that relied on the
+ * previously realized entries sees the default colors until the
+ * table is realized again.
+ *
+ * @note Installed in g_tblDriver slot 0xC7.  The public macro
+ *       GreUnrealizeColorTable(a) expands to Gre32Entry3, so the
+ *       handler receives the GRE_DRV_3 stub shape (a1, a2, fnCode);
+ *       a2 is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_DRV_3 (GreDrvUnrealizeColorTable)
+
+/*!
+ * @brief Dispatch for GreQueryRealColors - query the realized color
+ *        values of the device context.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Option flags (lOptions) selecting the
+ *                        interpretation of the returned entries.
+ * @param [in]  a3        Index of the first color table entry to
+ *                        return.
+ * @param [in]  a4        Number of entries to return.
+ * @param [out] a5        Pointer to an array of LONG values that
+ *                        receives the realized color values, or NULL
+ *                        to query only the number of matching
+ *                        entries.
+ * @param [in]  a6        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryRealColors.
+ *
+ * @return LONG result.
+ * @retval >=0  Number of entries returned (or required).
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryRealColors (INCL_GRE_COLORTABLE, NGre 0x000040C8):
+ * "GreQueryRealColors returns the colors actually in use on the
+ * device for a range of logical color table indexes.  The function
+ * is called by GpiQueryRealColors and differs from
+ * GreQueryLogColorTable in that it reports what the device is really
+ * displaying, not what the logical table requests."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ * - PMERR_COL_TABLE_NOT_REALIZED
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  Because
+ * the logical table may request more colors than the hardware can
+ * provide, the realized values may differ from the requested ones.
+ * A NULL a5 causes the function to return only the number of entries
+ * that would be returned, which is the standard two-call idiom.
+ *
+ * @note Installed in g_tblDriver slot 0xC8.  The public macro
+ *       GreQueryRealColors(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives the GRE_DRV_7 stub shape (a1, a2, a3, a4,
+ *       a5, a6, fnCode); a6 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_DRV_7 (GreDrvQueryRealColors)
+
+/*!
+ * @brief Dispatch for GreQueryNearestColor - find the realized color
+ *        nearest to a requested color.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags (lOptions) selecting whether the
+ *                        search is restricted to realized entries or
+ *                        may use the device's full color space.
+ * @param [in] a3         Requested color, expressed as a COLOR value
+ *                        in the current color format.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryNearestColor.
+ *
+ * @return LONG realized color value nearest to a3.
+ * @retval >=0  Nearest realized color, in the same format as a3.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryNearestColor (INCL_GRE_COLORTABLE, NGre 0x000040C9):
+ * "GreQueryNearestColor returns the realized color value that most
+ * closely matches the requested color.  The function is used by
+ * GpiQueryNearestColor when the application needs to know which
+ * displayed color will be used to approximate a given RGB request."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_COLOR_OPTIONS
+ * - PMERR_INV_HDC
+ * - PMERR_INV_RGBCOLOR
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  The
+ * distance metric used to select the nearest color is
+ * implementation-defined; drivers normally use a squared Euclidean
+ * distance in RGB space.  A driver whose hardware has no palette
+ * restrictions may return a3 unchanged.
+ *
+ * @note Installed in g_tblDriver slot 0xC9.  The public macro
+ *       GreQueryNearestColor(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryNearestColor)
+
+/*!
+ * @brief Dispatch for GreQueryColorIndex - map a color value to an
+ *        index in the realized palette.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags (lOptions) selecting the
+ *                        interpretation of a3.
+ * @param [in] a3         Color value to be mapped, in the format
+ *                        selected by a2.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryColorIndex.
+ *
+ * @return LONG palette index.
+ * @retval >=0  Palette index that displays the requested color.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryColorIndex (INCL_GRE_COLORTABLE, NGre 0x000060CA):
+ * "GreQueryColorIndex returns the index into the realized device
+ * palette at which the requested color is displayed.  The function
+ * is used by GpiQueryColorIndex and by the application when it needs
+ * to know which entry the driver actually uses."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_COLOR_OPTIONS
+ * - PMERR_INV_HDC
+ * - PMERR_INV_RGBCOLOR
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  The
+ * mapping may be many-to-one: if the same color appears at several
+ * palette entries, the driver returns the one it uses for display.
+ * A driver whose device has no palette (for example a 24-bit direct
+ * color adapter) may return the index component of a3 unchanged or
+ * 0, at the driver's discretion; the application cannot rely on any
+ * specific behavior in that case.
+ *
+ * @note Installed in g_tblDriver slot 0xCA.  The public macro
+ *       GreQueryColorIndex(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryColorIndex)
+
+/*!
+ * @brief Dispatch for GreQueryRGBColor - convert an index or palette
+ *        entry into an RGB color value.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags (lOptions) selecting the
+ *                        interpretation of a3.
+ * @param [in] a3         Index or palette entry to be converted, in
+ *                        the format selected by a2.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryRGBColor.
+ *
+ * @return LONG RGB color value.
+ * @retval >=0  RGB value corresponding to a3.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryRGBColor (INCL_GRE_COLORTABLE, NGre 0x000060CB):
+ * "GreQueryRGBColor returns the RGB value associated with a given
+ * index or palette entry.  The function is called by
+ * GpiQueryRGBColor and is the inverse of GreQueryColorIndex."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_COLOR_DATA
+ * - PMERR_INV_COLOR_INDEX
+ * - PMERR_INV_COLOR_OPTIONS
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  The
+ * returned value is the 0x00BBGGRR RGB triple that the device will
+ * display for the requested index, regardless of whether the
+ * underlying hardware implements the color by palette entry or by
+ * direct value.  A driver whose device has no palette may return a3
+ * unchanged when a2 selects direct RGB interpretation.
+ *
+ * @note Installed in g_tblDriver slot 0xCB.  The public macro
+ *       GreQueryRGBColor(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryRGBColor)
+
+/*!
+ * @brief Dispatch for GreQueryDevFntMetrics - query metrics of device
+ *        fonts without realizing them.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Font identifier (lCode) selecting the device
+ *                        font whose metrics are requested.
+ * @param [in] a3         Reserved selector, or zero when a2 fully
+ *                        identifies the font.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryDevFntMetrics.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Metrics available for a2.
+ * @retval 0         No metrics available for a2.
+ *
+ * @par EDM2 Reference
+ * GreQueryDevFntMetrics (INCL_GRE_DEVICE, NGre 0x000060CC):
+ * "GreQueryDevFntMetrics returns the metrics of a device font
+ * without requiring the font to be realized in the device context.
+ * The function is used by the engine during font matching and by
+ * GpiQueryFonts when the caller supplies a pre-resolved font
+ * identifier."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * Unlike GreDeviceQueryFontAttributes, this function does not
+ * require a previously realized font: the driver resolves the font
+ * identifier against its internal font table and returns the metrics
+ * from that table.  A driver that cannot resolve a2 without
+ * realizing it must return 0; the engine then falls back to the
+ * realize-and-query path.
+ *
+ * @note Installed in g_tblDriver slot 0xCC.  The public macro
+ *       GreQueryDevFntMetrics(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryDevFntMetrics)
+
+/*!
+ * @brief Dispatch for GreDeviceEnableYInversion - enable or disable
+ *        Y-axis inversion for the device.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option value (LONG): non-zero enables
+ *                        Y-inversion, zero disables it.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceEnableYInversion.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Setting accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreDeviceEnableYInversion (INCL_GRE_PAX, NGre 0x000040CD):
+ * "GreDeviceEnableYInversion selects whether the device addresses
+ * its pels with the Y axis growing downward (native video
+ * orientation) or upward (GPI world orientation).  When Y-inversion
+ * is enabled, the driver flips coordinates before writing to the
+ * device."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The function is part of the PAX (presentation architecture
+ * extensions) set and is used by memory DCs that back a bitmap whose
+ * row order differs from the GPI convention.  A driver that does not
+ * support Y-inversion may return 0; the engine then performs the
+ * inversion itself before calling the driver.  The setting is
+ * per-DC and persists until the DC is closed.
+ *
+ * @note Installed in g_tblDriver slot 0xCD.  The public macro
+ *       GreDeviceEnableYInversion(a,b) expands to Gre32Entry4, so
+ *       the handler receives the GRE_DRV_4 stub shape (a1, a2, a3,
+ *       fnCode); a3 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_4 (GreDrvDeviceEnableYInversion)
+
 GRE_DRV_5 (GreDrvQueryDeviceBitmaps)
 GRE_DRV_8 (GreDrvEscape)
 GRE_DRV_6 (GreDrvQueryHardcopyCaps)
@@ -865,144 +4059,8 @@ static int HookedCount(void)
     return n;
 }
 
-static BOOL LoadGre2Sdl(void)
-{
-    CHAR         szError[256];
-    APIRET       rc;
-    FLParamsLst  flParams;
-    FLReturnsLst flReturns;
-    USHORT       fsDeviceFlags = 0;
-    ULONG        drvRc;
-    int          i;
-    int          nBad;
-
-    if (g_bDriverLoaded) return TRUE;
-
-    memset(szError, 0, sizeof(szError));
-
-    rc = DosLoadModule(szError, sizeof(szError), "GRE2SDL", &g_hmodGre2Sdl);
-    if (rc != 0) {
-        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                   "[GRE] DosLoadModule(GRE2SDL) failed rc=%lu (%s)",
-                   (unsigned long)rc, szError);
-        return FALSE;
-    }
-
-    rc = DosQueryProcAddr(g_hmodGre2Sdl, 200, NULL, (PFN *)&g_pfnEnable);
-    if (rc != 0 || g_pfnEnable == NULL) {
-        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                   "[GRE] GRE2SDL: ordinal 200 not found, rc=%lu",
-                   (unsigned long)rc);
-        DosFreeModule(g_hmodGre2Sdl);
-        g_hmodGre2Sdl = 0;
-        return FALSE;
-    }
-
-    memcpy(g_tblDriverBefore, g_tblDriver.pfnTblEntry, sizeof(g_tblDriver));
-
-    flParams.Version   = 0x00000210;
-    flParams.TableSize = MAXTABLEENTRIES;
-
-    flReturns.Flags   = &fsDeviceFlags;
-    flReturns.DispTab = g_tblDriver.pfnTblEntry;
-
-    drvRc = g_pfnEnable(EN_FILL_LDB, &flParams, &flReturns);
-    if (drvRc != 0) {
-        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                   "[GRE] GRE2SDL: FillLogicalDeviceBlock failed rc=%lu",
-                   (unsigned long)drvRc);
-        DosFreeModule(g_hmodGre2Sdl);
-        g_hmodGre2Sdl = 0;
-        g_pfnEnable   = NULL;
-        return FALSE;
-    }
-
-    nBad = 0;
-    for (i = 0; i < MANDATORY_COUNT; i++) {
-        ULONG fc = g_mandatorySlots[i];
-        if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
-            F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                       "[GRE] GRE2SDL: mandatory NGre 0x%04lx(%s) not hooked by driver",
-                       (unsigned long)fc, GreFuncName(fc));
-            nBad++;
-        }
-    }
-
-   /* GRE2SDL is a display driver, so the display-mandatory slots
-     * also apply.  If this mini-server ever loads a non-display
-     * driver, guard this loop with the appropriate device-type flag
-     * from fsDeviceFlags. */
-    for (i = 0; i < MANDATORY_DISPLAY_COUNT; i++) {
-        ULONG fc = g_mandatoryDisplaySlots[i];
-        if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
-            F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                       "[GRE] GRE2SDL: display-mandatory NGre 0x%04lx(%s) "
-                       "not hooked by driver",
-                       (unsigned long)fc, GreFuncName(fc));
-            nBad++;
-        }
-    }
 
 
-    if (nBad > 0) {
-        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                   "[GRE] GRE2SDL: %d mandatory slot(s) missing, "
-                   "rejecting driver", nBad);
-        DosFreeModule(g_hmodGre2Sdl);
-        g_hmodGre2Sdl = 0;
-        g_pfnEnable   = NULL;
-        return FALSE;
-    }
-
-    F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_INFO,
-               "[GRE] GRE2SDL loaded, flags=0x%04x, %d driver hooks",
-               (unsigned)fsDeviceFlags, HookedCount());
-
-    g_bDriverLoaded = TRUE;
-    return TRUE;
-}
-
-static ULONG NewDc(ULONG iHab, ULONG ulType)
-{
-    ULONG     newHdc = 0;
-    Fs_Dc    *pDc;
-    DENPARAMS den;
-    PVOID     pInstance;
-
-    if (!g_pfnEnable) return (ULONG)-1;
-
-    pDc = g_greDcs.Create(0, iHab, NULL, 640, 480, 32, &newHdc);
-    if (!pDc) return (ULONG)-1;
-
-    den.ulStateInfo = 0;
-    den.ulType      = ulType;
-    den.ulHDC       = newHdc;
-
-    pInstance = (PVOID)g_pfnEnable(EN_ENABLE_CTX, &den, NULL);
-    if (pInstance == (PVOID)-1) {
-        F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
-                   "[GRE] NewDc: EnableDeviceContext failed");
-        g_greDcs.Destroy(newHdc);
-        return (ULONG)-1;
-    }
-
-    g_pfnEnable(EN_COMPLETE_OPENDC, (PVOID)newHdc, pInstance);
-    pDc->SetInstance(pInstance);
-    return newHdc;
-}
-
-static BOOL DestroyDc(ULONG hdc)
-{
-    Fs_Dc *pDc = g_greDcs.Find(hdc);
-    if (!pDc) return FALSE;
-
-    if (g_pfnEnable) {
-        g_pfnEnable(EN_BEGIN_CLOSEDC, (PVOID)hdc, pDc->GetInstance());
-        g_pfnEnable(EN_DISABLE_CTX,   pDc->GetInstance(), NULL);
-    }
-    g_greDcs.Destroy(hdc);
-    return TRUE;
-}
 
 static PFN *SelectTable(ULONG fnCode)
 {
