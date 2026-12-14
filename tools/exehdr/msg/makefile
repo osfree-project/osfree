@@ -25,5 +25,4 @@ $(PATH)exh.pl:
 $(PATH)exh.ru:
 
 $(PATH)exh.rsf: .always
- @echo RSF_RECIPE PLATFORM=[$(PLATFORM)] PATH=[$(PATH)] TARGET=[$@]
  @$(MAKE) $(MAKEOPT) srcdir=$(PORT_BASE)$(MSGDIR) PLATFORM=$(PLATFORM) T=$^. rsf
