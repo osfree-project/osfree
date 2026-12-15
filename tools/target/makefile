@@ -5,6 +5,6 @@
 #
 
 PLATFORM = host$(SEP)$(%HOST)$(SEP)
-DIRS = shared mkmsgf exehdr msgextrt bind
+DIRS = shared exehdr mkmsgf msgextrt msgprof bind
 
 !include $(%ROOT)tools/mk/all.mk
