@@ -1,7 +1,8 @@
 /*!
  * @file gre.cpp
- * @brief Mini-server GRE: loads GRE2SDL presentation driver, dispatches
- *        Gre* calls to the driver's hook table, owns the DC registry.
+ * @brief osFree Presentation Manager server Graphics Engine: loads 
+ *        presentation driver, dispatches Gre* calls to the driver's
+ *        hook table, owns the DC registry.
  *
  * On the first NGreOpenDC:
  *   1. DosLoadModule("GRE2SDL.DLL")
@@ -19,13 +20,13 @@
  * (mask 0x0200, the high byte of the low-order word):
  *
  *   - g_tblDriver[256]   for 0x40xx / 0x50xx / 0x60xx / 0x70xx,
- *                        filled by GRE2SDL in FillLogicalDeviceBlock.
+ *                        filled by Presentation Driver in FillLogicalDeviceBlock.
  *   - g_tblInternal[256] for 0x02xx / 0x42xx, GRE-internal, never
  *                        forwarded to the driver.
  *
  * The dummy parameter inserted by the pmddim.h macros (the `0L` before
  * fnCode) is replaced with the DC's pInstance.  The driver function
- * signatures in GRE2SDL therefore have one extra ULONG in that position.
+ * signatures in Presentation Friver therefore have one extra ULONG in that position.
  *
  * DENPARAMS, FLParamsLst, FLReturnsLst, PFN_OS2_PM_DRV_ENABLE,
  * APIENTRY and EN_* subfunction codes are declared in pmddi.h.
@@ -106,15 +107,18 @@ typedef ULONG (__cdecl *PFN_GRE8)(ULONG, ULONG, ULONG, ULONG, ULONG,
  *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE9)(ULONG, ULONG, ULONG, ULONG, ULONG,
                                    ULONG, ULONG, ULONG, ULONG);
+
+/*! @brief Dispatcher call shape of arity 10.
+ *
+ *  Used by Gre32Entry10 to invoke the handler selected from the driver
+ *  or internal dispatch table.  The last parameter passed is the
+ *  NGre* code. */
 typedef ULONG (__cdecl *PFN_GRE10)(ULONG, ULONG, ULONG, ULONG, ULONG,
                                     ULONG, ULONG, ULONG, ULONG, ULONG);
 
 /* ======================================================================== */
 /*  Module state                                                          */
 /* ======================================================================== */
-
-
-
 
 /*! @brief Snapshot of g_tblDriver taken just before FillLogicalDeviceBlock,
  *         used by HookedCount() to count the slots the driver actually
@@ -131,7 +135,7 @@ static PFN                    g_tblDriverBefore[MAXTABLEENTRIES];
  *
  *         Full NGre* code (flags + slot): low byte indexes g_tblDriver. 
  *
- * @todo: Display mandatory, Hardcopy mandatory tables
+ * @todo: Hardcopy mandatory table
  *  GrePolyShortLine: This function must be supported by all presentation drivers except those that hook GrePolyLine and all of the GreArcxxx functions that are simulated by handling routines in the graphics engine.
  *  GrePolyScanline: This function must be supported by all presentation drivers except those that hook the GreDrawRLE, GreEndArea, and GreFillPath functions.
  */
@@ -367,96 +371,6 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
     return (ULONG)GPI_ERROR; \
 }
 
-/*! @def GRE_DRV_2
- *  @brief Emit a driver-table stub of arity 2.
- *
- *  Alias for GRE_STUB_2; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_2(name) GRE_STUB_2(name)
-
-/*! @def GRE_DRV_3
- *  @brief Emit a driver-table stub of arity 3.
- *
- *  Alias for GRE_STUB_3; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_3(name) GRE_STUB_3(name)
-
-/*! @def GRE_DRV_4
- *  @brief Emit a driver-table stub of arity 4.
- *
- *  Alias for GRE_STUB_4; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_4(name) GRE_STUB_4(name)
-
-/*! @def GRE_DRV_5
- *  @brief Emit a driver-table stub of arity 5.
- *
- *  Alias for GRE_STUB_5; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_5(name) GRE_STUB_5(name)
-
-/*! @def GRE_DRV_6
- *  @brief Emit a driver-table stub of arity 6.
- *
- *  Alias for GRE_STUB_6; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_6(name) GRE_STUB_6(name)
-
-/*! @def GRE_DRV_7
- *  @brief Emit a driver-table stub of arity 7.
- *
- *  Alias for GRE_STUB_7; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_7(name) GRE_STUB_7(name)
-
-/*! @def GRE_DRV_8
- *  @brief Emit a driver-table stub of arity 8.
- *
- *  Alias for GRE_STUB_8; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_8(name) GRE_STUB_8(name)
-
-/*! @def GRE_DRV_9
- *  @brief Emit a driver-table stub of arity 9.
- *
- *  Alias for GRE_STUB_9; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_9(name) GRE_STUB_9(name)
-
-/*! @def GRE_DRV_10
- *  @brief Emit a driver-table stub of arity 10.
- *
- *  Alias for GRE_STUB_10; used to populate g_tblDriver entries whose
- *  handling routine is not implemented yet.
- *
- *  @param name  Identifier assigned to the generated static function.
- */
-#define GRE_DRV_10(name) GRE_STUB_10(name)
-
 /* ======================================================================== */
 /*  Real internal handlers                                                */
 /*!
@@ -495,7 +409,7 @@ static ULONG __cdecl name(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULON
  *       functional argument before fnCode, even when the target
  *       function takes none.
  */
-static ULONG __cdecl GreIntQueryEngineVersion(ULONG a, ULONG fnCode)
+static ULONG __cdecl QueryEngineVersion(ULONG a, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] GreQueryEngineVersion(fn=0x%lx)",
@@ -679,12 +593,12 @@ static ULONG __cdecl GreDrvSelectClipPath(ULONG hdc, ULONG idPath,
  * @note Installed in g_tblDriver slot 0x12.  The public macro
  *       GreOpenScreenChangeArea(a) expands to Gre32Entry3 with a
  *       single functional argument, so the handler receives the
- *       driver stub shape GRE_DRV_3: (a1, a2, fnCode).  a2 is the
+ *       driver stub shape GRE_STUB_3: (a1, a2, fnCode).  a2 is the
  *       pmddim-inserted placeholder replaced by Gre32Entry3 with the
  *       instance pointer before the call; the handler must not
  *       interpret it.
  */
-GRE_DRV_3 (GreDrvOpenScreenChangeArea)
+GRE_STUB_3 (GreDrvOpenScreenChangeArea)
 
 /*!
  * @brief Dispatch for GreGetScreenChangeArea - retrieve the regions
@@ -733,11 +647,11 @@ GRE_DRV_3 (GreDrvOpenScreenChangeArea)
  *
  * @note Installed in g_tblDriver slot 0x13.  The public macro
  *       GreGetScreenChangeArea(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvGetScreenChangeArea)
+GRE_STUB_5 (GreDrvGetScreenChangeArea)
 
 /*!
  * @brief Dispatch for GreCloseScreenChangeArea - close a screen change
@@ -779,11 +693,11 @@ GRE_DRV_5 (GreDrvGetScreenChangeArea)
  *
  * @note Installed in g_tblDriver slot 0x14.  The public macro
  *       GreCloseScreenChangeArea(a,b) expands to Gre32Entry4, so the
- *       handler receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode);
+ *       handler receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode);
  *       a3 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_4 (GreDrvCloseScreenChangeArea)
+GRE_STUB_4 (GreDrvCloseScreenChangeArea)
 
 /*!
  * @brief Dispatch for GreSetCurrentPosition - set the current (X,Y)
@@ -832,11 +746,11 @@ GRE_DRV_4 (GreDrvCloseScreenChangeArea)
  *
  * @note Installed in g_tblDriver slot 0x18.  The public macro
  *       GreSetCurrentPosition(a,b) expands to Gre32Entry4, so the
- *       handler receives the GRE_DRV_4 stub shape (a1, a2, a3,
+ *       handler receives the GRE_STUB_4 stub shape (a1, a2, a3,
  *       fnCode); a3 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_4 (GreDrvSetCurrentPosition)
+GRE_STUB_4 (GreDrvSetCurrentPosition)
 
 /*!
  * @brief Dispatch for GreGetScreenBits - retrieve screen bits from a
@@ -886,11 +800,11 @@ GRE_DRV_4 (GreDrvSetCurrentPosition)
  *
  * @note Installed in g_tblDriver slot 0x1D.  The public macro
  *       GreGetScreenBits(a,b,c,d,e) expands to Gre32Entry7, so the
- *       handler receives the GRE_DRV_7 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_7 stub shape (a1, a2, a3, a4,
  *       a5, a6, fnCode); a6 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_7 (GreDrvGetScreenBits)
+GRE_STUB_7 (GreDrvGetScreenBits)
 
 /*!
  * @brief Dispatch for GreSetScreenBits - write screen bits into a
@@ -945,11 +859,11 @@ GRE_DRV_7 (GreDrvGetScreenBits)
  *
  * @note Installed in g_tblDriver slot 0x1E.  The public macro
  *       GreSetScreenBits(a,b,c,d) expands to Gre32Entry6, so the
- *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_6 stub shape (a1, a2, a3, a4,
  *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_6 (GreDrvSetScreenBits)
+GRE_STUB_6 (GreDrvSetScreenBits)
 
 /*!
  * @brief Dispatch for GreCharRect - output characters in a grid
@@ -997,11 +911,11 @@ GRE_DRV_6 (GreDrvSetScreenBits)
  *
  * @note Installed in g_tblDriver slot 0x3B.  The public macro
  *       GreCharRect(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
  *       a4 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_5 (GreDrvCharRect)
+GRE_STUB_5 (GreDrvCharRect)
 
 /*!
  * @brief Dispatch for GreCharStr - output a string of character cells
@@ -1049,11 +963,11 @@ GRE_DRV_5 (GreDrvCharRect)
  *
  * @note Installed in g_tblDriver slot 0x3C.  The public macro
  *       GreCharStr(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
  *       a4 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_5 (GreDrvCharStr)
+GRE_STUB_5 (GreDrvCharStr)
 
 /*!
  * @brief Dispatch for GreScrollRect - scroll a rectangle of character
@@ -1105,11 +1019,11 @@ GRE_DRV_5 (GreDrvCharStr)
  *
  * @note Installed in g_tblDriver slot 0x3D.  The public macro
  *       GreScrollRect(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
  *       a4 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_5 (GreDrvScrollRect)
+GRE_STUB_5 (GreDrvScrollRect)
 
 /*!
  * @brief Dispatch for GreUpdateCursor - refresh the displayed cursor
@@ -1155,11 +1069,11 @@ GRE_DRV_5 (GreDrvScrollRect)
  *
  * @note Installed in g_tblDriver slot 0x3E.  The public macro
  *       GreUpdateCursor(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_4 (GreDrvUpdateCursor)
+GRE_STUB_4 (GreDrvUpdateCursor)
 
 /*!
  * @brief Dispatch for GreClip1DPath - clip a one-dimensional path
@@ -1209,11 +1123,11 @@ GRE_DRV_4 (GreDrvUpdateCursor)
  *
  * @note Installed in g_tblDriver slot 0x52.  The public macro
  *       GreClip1DPath(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
  *       a4 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_5 (GreDrvClip1DPath)
+GRE_STUB_5 (GreDrvClip1DPath)
 
 /*!
  * @brief Dispatch for GreDrawRawPath - draw a path supplied in its raw
@@ -1264,11 +1178,11 @@ GRE_DRV_5 (GreDrvClip1DPath)
  *
  * @note Installed in g_tblDriver slot 0x53.  The public macro
  *       GreDrawRawPath(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_4 (GreDrvDrawRawPath)
+GRE_STUB_4 (GreDrvDrawRawPath)
 
 /*!
  * @brief Dispatch for GreDrawCookedPath - draw a path that has already
@@ -1325,11 +1239,11 @@ GRE_DRV_4 (GreDrvDrawRawPath)
  *
  * @note Installed in g_tblDriver slot 0x54.  The public macro
  *       GreDrawCookedPath(a,b,c,d) expands to Gre32Entry6, so the
- *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_6 stub shape (a1, a2, a3, a4,
  *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_6 (GreDrvDrawCookedPath)
+GRE_STUB_6 (GreDrvDrawCookedPath)
 
 /*!
  * @brief Dispatch for GrePathToRegion - convert a path into a region.
@@ -1381,11 +1295,11 @@ GRE_DRV_6 (GreDrvDrawCookedPath)
  *
  * @note Installed in g_tblDriver slot 0x57.  The public macro
  *       GrePathToRegion(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
  *       a4 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_5 (GreDrvPathToRegion)
+GRE_STUB_5 (GreDrvPathToRegion)
 
 /*!
  * @brief Dispatch for GreConvertPath - convert a path between
@@ -1444,11 +1358,11 @@ GRE_DRV_5 (GreDrvPathToRegion)
  *
  * @note Installed in g_tblDriver slot 0x97.  The public macro
  *       GreConvertPath(a,b,c,d,e,f) expands to Gre32Entry8, so the
- *       handler receives the GRE_DRV_8 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_8 stub shape (a1, a2, a3, a4,
  *       a5, a6, a7, fnCode); a7 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_8 (GreDrvConvertPath)
+GRE_STUB_8 (GreDrvConvertPath)
 
 /*!
  * @brief Dispatch for GreDeviceGetAttributes - query presentation
@@ -1498,11 +1412,11 @@ GRE_DRV_8 (GreDrvConvertPath)
  *
  * @note Installed in g_tblDriver slot 0x9D.  The public macro
  *       GreDeviceGetAttributes(a,b,c,d) expands to Gre32Entry6, so
- *       the handler receives the GRE_DRV_6 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_6 stub shape (a1, a2, a3,
  *       a4, a5, fnCode); a5 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_6 (GreDrvDeviceGetAttributes)
+GRE_STUB_6 (GreDrvDeviceGetAttributes)
 
 /*!
  * @brief Dispatch for GreDeviceSetAVIOFont2 - install an AVIO font.
@@ -1557,11 +1471,11 @@ GRE_DRV_6 (GreDrvDeviceGetAttributes)
  *
  * @note Installed in g_tblDriver slot 0x9E.  The public macro
  *       GreDeviceSetAVIOFont2(a,b,c,d) expands to Gre32Entry6, so
- *       the handler receives the GRE_DRV_6 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_6 stub shape (a1, a2, a3,
  *       a4, a5, fnCode); a5 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_6 (GreDrvDeviceSetAVIOFont2)
+GRE_STUB_6 (GreDrvDeviceSetAVIOFont2)
 
 /*!
  * @brief Dispatch for GreGetPairKerningTable - retrieve the pair
@@ -1610,11 +1524,11 @@ GRE_DRV_6 (GreDrvDeviceSetAVIOFont2)
  *
  * @note Installed in g_tblDriver slot 0xA0.  The public macro
  *       GreGetPairKerningTable(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvGetPairKerningTable)
+GRE_STUB_5 (GreDrvGetPairKerningTable)
 
 /*!
  * @brief Dispatch for GreDeviceSetAVIOFont - install an AVIO font
@@ -1666,11 +1580,11 @@ GRE_DRV_5 (GreDrvGetPairKerningTable)
  *
  * @note Installed in g_tblDriver slot 0xA1.  The public macro
  *       GreDeviceSetAVIOFont(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvDeviceSetAVIOFont)
+GRE_STUB_5 (GreDrvDeviceSetAVIOFont)
 
 /*!
  * @brief Dispatch for GreDeviceSetAttributes - set one or more
@@ -1726,11 +1640,11 @@ GRE_DRV_5 (GreDrvDeviceSetAVIOFont)
  *
  * @note Installed in g_tblDriver slot 0xA2.  The public macro
  *       GreDeviceSetAttributes(a,b,c,d,e) expands to Gre32Entry7, so
- *       the handler receives the GRE_DRV_7 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_7 stub shape (a1, a2, a3,
  *       a4, a5, a6, fnCode); a6 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_7 (GreDrvDeviceSetAttributes)
+GRE_STUB_7 (GreDrvDeviceSetAttributes)
 
 /*!
  * @brief Dispatch for GreDeviceSetGlobalAttribute - set a global
@@ -1781,11 +1695,11 @@ GRE_DRV_7 (GreDrvDeviceSetAttributes)
  *
  * @note Installed in g_tblDriver slot 0xA3.  The public macro
  *       GreDeviceSetGlobalAttribute(a,b,c,d) expands to Gre32Entry6,
- *       so the handler receives the GRE_DRV_6 stub shape (a1, a2,
+ *       so the handler receives the GRE_STUB_6 stub shape (a1, a2,
  *       a3, a4, a5, fnCode); a5 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_6 (GreDrvDeviceSetGlobalAttribute)
+GRE_STUB_6 (GreDrvDeviceSetGlobalAttribute)
 
 /*!
  * @brief Dispatch for GreNotifyTransformChange - notify the driver
@@ -1839,11 +1753,11 @@ GRE_DRV_6 (GreDrvDeviceSetGlobalAttribute)
  *
  * @note Installed in g_tblDriver slot 0xA5.  The public macro
  *       GreNotifyTransformChange(a,b,c) expands to Gre32Entry5, so
- *       the handler receives the GRE_DRV_5 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_5 stub shape (a1, a2, a3,
  *       a4, fnCode); a4 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_5 (GreDrvNotifyTransformChange)
+GRE_STUB_5 (GreDrvNotifyTransformChange)
 
 /*!
  * @brief Dispatch for GreRealizeFont - realize a logical font in the
@@ -1897,11 +1811,11 @@ GRE_DRV_5 (GreDrvNotifyTransformChange)
  *
  * @note Installed in g_tblDriver slot 0xA6.  The public macro
  *       GreRealizeFont(a,b,c,d) expands to Gre32Entry6, so the
- *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_6 stub shape (a1, a2, a3, a4,
  *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_6 (GreDrvRealizeFont)
+GRE_STUB_6 (GreDrvRealizeFont)
 
 /*!
  * @brief Dispatch for GreErasePS - erase the presentation space.
@@ -1944,11 +1858,11 @@ GRE_DRV_6 (GreDrvRealizeFont)
  *
  * @note Installed in g_tblDriver slot 0xA7.  The public macro
  *       GreErasePS(a) expands to Gre32Entry3, so the handler receives
- *       the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is the
  *       pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvErasePS)
+GRE_STUB_2 (GreDrvErasePS)
 
 /*!
  * @brief Dispatch for GreSetStyleRatio - set the geometric line style
@@ -1995,11 +1909,11 @@ GRE_DRV_3 (GreDrvErasePS)
  *
  * @note Installed in g_tblDriver slot 0xA8.  The public macro
  *       GreSetStyleRatio(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3 is
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3 is
  *       the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvSetStyleRatio)
+GRE_STUB_4 (GreDrvSetStyleRatio)
 
 /*!
  * @brief Dispatch for GreDeviceQueryFontAttributes - retrieve the
@@ -2045,11 +1959,11 @@ GRE_DRV_4 (GreDrvSetStyleRatio)
  *
  * @note Installed in g_tblDriver slot 0xA9.  The public macro
  *       GreDeviceQueryFontAttributes(a,b,c) expands to Gre32Entry5,
- *       so the handler receives the GRE_DRV_5 stub shape (a1, a2,
+ *       so the handler receives the GRE_STUB_5 stub shape (a1, a2,
  *       a3, a4, fnCode); a4 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_5 (GreDrvDeviceQueryFontAttributes)
+GRE_STUB_5 (GreDrvDeviceQueryFontAttributes)
 
 /*!
  * @brief Dispatch for GreDeviceQueryFonts - enumerate the device
@@ -2108,11 +2022,11 @@ GRE_DRV_5 (GreDrvDeviceQueryFontAttributes)
  *
  * @note Installed in g_tblDriver slot 0xAA.  The public macro
  *       GreDeviceQueryFonts(a,b,c,d,e,f) expands to Gre32Entry8, so
- *       the handler receives the GRE_DRV_8 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_8 stub shape (a1, a2, a3,
  *       a4, a5, a6, a7, fnCode); a7 is the pmddim-inserted
  *       placeholder replaced with the instance pointer.
  */
-GRE_DRV_8 (GreDrvDeviceQueryFonts)
+GRE_STUB_8 (GreDrvDeviceQueryFonts)
 
 /*!
  * @brief Dispatch for GreDeviceInvalidateVisRegion - mark the
@@ -2161,11 +2075,11 @@ GRE_DRV_8 (GreDrvDeviceQueryFonts)
  *
  * @note Installed in g_tblDriver slot 0xAB.  The public macro
  *       GreDeviceInvalidateVisRegion(a,b,c) expands to Gre32Entry5,
- *       so the handler receives the GRE_DRV_5 stub shape (a1, a2,
+ *       so the handler receives the GRE_STUB_5 stub shape (a1, a2,
  *       a3, a4, fnCode); a4 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_5 (GreDrvDeviceInvalidateVisRegion)
+GRE_STUB_5 (GreDrvDeviceInvalidateVisRegion)
 
 /*!
  * @brief Dispatch for GreGetPickWindow - retrieve the current pick
@@ -2208,11 +2122,11 @@ GRE_DRV_5 (GreDrvDeviceInvalidateVisRegion)
  *
  * @note Installed in g_tblDriver slot 0xAC.  The public macro
  *       GreGetPickWindow(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvGetPickWindow)
+GRE_STUB_4 (GreDrvGetPickWindow)
 
 /*!
  * @brief Dispatch for GreSetPickWindow - set the pick aperture
@@ -2259,11 +2173,11 @@ GRE_DRV_4 (GreDrvGetPickWindow)
  *
  * @note Installed in g_tblDriver slot 0xAD.  The public macro
  *       GreSetPickWindow(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvSetPickWindow)
+GRE_STUB_4 (GreDrvSetPickWindow)
 
 /*!
  * @brief Dispatch for GreResetBounds - reset the bounding-box
@@ -2308,11 +2222,11 @@ GRE_DRV_4 (GreDrvSetPickWindow)
  *
  * @note Installed in g_tblDriver slot 0xAE.  The public macro
  *       GreResetBounds(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvResetBounds)
+GRE_STUB_4 (GreDrvResetBounds)
 
 /*!
  * @brief Dispatch for GreGetBoundsData - retrieve the accumulated
@@ -2360,11 +2274,11 @@ GRE_DRV_4 (GreDrvResetBounds)
  *
  * @note Installed in g_tblDriver slot 0xAF.  The public macro
  *       GreGetBoundsData(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvGetBoundsData)
+GRE_STUB_5 (GreDrvGetBoundsData)
 
 /*!
  * @brief Dispatch for GreAccumulateBounds - add a rectangle to the
@@ -2410,11 +2324,11 @@ GRE_DRV_5 (GreDrvGetBoundsData)
  *
  * @note Installed in g_tblDriver slot 0xB0.  The public macro
  *       GreAccumulateBounds(a,b) expands to Gre32Entry4, so the
- *       handler receives the GRE_DRV_4 stub shape (a1, a2, a3,
+ *       handler receives the GRE_STUB_4 stub shape (a1, a2, a3,
  *       fnCode); a3 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_4 (GreDrvAccumulateBounds)
+GRE_STUB_4 (GreDrvAccumulateBounds)
 
 /*!
  * @brief Dispatch for GreGetExtraError - retrieve the driver-specific
@@ -2454,11 +2368,11 @@ GRE_DRV_4 (GreDrvAccumulateBounds)
  *
  * @note Installed in g_tblDriver slot 0xB1.  The public macro
  *       GreGetExtraError(a) expands to Gre32Entry3, so the handler
- *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is
+ *       receives the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is
  *       the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvGetExtraError)
+GRE_STUB_2 (GreDrvGetExtraError)
 
 /*!
  * @brief Dispatch for GreSetExtraError - store the driver-specific
@@ -2500,13 +2414,13 @@ GRE_DRV_3 (GreDrvGetExtraError)
  *
  * @note Installed in g_tblDriver slot 0xB2.  The public macro
  *       GreSetExtraError(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.  The handler returns VOID, which is the only stub
  *       shape in the driver table whose declared return type is not
  *       a code.
  */
-GRE_DRV_4 (GreDrvSetExtraError)
+GRE_STUB_4 (GreDrvSetExtraError)
 
 /*!
  * @brief Dispatch for GreGetCodePage - retrieve the current code page
@@ -2548,11 +2462,11 @@ GRE_DRV_4 (GreDrvSetExtraError)
  *
  * @note Installed in g_tblDriver slot 0xB3.  The public macro
  *       GreGetCodePage(a) expands to Gre32Entry3, so the handler
- *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       receives the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is the
  *       pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvGetCodePage)
+GRE_STUB_2 (GreDrvGetCodePage)
 
 /*!
  * @brief Dispatch for GreSetCodePage - set the code page of the
@@ -2598,11 +2512,11 @@ GRE_DRV_3 (GreDrvGetCodePage)
  *
  * @note Installed in g_tblDriver slot 0xB4.  The public macro
  *       GreSetCodePage(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvSetCodePage)
+GRE_STUB_4 (GreDrvSetCodePage)
 
 /*!
  * @brief Dispatch for GreLockDevice - lock the device for exclusive
@@ -2645,11 +2559,11 @@ GRE_DRV_4 (GreDrvSetCodePage)
  *
  * @note Installed in g_tblDriver slot 0xB5.  The public macro
  *       GreLockDevice(a) expands to Gre32Entry3, so the handler
- *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is
+ *       receives the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is
  *       the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvLockDevice)
+GRE_STUB_2 (GreDrvLockDevice)
 
 /*!
  * @brief Dispatch for GreUnlockDevice - release exclusive access to
@@ -2689,11 +2603,11 @@ GRE_DRV_3 (GreDrvLockDevice)
  *
  * @note Installed in g_tblDriver slot 0xB6.  The public macro
  *       GreUnlockDevice(a) expands to Gre32Entry3, so the handler
- *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       receives the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is the
  *       pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvUnlockDevice)
+GRE_STUB_2 (GreDrvUnlockDevice)
 
 /*!
  * @brief Dispatch for GreDeath - notify the driver that the device is
@@ -2738,11 +2652,11 @@ GRE_DRV_3 (GreDrvUnlockDevice)
  *
  * @note Installed in g_tblDriver slot 0xB7.  The public macro
  *       GreDeath(a) expands to Gre32Entry3, so the handler receives
- *       the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is the
  *       pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvDeath)
+GRE_STUB_2 (GreDrvDeath)
 
 /*!
  * @brief Dispatch for GreResurrection - notify the driver that the
@@ -2795,11 +2709,11 @@ GRE_DRV_3 (GreDrvDeath)
  *
  * @note Installed in g_tblDriver slot 0xB8.  The public macro
  *       GreResurrection(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_DRV_5 stub shape (a1, a2, a3, a4, fnCode);
+ *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
  *       a4 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_5 (GreDrvResurrection)
+GRE_STUB_5 (GreDrvResurrection)
 
 /*!
  * @brief Dispatch for GreGetDCOrigin - retrieve the device context
@@ -2842,11 +2756,11 @@ GRE_DRV_5 (GreDrvResurrection)
  *
  * @note Installed in g_tblDriver slot 0xBA.  The public macro
  *       GreGetDCOrigin(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvGetDCOrigin)
+GRE_STUB_4 (GreDrvGetDCOrigin)
 
 /*!
  * @brief Dispatch for GreGetLineOrigin - retrieve the current line
@@ -2889,11 +2803,11 @@ GRE_DRV_4 (GreDrvGetDCOrigin)
  *
  * @note Installed in g_tblDriver slot 0xBC.  The public macro
  *       GreGetLineOrigin(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvGetLineOrigin)
+GRE_STUB_4 (GreDrvGetLineOrigin)
 
 /*!
  * @brief Dispatch for GreSetLineOrigin - set the line origin of the
@@ -2944,11 +2858,11 @@ GRE_DRV_4 (GreDrvGetLineOrigin)
  *
  * @note Installed in g_tblDriver slot 0xBD.  The public macro
  *       GreSetLineOrigin(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvSetLineOrigin)
+GRE_STUB_5 (GreDrvSetLineOrigin)
 
 /*!
  * @brief Dispatch for GreGetStyleRatio - retrieve the geometric line
@@ -2993,11 +2907,11 @@ GRE_DRV_5 (GreDrvSetLineOrigin)
  *
  * @note Installed in g_tblDriver slot 0xBE.  The public macro
  *       GreGetStyleRatio(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_DRV_4 stub shape (a1, a2, a3, fnCode); a3
+ *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
  *       is the pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_4 (GreDrvGetStyleRatio)
+GRE_STUB_4 (GreDrvGetStyleRatio)
 
 /*!
  * @brief Dispatch for GreQueryColorData - query the logical color
@@ -3048,11 +2962,11 @@ GRE_DRV_4 (GreDrvGetStyleRatio)
  *
  * @note Installed in g_tblDriver slot 0xC3.  The public macro
  *       GreQueryColorData(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryColorData)
+GRE_STUB_5 (GreDrvQueryColorData)
 
 /*!
  * @brief Dispatch for GreQueryLogColorTable - query entries from the
@@ -3107,11 +3021,11 @@ GRE_DRV_5 (GreDrvQueryColorData)
  *
  * @note Installed in g_tblDriver slot 0xC4.  The public macro
  *       GreQueryLogColorTable(a,b,c,d,e) expands to Gre32Entry7, so
- *       the handler receives the GRE_DRV_7 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_7 stub shape (a1, a2, a3,
  *       a4, a5, a6, fnCode); a6 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_7 (GreDrvQueryLogColorTable)
+GRE_STUB_7 (GreDrvQueryLogColorTable)
 
 /*!
  * @brief Dispatch for GreCreateLogColorTable - create a logical color
@@ -3167,11 +3081,11 @@ GRE_DRV_7 (GreDrvQueryLogColorTable)
  *
  * @note Installed in g_tblDriver slot 0xC5.  The public macro
  *       GreCreateLogColorTable(a,b,c,d,e,f) expands to Gre32Entry8,
- *       so the handler receives the GRE_DRV_8 stub shape (a1, a2,
+ *       so the handler receives the GRE_STUB_8 stub shape (a1, a2,
  *       a3, a4, a5, a6, a7, fnCode); a7 is the pmddim-inserted
  *       placeholder replaced with the instance pointer.
  */
-GRE_DRV_8 (GreDrvCreateLogColorTable)
+GRE_STUB_8 (GreDrvCreateLogColorTable)
 
 /*!
  * @brief Dispatch for GreRealizeColorTable - realize the logical color
@@ -3221,11 +3135,11 @@ GRE_DRV_8 (GreDrvCreateLogColorTable)
  *
  * @note Installed in g_tblDriver slot 0xC6.  The public macro
  *       GreRealizeColorTable(a) expands to Gre32Entry3, so the handler
- *       receives the GRE_DRV_3 stub shape (a1, a2, fnCode); a2 is the
+ *       receives the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is the
  *       pmddim-inserted placeholder replaced with the instance
  *       pointer.
  */
-GRE_DRV_3 (GreDrvRealizeColorTable)
+GRE_STUB_2 (GreDrvRealizeColorTable)
 
 /*!
  * @brief Dispatch for GreUnrealizeColorTable - unrealize the logical
@@ -3272,11 +3186,11 @@ GRE_DRV_3 (GreDrvRealizeColorTable)
  *
  * @note Installed in g_tblDriver slot 0xC7.  The public macro
  *       GreUnrealizeColorTable(a) expands to Gre32Entry3, so the
- *       handler receives the GRE_DRV_3 stub shape (a1, a2, fnCode);
+ *       handler receives the GRE_STUB_2 stub shape (a1, a2, fnCode);
  *       a2 is the pmddim-inserted placeholder replaced with the
  *       instance pointer.
  */
-GRE_DRV_3 (GreDrvUnrealizeColorTable)
+GRE_STUB_2 (GreDrvUnrealizeColorTable)
 
 /*!
  * @brief Dispatch for GreQueryRealColors - query the realized color
@@ -3332,11 +3246,11 @@ GRE_DRV_3 (GreDrvUnrealizeColorTable)
  *
  * @note Installed in g_tblDriver slot 0xC8.  The public macro
  *       GreQueryRealColors(a,b,c,d,e) expands to Gre32Entry7, so the
- *       handler receives the GRE_DRV_7 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_7 stub shape (a1, a2, a3, a4,
  *       a5, a6, fnCode); a6 is the pmddim-inserted placeholder
  *       replaced with the instance pointer.
  */
-GRE_DRV_7 (GreDrvQueryRealColors)
+GRE_STUB_7 (GreDrvQueryRealColors)
 
 /*!
  * @brief Dispatch for GreQueryNearestColor - find the realized color
@@ -3386,11 +3300,11 @@ GRE_DRV_7 (GreDrvQueryRealColors)
  *
  * @note Installed in g_tblDriver slot 0xC9.  The public macro
  *       GreQueryNearestColor(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryNearestColor)
+GRE_STUB_5 (GreDrvQueryNearestColor)
 
 /*!
  * @brief Dispatch for GreQueryColorIndex - map a color value to an
@@ -3441,11 +3355,11 @@ GRE_DRV_5 (GreDrvQueryNearestColor)
  *
  * @note Installed in g_tblDriver slot 0xCA.  The public macro
  *       GreQueryColorIndex(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryColorIndex)
+GRE_STUB_5 (GreDrvQueryColorIndex)
 
 /*!
  * @brief Dispatch for GreQueryRGBColor - convert an index or palette
@@ -3495,11 +3409,11 @@ GRE_DRV_5 (GreDrvQueryColorIndex)
  *
  * @note Installed in g_tblDriver slot 0xCB.  The public macro
  *       GreQueryRGBColor(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryRGBColor)
+GRE_STUB_5 (GreDrvQueryRGBColor)
 
 /*!
  * @brief Dispatch for GreQueryDevFntMetrics - query metrics of device
@@ -3549,11 +3463,11 @@ GRE_DRV_5 (GreDrvQueryRGBColor)
  *
  * @note Installed in g_tblDriver slot 0xCC.  The public macro
  *       GreQueryDevFntMetrics(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryDevFntMetrics)
+GRE_STUB_5 (GreDrvQueryDevFntMetrics)
 
 /*!
  * @brief Dispatch for GreDeviceEnableYInversion - enable or disable
@@ -3600,11 +3514,11 @@ GRE_DRV_5 (GreDrvQueryDevFntMetrics)
  *
  * @note Installed in g_tblDriver slot 0xCD.  The public macro
  *       GreDeviceEnableYInversion(a,b) expands to Gre32Entry4, so
- *       the handler receives the GRE_DRV_4 stub shape (a1, a2, a3,
+ *       the handler receives the GRE_STUB_4 stub shape (a1, a2, a3,
  *       fnCode); a3 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_4 (GreDrvDeviceEnableYInversion)
+GRE_STUB_4 (GreDrvDeviceEnableYInversion)
 
 /*!
  * @brief Dispatch for GreQueryDeviceBitmaps - enumerate the bitmap
@@ -3652,11 +3566,11 @@ GRE_DRV_4 (GreDrvDeviceEnableYInversion)
  *
  * @note Installed in g_tblDriver slot 0xD0.  The public macro
  *       GreQueryDeviceBitmaps(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryDeviceBitmaps)
+GRE_STUB_5 (GreDrvQueryDeviceBitmaps)
 
 /*!
  * @brief Dispatch for GreEscape - pass a driver-specific escape
@@ -3710,11 +3624,11 @@ GRE_DRV_5 (GreDrvQueryDeviceBitmaps)
  *
  * @note Installed in g_tblDriver slot 0xD2.  The public macro
  *       GreEscape(a,b,c,d,e,f) expands to Gre32Entry8, so the handler
- *       receives the GRE_DRV_8 stub shape (a1, a2, a3, a4, a5, a6,
+ *       receives the GRE_STUB_8 stub shape (a1, a2, a3, a4, a5, a6,
  *       a7, fnCode); a7 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_8 (GreDrvEscape)
+GRE_STUB_8 (GreDrvEscape)
 
 /*!
  * @brief Dispatch for GreQueryHardcopyCaps - query the hardcopy
@@ -3761,11 +3675,11 @@ GRE_DRV_8 (GreDrvEscape)
  *
  * @note Installed in g_tblDriver slot 0xD3.  The public macro
  *       GreQueryHardcopyCaps(a,b,c,d) expands to Gre32Entry6, so the
- *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_6 stub shape (a1, a2, a3, a4,
  *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_6 (GreDrvQueryHardcopyCaps)
+GRE_STUB_6 (GreDrvQueryHardcopyCaps)
 
 /*!
  * @brief Dispatch for GreQueryDevResource2 - retrieve a resource
@@ -3815,11 +3729,11 @@ GRE_DRV_6 (GreDrvQueryHardcopyCaps)
  *
  * @note Installed in g_tblDriver slot 0xD4.  The public macro
  *       GreQueryDevResource2(a,b,c) expands to Gre32Entry5, so the
- *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_5 stub shape (a1, a2, a3, a4,
  *       fnCode); a4 is the pmddim-inserted placeholder replaced with
  *       the instance pointer.
  */
-GRE_DRV_5 (GreDrvQueryDevResource2)
+GRE_STUB_5 (GreDrvQueryDevResource2)
 
 /*!
  * @brief Dispatch for GreGetVisRects - enumerate the rectangles of the
@@ -3877,11 +3791,11 @@ GRE_DRV_5 (GreDrvQueryDevResource2)
  *
  * @note Installed in g_tblDriver slot 0xDE.  The public macro
  *       GreGetVisRects(a,b,c,d) expands to Gre32Entry6, so the
- *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       handler receives the GRE_STUB_6 stub shape (a1, a2, a3, a4,
  *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
  *       with the instance pointer.
  */
-GRE_DRV_6 (GreDrvGetVisRects)
+GRE_STUB_6 (GreDrvGetVisRects)
 
 /* ======================================================================== */
 /*  Per-function stubs (internal table)                                   */
@@ -6988,7 +6902,7 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x07 */ (PFN)GreIntSaveDCStub,
     /* 0x08 */ (PFN)GreIntRestoreDCStub,
     /* 0x09 */ (PFN)GreIntQueryDeviceNames,
-    /* 0x0A */ (PFN)GreIntQueryEngineVersion,
+    /* 0x0A */ (PFN)QueryEngineVersion,
     /* 0x0B */ (PFN)SetDCOwner,
     /* 0x0C */ (PFN)GreIntQueryBitmapSelectionStub,
     /* 0x0D */ (PFN)GreIntGetBitmapInfoHeaderStub,

@@ -1,10 +1,14 @@
+/*!
+ * @file Fs_dc.cpp
+ */
+
 #include "gre.hpp"
 #include "Fs_dc.hpp"
 #include <string.h>
 
 /*!
  * @brief Construct an unused DC slot.
- * @return Nothing (constructor).
+ * @return Nothing.
  * @retval (void)  No return value.
  */
 Fs_Dc::Fs_Dc()
@@ -22,7 +26,7 @@ Fs_Dc::Fs_Dc()
 
 /*!
  * @brief Destroy and Shutdown if still used.
- * @return Nothing (destructor).
+ * @return Nothing.
  * @retval (void)  No return value.
  */
 Fs_Dc::~Fs_Dc()
@@ -73,9 +77,13 @@ BOOL Fs_Dc::Init(ULONG iHdc, ULONG iHwnd, ULONG iHab,
     m_Path.SetHdc(iHdc);
     m_Path.Init();
     m_Xform.Init();
-    m_Area.Init();   m_Area.SetPath(&m_Path);
-    m_Arc.Init();    m_Arc.SetPath(&m_Path);
-    m_Line.Init();   m_Line.SetPath(&m_Path); m_Line.SetHdc(iHdc);
+    m_Area.Init();
+    m_Area.SetPath(&m_Path);
+    m_Arc.Init();
+    m_Arc.SetPath(&m_Path);
+    m_Line.Init();
+    m_Line.SetPath(&m_Path); m_Line.SetHdc(iHdc);
+    m_polygon.Init();
     m_polygon.SetPath(&m_Path);
     m_polygon.SetHdc(iHdc);
     m_Palette.Init();
@@ -90,8 +98,6 @@ BOOL Fs_Dc::Init(ULONG iHdc, ULONG iHwnd, ULONG iHab,
 
 /*!
  * @brief Release the slot and free clip regions.
- * @return Nothing.
- * @retval (void)  No return value.
  *
  * @par EDM2 Reference
  * GreCloseDC: "deletes any visible regions and clip regions selected into
@@ -151,8 +157,6 @@ Fs_Region *Fs_Dc::ReleaseClipRgn()
 
 /*!
  * @brief Recompute DC region = device ∩ visible ∩ clip.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Dc::RecalcDCRegion()
 {
@@ -471,8 +475,6 @@ BOOL Fs_Dc::RegionSelectBitmap()
 /*!
  * @brief Notify a clip-change event.
  * @param [in] idClipPath  NCC_CLEANDC clears the dirty flag.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Dc::NotifyClipChange(ULONG idClipPath)
 {
@@ -608,16 +610,12 @@ Fs_DcList::~Fs_DcList()
 
 /*!
  * @brief Acquire the registry mutex.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_DcList::Lock()
 { if (m_hmtx) DosRequestMutexSem(m_hmtx, SEM_INDEFINITE_WAIT); }
 
 /*!
  * @brief Release the registry mutex.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_DcList::Unlock()
 { if (m_hmtx) DosReleaseMutexSem(m_hmtx); }
@@ -900,13 +898,24 @@ ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
     return (ULONG)GPI_OK;
 }
 
+LONG FillLogicalDeviceBlock(ULONG ulVersion, USHORT cTableSize, PUSHORT pusFlags, PFN pDispatchTable)
+{    
+    FLParamsLst  flParams;
+    FLReturnsLst flReturns;
+
+    flParams.Version   = ulVersion;
+    flParams.TableSize = cTableSize;
+
+    flReturns.Flags   = pusFlags;
+    flReturns.DispTab = &pDispatchTable;
+
+    return g_pfnEnable(EN_FILL_LDB, &flParams, &flReturns);
+}
 
 static BOOL LoadGre2Sdl(void)
 {
     CHAR         szError[256];
     APIRET       rc;
-    FLParamsLst  flParams;
-    FLReturnsLst flReturns;
     USHORT       fsDeviceFlags = 0;
     ULONG        drvRc;
     int          i;
@@ -936,13 +945,8 @@ static BOOL LoadGre2Sdl(void)
 
     memcpy(g_tblDriverBefore, g_tblDriver.pfnTblEntry, sizeof(g_tblDriver));
 
-    flParams.Version   = 0x00000210;
-    flParams.TableSize = MAXTABLEENTRIES;
+    drvRc = FillLogicalDeviceBlock(0x00000210, MAXTABLEENTRIES, &fsDeviceFlags, g_tblDriver.pfnTblEntry);
 
-    flReturns.Flags   = &fsDeviceFlags;
-    flReturns.DispTab = g_tblDriver.pfnTblEntry;
-
-    drvRc = g_pfnEnable(EN_FILL_LDB, &flParams, &flReturns);
     if (drvRc != 0) {
         F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                    "[GRE] GRE2SDL: FillLogicalDeviceBlock failed rc=%lu",

@@ -44,11 +44,11 @@ GRE mini-server Ч чеклист
     отсутствие или найти PDRREF-запись.
 
 2.4 Fs_dc.cpp / Fs_dc.hpp
-[ ] Fs_Dc::Init: m_polygon.SetPath(&m_path) Ч нет члена m_path,
+[x] Fs_Dc::Init: m_polygon.SetPath(&m_path) Ч нет члена m_path,
     должно быть &m_Path.
-[ ] Fs_Dc::Init: m_polygon.SetHdc(hdc) Ч нет параметра hdc,
+[x] Fs_Dc::Init: m_polygon.SetHdc(hdc) Ч нет параметра hdc,
     должно быть iHdc.
-[ ] Fs_Dc::Init: перед m_polygon.SetPath/SetHdc нет
+[x] Fs_Dc::Init: перед m_polygon.SetPath/SetHdc нет
     m_polygon.Init().
 [ ] Fs_Dc::Shutdown: нет m_polygon.Shutdown().
 [ ] SetupDC dispatcher: pDc->SetupDC(..., prclBounds, ...) Ч
@@ -92,7 +92,7 @@ GRE mini-server Ч чеклист
     возвращает GPI_OK. ѕометить @warning или реализовать.
 
 2.7 Fs_bitmaps.cpp / Fs_bitmaps.hpp
-[ ] ѕосле GRE_DRV_9 (DrawBits); стоит лишн€€ `;`.
+[x] ѕосле GRE_DRV_9 (DrawBits); стоит лишн€€ `;`.
 [ ] ¬ .hpp возвращаемые типы LONG/INT/BOOL не совпадают с ULONG
     из GRE_DRV_N. ѕривести к ULONG (стиль, не ABI).
 [ ] .hpp не подключает pmddi.h / Fs_Dc.hpp Ч полагаетс€ на
@@ -123,7 +123,7 @@ GRE mini-server Ч чеклист
 
 3. ¬“ќ–ќ… Ё“јѕ Ч LINKAGE
 ------------------------
-[ ] —н€ть static с объ€влений и определений всех диспетчеров
+[x] —н€ть static с объ€влений и определений всех диспетчеров
     в Fs_*.hpp / Fs_*.cpp. —ейчас gre.cpp берЄт их адреса через
     (PFN)Name в g_tblDriver / g_tblInternal > internal linkage
     не даЄт адрес из другого TU > undefined reference.

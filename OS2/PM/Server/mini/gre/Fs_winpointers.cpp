@@ -13,7 +13,7 @@
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_4 (DeviceSetPointer)
+GRE_STUB_4 (DeviceSetPointer)
 
 /*!
  * @brief Dispatch for GreSetColorCursor — set the bitmaps that define a color cursor.
@@ -55,5 +55,5 @@ GRE_DRV_4 (DeviceSetPointer)
  * pointer definition to that identified by pPointerInfo."
  *
  */
-GRE_DRV_4 (SetColorCursor)
+GRE_STUB_4 (SetColorCursor)
 

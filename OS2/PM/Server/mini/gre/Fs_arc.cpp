@@ -1461,7 +1461,7 @@ LONG __cdecl PolySpline(HDC hdc, PPOINTL paptlPoint,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_7 (Oval)
+GRE_STUB_7 (Oval)
 
 /**
  * @brief
@@ -1476,7 +1476,7 @@ GRE_DRV_7 (Oval)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_4 (CookWholePath)
+GRE_STUB_4 (CookWholePath)
 
 /**
  * @brief
@@ -1491,7 +1491,7 @@ GRE_DRV_4 (CookWholePath)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_5 (CookPathCurves)
+GRE_STUB_5 (CookPathCurves)
 
 /**
  * @brief
@@ -1506,7 +1506,7 @@ GRE_DRV_5 (CookPathCurves)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_10(RenderPath)
+GRE_STUB_10(RenderPath)
 
 /**
  * @brief
@@ -1521,4 +1521,4 @@ GRE_DRV_10(RenderPath)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_5 (BoxExclusive)
+GRE_STUB_5 (BoxExclusive)

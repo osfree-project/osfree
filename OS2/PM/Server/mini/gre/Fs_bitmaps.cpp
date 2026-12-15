@@ -100,7 +100,7 @@
  *
  *
  */
-GRE_DRV_9 (DrawBits);
+GRE_STUB_9 (DrawBits);
 //static LONG __cdecl DrawBits(HDC a, PBYTE b, PBITMAPINFO2 c, LONG d, PPOINTL e, LONG f, ULONG g, PVOID pInstance, ULONG lFunction);
 
 /*!
@@ -255,7 +255,7 @@ GRE_DRV_9 (DrawBits);
  * done."
  *
  */
-GRE_DRV_9 (Bitblt)
+GRE_STUB_9 (Bitblt)
 
 /**
  * @brief
@@ -270,7 +270,7 @@ GRE_DRV_9 (Bitblt)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_8 (ScanLR)
+GRE_STUB_8 (ScanLR)
 
 /**
  * @brief
@@ -285,7 +285,7 @@ GRE_DRV_8 (ScanLR)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_5 (FloodFill)
+GRE_STUB_5 (FloodFill)
 
 /*!
  * @brief Dispatch for GreSaveScreenBits — save a rectangle of screen bits.
@@ -327,7 +327,7 @@ GRE_DRV_5 (FloodFill)
  * Programming Reference for further explanation.
  *
  */
-GRE_DRV_4 (SaveScreenBits)
+GRE_STUB_4 (SaveScreenBits)
 
 /*!
  * @brief Dispatch for GreRestoreScreenBits — restore saved screen bits.
@@ -432,7 +432,7 @@ GRE_DRV_4 (SaveScreenBits)
  * "Clipping is done on the restored bits, as necessary."
  *
  */
-GRE_DRV_6 (RestoreScreenBits)
+GRE_STUB_6 (RestoreScreenBits)
 
 /*!
  * @brief Dispatch for GreDeviceSetCursor — set the cursor bitmap.
@@ -481,4 +481,4 @@ GRE_DRV_6 (RestoreScreenBits)
  * Programming Reference for further explanation.
  *
  */
-GRE_DRV_5 (DeviceSetCursor)
+GRE_STUB_5 (DeviceSetCursor)

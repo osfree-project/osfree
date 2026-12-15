@@ -270,7 +270,7 @@ ULONG __cdecl DrawRLE(HDC hdc, PRLEHDR pRLEHDR,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_4 (DevicePolygonSet)
+GRE_STUB_4 (DevicePolygonSet)
 #define DevicePolygonSet32 DevicePolygonSet
 
 /*!
@@ -286,4 +286,4 @@ GRE_DRV_4 (DevicePolygonSet)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_DRV_5 (Polygon3d)
+GRE_STUB_5 (Polygon3d)

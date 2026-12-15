@@ -59,7 +59,7 @@
  * Programming Reference for further explanation.
  *
  */
-GRE_DRV_5 (GreDrvCharString)
+GRE_STUB_5 (GreDrvCharString)
 
 /*!
  * @brief Dispatch for GreCharStringPos — draw a character string at a position.
@@ -175,7 +175,7 @@ GRE_DRV_5 (GreDrvCharString)
  * Programming Reference for further explanation.
  *
  */
-GRE_DRV_10(GreCharStringPos)
+GRE_STUB_10(GreCharStringPos)
 
 
 /**
