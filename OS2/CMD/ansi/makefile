@@ -7,7 +7,6 @@
 PROJ = ansi
 TRGT = $(PROJ).exe
 DESC = Control utility for ANSI
-#defines object file names in format $(p)objname$(e)
 # msg.obj is temporary here. We must use MSGBIND tool here. Normal flow is to use MSGEXTRT, then MKMSGF and later - MSGBIND
 srcfiles = $(p)ansi$(e) $(p)msg$(e)
 # defines additional options for C compiler
@@ -25,14 +24,10 @@ $(PATH)msg.inc: $(PATH)$(PROJ).txt
   $(verbose)$(SAY) MKMSGF   $^.
   $(verbose)$(MC) $[@ $(PATH)msg.inc -Q -C -I$(MYDIR)$(PS)$(%OS2TK)$(SEP)h
 
-$(PATH)$(PROJ).txt: $(PATH)$(PROJ).ext
+$(PATH)$(PROJ).txt: $(PATH)$(PROJ).pro
   $(verbose)$(SAY) MSGEXTRT $^.
   $(verbose)$(ME) $< $^@
 
-$(PATH)$(PROJ).ext: .symbolic
- @%create $^@
- @%append $^@ >msg.asm
- @%append $^@ <$(%ROOT)build$(SEP)bin$(SEP)os2$(SEP)system$(SEP)oso001.msg
- @%append $^@ DOS1705
- @%append $^@ DOS1706
- @%append $^@ DOS1001
+$(PATH)$(PROJ).pro: .symbolic
+  $(verbose)$(SAY) MSGPROF $^.
+  $(MP) $(MYDIR)ansi.c /I $(MYDIR) $(%ROOT)build$(SEP)bin$(SEP)os2$(SEP)system$(SEP)oso001.msg /O $^@ 

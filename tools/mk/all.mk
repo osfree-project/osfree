@@ -186,6 +186,7 @@ DOX       = doxygen
 
 MC        = $(%INTERP)mkmsgf.exe
 ME        = $(%INTERP)msgextrt.exe
+MP        = $(%INTERP)msgprof.exe
 
 HC        = $(%INTERP)wipfc
 

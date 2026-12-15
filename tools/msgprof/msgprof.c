@@ -62,8 +62,6 @@
 #include  "version.h"
 #include  "dlist.h"
 
-#include  "dlist.h"
-
 #ifndef DATE
 /*!
 @def DATE
@@ -239,6 +237,34 @@ typedef struct msgprofinfo {
     DLIST msgids;                 /*!< List of found message IDs */
     DLIST identmap;               /*!< Identifier-to-number mapping list */
 } MSGPROFINFO;
+
+/*!
+ * @enum msgprof_optid
+ * @brief Internal identifiers of the recognized command line options.
+ */
+typedef enum msgprof_optid {
+    OPT_ASM = 0,   /*!< /ASM  - source file is assembler */
+    OPT_DOS,       /*!< /DOS  - scan for Dos* API calls */
+    OPT_TXT,       /*!< /TXT  - scan for TXT_ identifiers */
+    OPT_MSG,       /*!< /MSG  - scan for MSG_ identifiers */
+    OPT_REM,       /*!< /REM  - purpose unknown, ignored */
+    OPT_DBCS,      /*!< /DBCS - double byte range, not supported */
+    OPT_INCLUDE,   /*!< /I    - include file search path */
+    OPT_MSGDIR,    /*!< /P    - message file directory */
+    OPT_OUTPUT,    /*!< /O    - output control file */
+    OPT_VERBOSE,   /*!< /V    - verbose output */
+    OPT_HEADER     /*!< /H    - message identifier header */
+} MSGPROF_OPTID;
+
+/*!
+ * @struct msgprof_opt
+ * @brief Description of one recognized command line option.
+ */
+typedef struct msgprof_opt {
+    const char *name;  /*!< Option name without the leading prefix */
+    int takes_arg;     /*!< Non-zero if the option requires a value */
+    int id;            /*!< Internal option identifier */
+} MSGPROF_OPT;
 
 /* ====================================================================== */
 /* Function Prototypes                                                    */
@@ -474,26 +500,48 @@ int main(int argc, char *argv[])
 /*!
  * @brief Process command line parameters and execute the profiling.
  *
- * Parses all command line options, determines scan mode, processes
+ * Parses all command line options in a single pass, so switches and
+ * file names may appear in any order. Determines scan mode, processes
  * include files for identifier mapping, scans the source file, and
  * generates the control file output.
  * @param[in] argc Argument count.
  * @param[in] argv Argument vector.
- * @return 0 on success, error code on failure.
+ * @return Error code, 0 on success.
+ * @retval MKMSG_NOERROR Processing completed successfully.
+ * @retval MKMSG_NOINPUT_ERROR No input file name was supplied.
  */
 int processparams(int argc, char *argv[])
 {
-    unsigned long rc = 0;       /* return code */
-    unsigned long dlrc = 0;     /* dlist return code */
-    int ch = 0;                 /* getopt variable */
-    int txt_set = 0;            /* /TXT flag set */
-    int msg_set = 0;            /* /MSG flag set */
-    MSGPROFINFO info;           /* main info structure */
-    int i;                      /* option normalization index */
-    int j;                      /* option normalization index */
-    int matches;                /* number of matching option names */
-    int match;                  /* index of matched option name */
-    char *word;                 /* option word without prefix */
+    unsigned long rc = 0;         /* return code */
+    unsigned long dlrc = 0;       /* dlist return code */
+    int txt_set = 0;              /* /TXT flag set */
+    int msg_set = 0;              /* /MSG flag set */
+    MSGPROFINFO info;             /* main info structure */
+    int i;                        /* argument index */
+    int j;                        /* option table index */
+    int matches;                  /* number of matching option names */
+    int match;                    /* index of matched option name */
+    size_t wlen;                  /* length of the option word */
+    size_t nlen;                  /* length of the option name */
+    char *arg;                    /* current argument */
+    char *word;                   /* option word without prefix */
+    char *value;                  /* attached option value */
+    char *msgdir_env;             /* MSGDIR environment value */
+
+    /* Option table. Names may be abbreviated uniquely. */
+    static const MSGPROF_OPT opt_table[] = {
+        {"ASM",  0, OPT_ASM},
+        {"DOS",  0, OPT_DOS},
+        {"TXT",  0, OPT_TXT},
+        {"MSG",  0, OPT_MSG},
+        {"REM",  0, OPT_REM},
+        {"DBCS", 1, OPT_DBCS},
+        {"I",    1, OPT_INCLUDE},
+        {"P",    1, OPT_MSGDIR},
+        {"O",    1, OPT_OUTPUT},
+        {"V",    0, OPT_VERBOSE},
+        {"H",    1, OPT_HEADER}
+    };
 
     /* Initialize structure */
     memset(&info, 0, sizeof(MSGPROFINFO));
@@ -502,111 +550,115 @@ int processparams(int argc, char *argv[])
     info.src_type = 0;
     strcpy(info.header, DEFAULT_HEADER);
 
-    /* Normalize multi-character switches: getopt() accepts only
-     * single-character options, so /ASM, /DOS, /TXT, /MSG, /REM
-     * and /DBCS must be translated before the getopt() loop.
-     * Options may be abbreviated uniquely. */
+    /* Single pass over the arguments: a leading '/' or '-' marks a
+     * switch, everything else is a positional file name. The value
+     * of an option may be attached (/IC:\dir, /O:file) or separate. */
+    for (i = 1; i < argc; i++)
     {
-        static const char *opt_names[6] =
-            {"ASM", "DOS", "TXT", "MSG", "REM", "DBCS"};
-        static const char opt_chars[6] = {'a', 0, 't', 'm', 'r', 'd'};
+        arg = argv[i];
 
-        for (i = 1; i < argc; i++)
+#ifndef UNIX
+        if (arg[0] != '/' && arg[0] != '-')
+#else
+        if (arg[0] != '-')
+#endif
         {
-            if (argv[i][0] != '/' && argv[i][0] != '-')
-                continue;
-            word = argv[i] + 1;
-            if (word[0] == '\0')
-                continue;
-            matches = 0;
-            match = -1;
-            for (j = 0; j < 6; j++)
+            if (info.infile[0] == '\0')
             {
-                if (strnicmp(opt_names[j], word, strlen(word)) == 0)
+                strncpy(info.infile, arg, sizeof(info.infile) - 1);
+            }
+            else if (info.msgfile[0] == '\0')
+            {
+                strncpy(info.msgfile, arg, sizeof(info.msgfile) - 1);
+            }
+            else
+            {
+                ProgError(MKMSG_GETOPT_ERROR,
+                          "MSGPROF: Too many file names");
+            }
+            continue;
+        }
+
+        word = arg + 1;
+        if (word[0] == '\0')
+        {
+            ProgError(MKMSG_GETOPT_ERROR,
+                      "MSGPROF: Syntax error unknown option");
+        }
+
+        if (word[0] == '?')
+        {
+            prgheading();
+            usagelong();
+            exit(0);
+        }
+
+        /* Resolve the option name. A shorter word is an abbreviation,
+         * a longer word is a full name with an attached value. */
+        wlen = strlen(word);
+        matches = 0;
+        match = -1;
+        value = NULL;
+
+        for (j = 0; j < (int)(sizeof(opt_table) / sizeof(opt_table[0])); j++)
+        {
+            nlen = strlen(opt_table[j].name);
+            if (wlen <= nlen)
+            {
+                if (strnicmp(opt_table[j].name, word, wlen) == 0)
                 {
                     matches++;
                     match = j;
+                    value = NULL;
                 }
             }
-            if (matches > 1)
-                ProgError(MKMSG_GETOPT_ERROR,
-                          "MSGPROF: Ambiguous option");
-            if (matches == 1)
+            else if (opt_table[j].takes_arg &&
+                     strnicmp(opt_table[j].name, word, nlen) == 0)
             {
-                if (match == 1)
-                {
-                    /* /DOS: set scan flag and remove the argument */
-                    info.scan_mode |= SCAN_DOS;
-                    for (j = i; j < argc - 1; j++)
-                        argv[j] = argv[j + 1];
-                    argc--;
-                    i--;
-                }
-                else
-                {
-                    argv[i][0] = '-';
-                    argv[i][1] = opt_chars[match];
-                    argv[i][2] = '\0';
-                }
+                matches++;
+                match = j;
+                value = word + nlen;
             }
         }
-    }
 
-    /* Get program arguments using getopt() */
-    while ((ch = getopt(argc, argv, "aAdDhHi:I:mMp:P:rRtTvV")) != -1)
-    {
-        switch (ch)
+        if (matches == 0)
         {
-        case 'a':
-        case 'A':
+            ProgError(MKMSG_GETOPT_ERROR,
+                      "MSGPROF: Syntax error unknown option");
+        }
+        if (matches > 1)
+        {
+            ProgError(MKMSG_GETOPT_ERROR,
+                      "MSGPROF: Ambiguous option");
+        }
+
+        /* Fetch the option value if it was not attached */
+        if (opt_table[match].takes_arg)
+        {
+            if (value != NULL && (*value == ':' || *value == '='))
+                value++;
+            if (value == NULL || *value == '\0')
+            {
+                if (i + 1 >= argc)
+                {
+                    ProgError(MKMSG_GETOPT_ERROR,
+                              "MSGPROF: No argument for option");
+                }
+                value = argv[++i];
+            }
+        }
+
+        switch (opt_table[match].id)
+        {
+        case OPT_ASM:
             info.src_type = SRC_ASM;
             break;
 
-        case 'd':
-        case 'D':
-            /* /DBCS - not supported */
-            ProgError(MKMSG_GETOPT_ERROR,
-                      "MSGPROF: Sorry, DBCS not supported");
+        case OPT_DOS:
+            info.scan_mode |= SCAN_DOS;
             break;
 
-        case 'h':
-        case 'H':
-            if (optarg)
-            {
-                /* Extract 3-char prefix from header string */
-                strncpy(info.header, optarg, 3);
-                info.header[3] = '\0';
-            }
-            break;
-
-        case 'i':
-        case 'I':
-            strncpy(info.include, optarg, sizeof(info.include) - 1);
-            break;
-
-        case 'm':
-        case 'M':
-            if (txt_set)
-            {
-                ProgError(MKMSG_GETOPT_ERROR,
-                          "MSGPROF: /TXT and /MSG flags incompatible.");
-            }
-            msg_set = 1;
-            info.scan_mode |= SCAN_MSG;
-            break;
-
-        case 'p':
-        case 'P':
-            strncpy(info.msgdir, optarg, sizeof(info.msgdir) - 1);
-            break;
-
-        case 'r':
-        case 'R':
-            /* /REM - purpose unknown, ignore */
-            break;
-
-        case 't':
-        case 'T':
+        case OPT_TXT:
             if (msg_set)
             {
                 ProgError(MKMSG_GETOPT_ERROR,
@@ -616,15 +668,45 @@ int processparams(int argc, char *argv[])
             info.scan_mode |= SCAN_TXT;
             break;
 
-        case 'v':
-        case 'V':
+        case OPT_MSG:
+            if (txt_set)
+            {
+                ProgError(MKMSG_GETOPT_ERROR,
+                          "MSGPROF: /TXT and /MSG flags incompatible.");
+            }
+            msg_set = 1;
+            info.scan_mode |= SCAN_MSG;
+            break;
+
+        case OPT_REM:
+            /* /REM - purpose unknown, ignore */
+            break;
+
+        case OPT_DBCS:
+            ProgError(MKMSG_GETOPT_ERROR,
+                      "MSGPROF: Sorry, DBCS not supported");
+            break;
+
+        case OPT_INCLUDE:
+            strncpy(info.include, value, sizeof(info.include) - 1);
+            break;
+
+        case OPT_MSGDIR:
+            strncpy(info.msgdir, value, sizeof(info.msgdir) - 1);
+            break;
+
+        case OPT_OUTPUT:
+            strncpy(info.outfile, value, sizeof(info.outfile) - 1);
+            break;
+
+        case OPT_VERBOSE:
             info.verbose = 1;
             break;
 
-        case '?':
-            prgheading();
-            usagelong();
-            exit(0);
+        case OPT_HEADER:
+            /* Extract 3-char prefix from header string */
+            strncpy(info.header, value, 3);
+            info.header[3] = '\0';
             break;
 
         default:
@@ -634,22 +716,12 @@ int processparams(int argc, char *argv[])
         }
     }
 
-    /* Check for input file */
-    if (optind >= argc)
+    /* An input file name is mandatory */
+    if (info.infile[0] == '\0')
     {
         prgheading();
         helpshort();
         exit(MKMSG_NOINPUT_ERROR);
-    }
-
-    /* Get input file */
-    strncpy(info.infile, argv[optind], sizeof(info.infile) - 1);
-    optind++;
-
-    /* Get optional message file */
-    if (optind < argc)
-    {
-        strncpy(info.msgfile, argv[optind], sizeof(info.msgfile) - 1);
     }
 
     /* Check input file exists */
@@ -678,14 +750,22 @@ int processparams(int argc, char *argv[])
             info.scan_mode = SCAN_MSG;
     }
 
-    /* Generate output file name */
-    sprintf(info.outfile, "%s.pro", info.infname);
+    /* Generate output file name if not provided */
+    if (info.outfile[0] == '\0')
+    {
+        sprintf(info.outfile, "%s.pro", info.infname);
+    }
+
+    /* check input == output file */
+    if (!strcmp(info.infile, info.outfile))
+    {
+        ProgError(MKMSG_IN_OUT_COMPARE,
+                  "MSGPROF: Input file same as output file");
+    }
 
     /* Setup message file path if not provided */
     if (info.msgfile[0] == '\0')
     {
-        char *msgdir_env;
-
         /* Try /P parameter first, then MSGDIR env var */
         if (info.msgdir[0] != '\0')
         {
@@ -718,7 +798,7 @@ int processparams(int argc, char *argv[])
     {
         printf("MSGPROF Version 1.4\n");
         printf("Creating %s for %s from %s\n",
-               info.outfile, info.infname, info.infile);
+               info.outfile, info.infile, info.msgfile);
     }
 
     /* Create identifier mapping list */
@@ -811,14 +891,16 @@ int determine_srctype(MSGPROFINFO *info)
 /* ====================================================================== */
 
 /*!
-@brief Parse include files to build identifier-to-number mapping.
-
-Searches for basemid.inc/h and utilmd*.inc/h files in the include
-paths and current directory. Builds a mapping of symbolic identifiers
-to message numbers.
-@param[in,out] info MSGPROF info structure.
-@return 0 on success, error code on failure.
-*/
+ * @brief Parse include files to build identifier-to-number mapping.
+ *
+ * Searches for basemid.inc/h and utilmd*.inc/h files in the /I path,
+ * the directory of the source file, the INCLUDE environment variable
+ * and the current directory. Builds a mapping of symbolic identifiers
+ * to message numbers.
+ * @param[in,out] info MSGPROF info structure.
+ * @return Error code, 0 on success.
+ * @retval MKMSG_NOERROR All reachable include files were processed.
+ */
 int parseincludes(MSGPROFINFO *info)
 {
     char searchpath[_MAX_PATH];
@@ -827,13 +909,42 @@ int parseincludes(MSGPROFINFO *info)
     char *ev;
     char *s;
     char *p;
+    size_t len;
 
     memset(dup, 0, sizeof(dup));
 
-    /* Build search path: /I parameter + INCLUDE env + current dir */
+    /* Build search path: /I parameter + source file directory +
+     * INCLUDE env + current dir */
     if (info->include[0] != '\0')
     {
         strcat(dup, info->include);
+    }
+
+    /* Add the directory of the source file being scanned */
+    searchpath[0] = '\0';
+    strcat(searchpath, info->indrive);
+    strcat(searchpath, info->indir);
+    len = strlen(searchpath);
+    while (len > 0 &&
+           (searchpath[len - 1] == '\\' || searchpath[len - 1] == '/'))
+    {
+        searchpath[--len] = '\0';
+    }
+    if (len > 0 && searchpath[len - 1] == ':')
+    {
+        strcat(searchpath, ".");
+    }
+    if (searchpath[0] != '\0')
+    {
+        if (dup[0] != '\0')
+        {
+#ifndef UNIX
+            strcat(dup, ";");
+#else
+            strcat(dup, ":");
+#endif
+        }
+        strcat(dup, searchpath);
     }
 
     ev = getenv("INCLUDE");
@@ -850,11 +961,16 @@ int parseincludes(MSGPROFINFO *info)
         strcat(dup, ev);
     }
 
-    /* Add current directory if path is empty */
-    if (dup[0] == '\0')
+    /* Always search the current directory as well */
+    if (dup[0] != '\0')
     {
-        strcat(dup, ".");
+#ifndef UNIX
+        strcat(dup, ";");
+#else
+        strcat(dup, ":");
+#endif
     }
+    strcat(dup, ".");
 
     /* Iterate through path components */
     s = dup;
@@ -867,6 +983,26 @@ int parseincludes(MSGPROFINFO *info)
         if (p != NULL)
         {
             *p = '\0';
+        }
+
+        /* Copy the path component and strip trailing separators so
+         * that a caller supplied path like "C:\dir\" does not produce
+         * a doubled separator in the search mask */
+        strncpy(searchpath, s, sizeof(searchpath) - 1);
+        searchpath[sizeof(searchpath) - 1] = '\0';
+        len = strlen(searchpath);
+        while (len > 0 &&
+               (searchpath[len - 1] == '\\' || searchpath[len - 1] == '/'))
+        {
+            searchpath[--len] = '\0';
+        }
+        if (len > 0 && searchpath[len - 1] == ':')
+        {
+            strcat(searchpath, ".");
+        }
+        if (searchpath[0] == '\0')
+        {
+            strcpy(searchpath, ".");
         }
 
         /* Search for include files based on scan mode */
@@ -882,7 +1018,7 @@ int parseincludes(MSGPROFINFO *info)
             for (i = 0; i < 2; i++)
             {
                 memset(filename, 0, sizeof(filename));
-                strcat(filename, s);
+                strcat(filename, searchpath);
 #ifndef UNIX
                 strcat(filename, "\\");
 #else
@@ -900,7 +1036,7 @@ int parseincludes(MSGPROFINFO *info)
                         do {
                             char fullpath[_MAX_PATH];
                             memset(fullpath, 0, sizeof(fullpath));
-                            strcat(fullpath, s);
+                            strcat(fullpath, searchpath);
                             strcat(fullpath, "\\");
                             strcat(fullpath, c_file.name);
 
@@ -919,7 +1055,7 @@ int parseincludes(MSGPROFINFO *info)
                     DIR *dir;
                     struct dirent *dp;
 
-                    if ((dir = opendir(s)) != NULL)
+                    if ((dir = opendir(searchpath)) != NULL)
                     {
                         while ((dp = readdir(dir)) != NULL)
                         {
@@ -927,7 +1063,7 @@ int parseincludes(MSGPROFINFO *info)
                             char *ext;
 
                             memset(fullpath, 0, sizeof(fullpath));
-                            strcat(fullpath, s);
+                            strcat(fullpath, searchpath);
                             strcat(fullpath, "/");
                             strcat(fullpath, dp->d_name);
 
@@ -965,7 +1101,7 @@ int parseincludes(MSGPROFINFO *info)
             for (i = 0; i < 2; i++)
             {
                 memset(filename, 0, sizeof(filename));
-                strcat(filename, s);
+                strcat(filename, searchpath);
 #ifndef UNIX
                 strcat(filename, "\\");
 #else
@@ -983,7 +1119,7 @@ int parseincludes(MSGPROFINFO *info)
                         do {
                             char fullpath[_MAX_PATH];
                             memset(fullpath, 0, sizeof(fullpath));
-                            strcat(fullpath, s);
+                            strcat(fullpath, searchpath);
                             strcat(fullpath, "\\");
                             strcat(fullpath, c_file.name);
 
@@ -1002,7 +1138,7 @@ int parseincludes(MSGPROFINFO *info)
                     DIR *dir;
                     struct dirent *dp;
 
-                    if ((dir = opendir(s)) != NULL)
+                    if ((dir = opendir(searchpath)) != NULL)
                     {
                         while ((dp = readdir(dir)) != NULL)
                         {
@@ -1010,7 +1146,7 @@ int parseincludes(MSGPROFINFO *info)
                             char *ext;
 
                             memset(fullpath, 0, sizeof(fullpath));
-                            strcat(fullpath, s);
+                            strcat(fullpath, searchpath);
                             strcat(fullpath, "/");
                             strcat(fullpath, dp->d_name);
 
@@ -1232,16 +1368,17 @@ int scansource(MSGPROFINFO *info)
 }
 
 /*!
-@brief Scan source file for identifiers with a given prefix.
-
-Reads the source file line by line and searches for occurrences
-of the specified prefix. When found, extracts the full identifier
-and looks up its message number in the mapping list.
-@param[in,out] info   MSGPROF info structure.
-@param[in]     fp     File pointer to the source file.
-@param[in]     prefix Prefix string to search for (e.g., "TXT_" or "MSG_").
-@return 0 on success, error code on failure.
-*/
+ * @brief Scan source file for identifiers with a given prefix.
+ *
+ * Reads the source file line by line and searches for occurrences
+ * of the specified prefix. When found, extracts the full identifier
+ * and looks up its message number in the mapping list.
+ * @param[in,out] info   MSGPROF info structure.
+ * @param[in]     fp     File pointer to the source file.
+ * @param[in]     prefix Prefix string to search for ("TXT_" or "MSG_").
+ * @return Error code, 0 on success.
+ * @retval MKMSG_NOERROR The whole file was scanned.
+ */
 int scanforprefix(MSGPROFINFO *info, FILE *fp, char *prefix)
 {
     char *line = NULL;
@@ -1253,7 +1390,6 @@ int scanforprefix(MSGPROFINFO *info, FILE *fp, char *prefix)
     while (!feof(fp))
     {
         char *pos;
-        char *start;
 
         if (!getline(&line, &line_size, fp))
             break;
@@ -1274,7 +1410,8 @@ int scanforprefix(MSGPROFINFO *info, FILE *fp, char *prefix)
             strncpy(ident, pos, prefix_len);
             p = pos + prefix_len;
 
-            while (*p && (isalnum(*p) || *p == '_') &&
+            while (*p &&
+                   (isalnum((unsigned char)*p) || *p == '_') &&
                    ident_len < MAX_IDENT_LEN - prefix_len - 1)
             {
                 ident[prefix_len + ident_len] = *p;
@@ -1301,14 +1438,15 @@ int scanforprefix(MSGPROFINFO *info, FILE *fp, char *prefix)
 }
 
 /*!
-@brief Scan source file for DOS API function calls.
-
-Reads the source file and searches for DOS API function names
-from the built-in table. When found, adds associated message numbers.
-@param[in,out] info MSGPROF info structure.
-@param[in]     fp   File pointer to the source file.
-@return 0 on success, error code on failure.
-*/
+ * @brief Scan source file for DOS API function calls.
+ *
+ * Reads the source file and searches for DOS API function names
+ * from the built-in table. When found, adds associated message numbers.
+ * @param[in,out] info MSGPROF info structure.
+ * @param[in]     fp   File pointer to the source file.
+ * @return Error code, 0 on success.
+ * @retval MKMSG_NOERROR The whole file was scanned.
+ */
 int scanfordosapi(MSGPROFINFO *info, FILE *fp)
 {
     char *line = NULL;
@@ -1327,7 +1465,7 @@ int scanfordosapi(MSGPROFINFO *info, FILE *fp)
             char *p;
             for (p = line; *p; p++)
             {
-                *p = toupper(*p);
+                *p = toupper((unsigned char)*p);
             }
         }
 
@@ -1441,18 +1579,18 @@ void checkdup(ADDRESS Object, TAG ObjectTag,
 }
 
 /*!
-@brief Add a message number to the output list.
-
-Checks for duplicates before adding. Uses the DLIST library
-with the message number as the tag.
-@param[in,out] info   MSGPROF info structure.
-@param[in]     msgnum Message number to add.
-*/
+ * @brief Add a message number to the output list.
+ *
+ * Checks for duplicates before adding. Uses the DLIST library
+ * with the message number as the tag.
+ * @param[in,out] info   MSGPROF info structure.
+ * @param[in]     msgnum Message number to add.
+ */
 void addmsgid(MSGPROFINFO *info, int msgnum)
 {
     unsigned long dlrc;
     DUPCHECK_PARAM check;
-    char msgid_str[5];
+    char msgid_str[MAX_MSGID_LEN];
 
     /* Check for duplicate */
     check.msgnum = msgnum;
@@ -1570,31 +1708,34 @@ void usagelong(void)
 }
 
 /*!
-@brief Print the short usage line.
-*/
+ * @brief Print the short usage line.
+ */
 void helpshort(void)
 {
     printf("\nMSGPROF [/ASM] [/DOS] [/TXT | /MSG] [/REM] <inputfile> "
            "[<messagefile>]\n");
     printf("        [/I <include file path>] [/P <msg file directory>]\n");
-    printf("        [/V] [/H <HEADER>] [/DBCS <DBCS range or country>]\n");
+    printf("        [/O <outputfile>] [/V] [/H <HEADER>]\n");
+    printf("        [/DBCS <DBCS range or country>]\n");
 }
 
 /*!
-@brief Print the long usage/help text.
-*/
+ * @brief Print the long usage/help text.
+ */
 void helplong(void)
 {
     printf("\nUse MSGPROF as follows:\n");
     printf("  MSGPROF [/ASM] [/DOS] [/TXT | /MSG] [/REM] <inputfile> "
            "[<messagefile>]\n");
     printf("          [/I <include file path>] [/P <msg file directory>]\n");
-    printf("          [/V] [/H <HEADER>] [/DBCS <DBCS range or country>]\n");
+    printf("          [/O <outputfile>] [/V] [/H <HEADER>]\n");
+    printf("          [/DBCS <DBCS range or country>]\n");
     printf("\nwhere the default values are:\n");
     printf("   path       -  INCLUDE environment variable (=%s)\n",
            getenv("INCLUDE") ? getenv("INCLUDE") : "unassigned");
     printf("   directory  -  MSGDIR environment variable (=%s)\n",
            getenv("MSGDIR") ? getenv("MSGDIR") : "unassigned");
+    printf("   outputfile -  <inputfile>.pro in current directory\n");
     printf("   HEADER     -  \"%s0000\"\n", DEFAULT_HEADER);
     printf("   DBCS range -  none\n");
     printf("\nA valid DBCS range is: n10,n11,n20,n21,...,nn0,nn1\n");
