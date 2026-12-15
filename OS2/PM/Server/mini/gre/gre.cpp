@@ -3606,67 +3606,3113 @@ GRE_DRV_5 (GreDrvQueryDevFntMetrics)
  */
 GRE_DRV_4 (GreDrvDeviceEnableYInversion)
 
+/*!
+ * @brief Dispatch for GreQueryDeviceBitmaps - enumerate the bitmap
+ *        formats supported by the device.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to an array of BITMAPFORMAT
+ *                        structures that receives the supported
+ *                        formats, or NULL to query only the number of
+ *                        formats.
+ * @param [in]  a3        Number of BITMAPFORMAT elements available at
+ *                        a2, or 0 when a2 is NULL.
+ * @param [in]  a4        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryDeviceBitmaps.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Query accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryDeviceBitmaps (INCL_GRE_DEVICE, NGre 0x000040D0):
+ * "GreQueryDeviceBitmaps returns the list of bitmap formats
+ * supported by the device.  The caller passes a buffer and a count;
+ * when the buffer is NULL the function returns the number of formats
+ * available."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The function is mandatory for all presentation drivers.  It is
+ * called by GpiQueryDeviceBitmaps and by the engine when it needs to
+ * decide which bitmap format to use for a memory DC.  The returned
+ * list is ordered so that the driver's preferred format comes first.
+ *
+ * @note Installed in g_tblDriver slot 0xD0.  The public macro
+ *       GreQueryDeviceBitmaps(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryDeviceBitmaps)
+
+/*!
+ * @brief Dispatch for GreEscape - pass a driver-specific escape
+ *        request through to the presentation driver.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Escape code (lEscape) selecting the
+ *                        driver-specific operation.
+ * @param [in]  a3        Number of bytes in the input buffer a4.
+ * @param [in]  a4        Pointer to the input data, or NULL when
+ *                        a3 is 0.
+ * @param [out] a5        Pointer to a LONG that receives the number
+ *                        of bytes written into a6, or NULL when no
+ *                        output is expected.
+ * @param [out] a6        Pointer to the output buffer, or NULL when
+ *                        no output is expected.
+ * @param [in]  a7        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreEscape.
+ *
+ * @return LONG result.
+ * @retval >=0  Escape-specific result code.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreEscape (INCL_GRE_DEVICE, NGre 0x000040D2):
+ * "GreEscape passes a driver-specific escape request from the
+ * application through to the presentation driver.  The interpretation
+ * of the escape code and of the input and output buffers is defined
+ * by the driver."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * GreEscape is the generic mechanism by which GpiEscape reaches the
+ * driver.  A driver that does not recognize an escape code must post
+ * PMERR_DEV_FUNC_NOT_INSTALLED and return a negative value; the
+ * engine then reports the error to the application.  The engine
+ * itself does not interpret the buffers; they are passed verbatim to
+ * the driver.
+ *
+ * @note Installed in g_tblDriver slot 0xD2.  The public macro
+ *       GreEscape(a,b,c,d,e,f) expands to Gre32Entry8, so the handler
+ *       receives the GRE_DRV_8 stub shape (a1, a2, a3, a4, a5, a6,
+ *       a7, fnCode); a7 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_8 (GreDrvEscape)
+
+/*!
+ * @brief Dispatch for GreQueryHardcopyCaps - query the hardcopy
+ *        capabilities of the device.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Starting capability index (lStart).
+ * @param [in]  a3        Number of capability entries to return.
+ * @param [out] a4        Pointer to an array of HCINFO structures
+ *                        that receives the capability data, or NULL
+ *                        to query only the required size.
+ * @param [in]  a5        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryHardcopyCaps.
+ *
+ * @return LONG result.
+ * @retval >=0  Number of HCINFO entries returned (or required).
+ * @retval DQHC_ERROR  Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryHardcopyCaps (INCL_GRE_DEVICE, NGre 0x000040D3):
+ * "GreQueryHardcopyCaps returns the hardcopy capabilities of the
+ * device.  The function is used by DevQueryCaps and by the spooler
+ * when it prepares a job for a printer.  Drivers that do not support
+ * hardcopy return DQHC_ERROR."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The HCINFO entries describe the paper sizes, orientations and
+ * trays the device supports; the application uses them to populate
+ * the printer dialog.  A display driver whose device is not a
+ * hardcopy device returns DQHC_ERROR.  The two-call idiom (a4 NULL
+ * first to learn the count, then a4 non-NULL to fetch) is standard.
+ *
+ * @note Installed in g_tblDriver slot 0xD3.  The public macro
+ *       GreQueryHardcopyCaps(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvQueryHardcopyCaps)
+
+/*!
+ * @brief Dispatch for GreQueryDevResource2 - retrieve a resource
+ *        handle owned by the presentation driver.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Resource type (lType) identifying which class
+ *                        of resource is requested.
+ * @param [in] a3         Resource index (lIndex) selecting an element
+ *                        within the class selected by a2.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryDevResource2.
+ *
+ * @return Pointer to the requested resource, or NULL when the
+ *         resource is not available.
+ * @retval non-NULL  Address of the driver-owned resource.
+ * @retval NULL      Resource not available or error.
+ *
+ * @par EDM2 Reference
+ * GreQueryDevResource2 (INCL_GRE_DEVICE, NGre 0x000040D4):
+ * "GreQueryDevResource2 returns a pointer to a device resource
+ * identified by the resource type and index.  The function replaces
+ * GreQueryDevResource where the original name collided with the
+ * newer resource API; the two functions differ only in name."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ *
+ * @par Remarks
+ * The returned pointer belongs to the driver and must not be freed
+ * by the caller.  The pointer remains valid for the lifetime of the
+ * device context; a driver that cannot satisfy the request returns
+ * NULL and posts PMERR_DEV_FUNC_NOT_INSTALLED.  The exact set of
+ * resource types and indexes is driver-specific and is queried
+ * through the same function by passing a NULL pointer for the first
+ * element of each class.
+ *
+ * @note Installed in g_tblDriver slot 0xD4.  The public macro
+ *       GreQueryDevResource2(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives the GRE_DRV_5 stub shape (a1, a2, a3, a4,
+ *       fnCode); a4 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_DRV_5 (GreDrvQueryDevResource2)
+
+/*!
+ * @brief Dispatch for GreGetVisRects - enumerate the rectangles of the
+ *        current visible region.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Pointer to a RECTL that bounds the
+ *                        enumeration, or NULL to enumerate the whole
+ *                        visible region.
+ * @param [in,out] a3     Pointer to a RGNRECT structure that controls
+ *                        the enumeration and receives the count of
+ *                        rectangles returned.
+ * @param [out] a4        Pointer to an array of RECTL structures that
+ *                        receives the rectangles, or NULL to query
+ *                        only the count.
+ * @param [in]  a5        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetVisRects.
+ *
+ * @return INT result.
+ * @retval >0  Number of rectangles returned (or required).
+ * @retval 0   No rectangles match the selection.
+ *
+ * @par EDM2 Reference
+ * GreGetVisRects (INCL_GRE_PALETTE, NGre 0x000040DE):
+ * "GreGetVisRects returns the rectangles that make up the visible
+ * region of the device context.  The function is used by the Window
+ * Manager and by the spooler when they need the exact shape of the
+ * visible area rather than its bounding rectangle."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_HDC
+ * - PMERR_INV_RECT
+ * - PMERR_INV_REGION_CONTROL
+ *
+ * @par Remarks
+ * The enumeration follows the same RGNRECT protocol as
+ * GreGetClipRects and GreGetRegionRects: the caller supplies a
+ * control structure that selects the traversal direction and the
+ * maximum number of rectangles to return, and the function writes
+ * the returned count back into the control structure.  A driver
+ * that does not maintain a separate visible region should chain to
+ * the engine default, which reads the visible region from the
+ * engine-side state.
+ *
+ * @note Installed in g_tblDriver slot 0xDE.  The public macro
+ *       GreGetVisRects(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives the GRE_DRV_6 stub shape (a1, a2, a3, a4,
+ *       a5, fnCode); a5 is the pmddim-inserted placeholder replaced
+ *       with the instance pointer.
+ */
 GRE_DRV_6 (GreDrvGetVisRects)
 
 /* ======================================================================== */
 /*  Per-function stubs (internal table)                                   */
 /* ======================================================================== */
 
+/*!
+ * @brief Internal GRE handler for GreResetDC - reset the device
+ *        context to its post-open state.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags selecting which parts of the
+ *                        DC state are reset.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreResetDC.
+ *
+ * @return ULONG result.
+ * @retval 0         Reset completed.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreResetDC (INCL_GRE_DCS, NGre 0x00004202):
+ * "GreResetDC resets the device context to its initial state, as if
+ * it had just been opened.  All attributes, the current position,
+ * the current path and the clip region are restored to their
+ * defaults; resources selected into the DC are deselected."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_HDC_BUSY
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_INV_RECT
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_HDC
+ * - PMERR_INV_HRGN
+ * - PMERR_INV_REGION_CONTROL
+ * - PMERR_INV_HBITMAP
+ * - PMERR_INV_DC_TYPE
+ * - PMERR_INV_ID
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INV_INFO_TABLE
+ * - PMERR_INV_BITMAP_DIMENSION
+ * - PMERR_INV_SCAN_START
+ *
+ * @par Remarks
+ * GreResetDC is used by DevResetDC and by the engine when a printer
+ * job is finished or cancelled.  The reset is equivalent to closing
+ * and reopening the DC except that the handle itself is preserved;
+ * the driver may therefore reuse resources that would otherwise be
+ * discarded on close.
+ *
+ * @note Installed in g_tblInternal slot 0x02.  The public macro
+ *       GreResetDC(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntResetDCStub)
+
+/*!
+ * @brief Internal GRE handler for GreResetDC2 - reset the device
+ *        context with extended options.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags selecting which parts of the
+ *                        DC state are reset, including flags that are
+ *                        not available through GreResetDC.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreResetDC2.
+ *
+ * @return ULONG result.
+ * @retval 0         Reset completed.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreResetDC2 (INCL_GRE_DCS, NGre 0x0000426B):
+ * "GreResetDC2 is the extended form of GreResetDC.  It resets the
+ * device context to its initial state and accepts an extended set of
+ * option flags selecting which parts of the DC state are reset.  The
+ * handle itself is preserved."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INV_IN_AREA
+ * - PMERR_INV_IN_PATH
+ * - PMERR_HDC_BUSY
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_INV_RECT
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_HDC
+ * - PMERR_INV_HRGN
+ * - PMERR_INV_REGION_CONTROL
+ * - PMERR_INV_HBITMAP
+ * - PMERR_INV_DC_TYPE
+ * - PMERR_INV_ID
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INV_INFO_TABLE
+ * - PMERR_INV_BITMAP_DIMENSION
+ * - PMERR_INV_SCAN_START
+ *
+ * @par Remarks
+ * GreResetDC2 is used when the application needs to reset only part
+ * of the DC state, for example when switching printer jobs without
+ * losing the realized font set.  The semantics of the extended
+ * option flags are driver-specific; drivers that do not recognize a
+ * flag must reject the call as a whole rather than apply a subset.
+ *
+ * @note Installed in g_tblInternal slot 0x6B.  The public macro
+ *       GreResetDC2(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntResetDC2Stub)
+
+/*!
+ * @brief Internal GRE handler for GreGetHandle - retrieve a handle
+ *        associated with the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Handle index selecting which handle of the
+ *                        DC is requested.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetHandle.
+ *
+ * @return LONG handle value, or negative on error.
+ * @retval >=0  Requested handle.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreGetHandle (INCL_GRE_DCS, NGre 0x00004203):
+ * "GreGetHandle returns a handle owned by the device context.  The
+ * handle index selects which handle is requested; the set of
+ * supported indexes is fixed by the graphics engine and is the same
+ * across all drivers."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreGetHandle is the read side of the handle protocol that
+ * GreSetHandle writes.  The handles returned are opaque to the
+ * application; they are used by the graphics engine to associate
+ * driver-private data with the DC, for example the device context
+ * for the underlying hardware or the handle of the currently
+ * selected bitmap.
+ *
+ * @note Installed in g_tblInternal slot 0x03, and also used as a
+ *       filler in slots 0x29, 0x2A, 0x4A through 0x4F, 0x6C, 0x6D
+ *       and 0x6F through 0xFF.  The public macro GreGetHandle(a,b)
+ *       expands to Gre32Entry4, so the handler receives (a1, a2, a3,
+ *       fnCode); a3 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_STUB_4 (GreIntGetHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetHandle - store a handle
+ *        associated with the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Handle value to store.
+ * @param [in] a3         Handle index selecting which handle of the
+ *                        DC is written.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetHandle.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Handle stored.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetHandle (INCL_GRE_DCS, NGre 0x00004204):
+ * "GreSetHandle stores a handle owned by the device context.  The
+ * handle index selects which handle is written; the handle value
+ * must have been produced by the corresponding GreGetHandle call or
+ * by the driver itself."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreSetHandle is the write side of the handle protocol that
+ * GreGetHandle reads.  The handle values are opaque to the
+ * application; the graphics engine uses them to associate
+ * driver-private data with the DC.  A driver that does not maintain
+ * private handles may accept the call and ignore the new value, but
+ * must still return TRUE so that the engine can proceed.
+ *
+ * @note Installed in g_tblInternal slot 0x04.  The public macro
+ *       GreSetHandle(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives (a1, a2, a3, a4, fnCode); a4 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_5 (GreIntSetHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetProcessControl - retrieve the
+ *        process-control flags of the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreGetProcessControl.
+ *
+ * @return LONG process-control flags.
+ * @retval >=0  Current flags.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreGetProcessControl (INCL_GRE_DCS, NGre 0x00004205):
+ * "GreGetProcessControl returns the process-control flags of the
+ * device context.  The flags select how the DC behaves with respect
+ * to the owning process, for example whether drawing operations are
+ * serialized with other threads."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The flags returned are those last stored by
+ * GreSetProcessControl, or the defaults established by the engine
+ * when the DC was opened.  The flags are per-DC and persist until
+ * the DC is closed.
+ *
+ * @note Installed in g_tblInternal slot 0x05.  The public macro
+ *       GreGetProcessControl(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntGetProcessControlStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetProcessControl - set the
+ *        process-control flags of the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         New process-control flags.
+ * @param [in] a3         Option flags selecting how the new flags are
+ *                        applied (replace, merge, query-and-set).
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetProcessControl.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Flags updated.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetProcessControl (INCL_GRE_DCS, NGre 0x00004206):
+ * "GreSetProcessControl sets the process-control flags of the
+ * device context.  The flags select how the DC behaves with respect
+ * to the owning process, for example whether drawing operations are
+ * serialized with other threads."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * The meaning of individual flag bits is defined by the graphics
+ * engine rather than by the driver; the driver stores the value
+ * verbatim and consults it when the engine queries it through
+ * GreGetProcessControl.  A driver that does not implement the flag
+ * semantics may accept the call and store the value, returning TRUE
+ * so that the engine can proceed.
+ *
+ * @note Installed in g_tblInternal slot 0x06.  The public macro
+ *       GreSetProcessControl(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntSetProcessControlStub)
+
+/*!
+ * @brief Internal GRE handler for GreSaveDC - push a copy of the DC
+ *        state onto the save stack.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSaveDC.
+ *
+ * @return LONG save level, or negative on error.
+ * @retval >0   Level at which the state was saved.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreSaveDC (INCL_GRE_DCS, NGre 0x00004207):
+ * "GreSaveDC pushes a copy of the current DC state onto the save
+ * stack and returns the level at which the copy was stored.  The
+ * matching GreRestoreDC pops the most recent save and restores the
+ * state that was current at that level."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * The save stack is maintained per-DC by the graphics engine; the
+ * driver is responsible for saving whatever portion of its own
+ * private state is not already covered by the engine-side stack.
+ * Save levels are 1-based and increase monotonically on each save;
+ * the value returned is the level of the save that was just pushed.
+ *
+ * @note Installed in g_tblInternal slot 0x07.  The public macro
+ *       GreSaveDC(a) expands to Gre32Entry3, so the handler receives
+ *       (a1, a2, fnCode); a2 is the pmddim-inserted placeholder
+ *       replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntSaveDCStub)
+
+/*!
+ * @brief Internal GRE handler for GreRestoreDC - pop the save stack
+ *        back to a previously saved level.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Save level to restore, or 0 to restore the
+ *                        most recent save, or -1 to restore the
+ *                        initial post-open state.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreRestoreDC.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   State restored.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreRestoreDC (INCL_GRE_DCS, NGre 0x00004208):
+ * "GreRestoreDC pops the save stack back to the indicated level and
+ * restores the state that was current at that level.  A level of 0
+ * restores the most recent save; a level of -1 restores the state
+ * that was current when the DC was opened."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_CODEPAGE
+ *
+ * @par Remarks
+ * Restoring a level discards all saves above that level, so the
+ * save stack shrinks.  A level greater than the current stack depth
+ * is an error and leaves the stack unchanged.  Restoring the initial
+ * level (a2 = -1) is equivalent to GreResetDC except that the
+ * handle is preserved.
+ *
+ * @note Installed in g_tblInternal slot 0x08.  The public macro
+ *       GreRestoreDC(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntRestoreDCStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryBitmapSelection - retrieve
+ *        the bitmap currently selected into the device context.
+ *
+ * @param [in] a1         Bitmap handle whose selection status is to
+ *                        be queried.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryBitmapSelection.
+ *
+ * @return Device context handle into which the bitmap is selected,
+ *         or NULL when the bitmap is not selected.
+ * @retval non-NULL  DC into which a1 is selected.
+ * @retval NULL      a1 is not selected into any DC.
+ *
+ * @par EDM2 Reference
+ * GreQueryBitmapSelection (INCL_GRE_DEVSUPPORT, NGre 0x0000020C):
+ * "GreQueryBitmapSelection returns the device context into which the
+ * given bitmap is currently selected.  A bitmap can be selected into
+ * at most one DC at a time; the function is used by
+ * GreCreateBitmap and GreSelectBitmap to enforce that rule."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The function does not report errors of its own; it returns NULL
+ * when the bitmap is not selected into any DC.
+ *
+ * @par Remarks
+ * The returned handle is the DC into which the bitmap is selected,
+ * not the bitmap itself.  When the result is NULL the bitmap is free
+ * to be selected into another DC or deleted.  The function is
+ * GRE-internal and is never forwarded to the presentation driver.
+ *
+ * @note Installed in g_tblInternal slot 0x0C.  The public macro
+ *       GreQueryBitmapSelection(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryBitmapSelectionStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetBitmapInfoHeader - retrieve
+ *        the BITMAPINFOHEADER2 of a bitmap.
+ *
+ * @param [in]  a1        Bitmap handle whose information header is
+ *                        requested.
+ * @param [out] a2        Pointer to a BITMAPINFOHEADER2 structure
+ *                        that receives the bitmap information.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetBitmapInfoHeader.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Information header copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetBitmapInfoHeader (INCL_GRE_DEVSUPPORT, NGre 0x0000020D):
+ * "GreGetBitmapInfoHeader fills the BITMAPINFOHEADER2 structure
+ * pointed to by the caller with the dimensions, format and
+ * compression of the given bitmap.  The function is used by
+ * GpiQueryBitmapInfoHeader and by the engine when it prepares a
+ * bitmap for Blt or StretchBlt."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INV_HBITMAP
+ *
+ * @par Remarks
+ * The header returned is the one that was supplied when the bitmap
+ * was created, augmented with any fields the driver filled in during
+ * creation.  The function is GRE-internal and is never forwarded to
+ * the presentation driver.
+ *
+ * @note Installed in g_tblInternal slot 0x0D.  The public macro
+ *       GreGetBitmapInfoHeader(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntGetBitmapInfoHeaderStub)
+
+/*!
+ * @brief Internal GRE handler for GreConvertBitmapData - convert
+ *        bitmap data between two formats.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Source bitmap format selector.
+ * @param [in]  a3        Destination bitmap format selector.
+ * @param [in]  a4        Pointer to a BITMAPINFO2 structure that
+ *                        describes the source bitmap.
+ * @param [in]  a5        Pointer to the source bitmap data.
+ * @param [in]  a6        Pointer to a BITMAPINFO2 structure that
+ *                        describes the destination bitmap.
+ * @param [out] a7        Pointer to the destination buffer that
+ *                        receives the converted data.
+ * @param [in]  a8        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreConvertBitmapData.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Conversion completed.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreConvertBitmapData (INCL_GRE_DEVSUPPORT, NGre 0x0000420E):
+ * "GreConvertBitmapData converts bitmap data from the source format
+ * described by the first BITMAPINFO2 structure to the destination
+ * format described by the second.  The conversion includes bit-depth
+ * changes, palette mapping and scan-line padding changes."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INCOMPAT_COLOR_FORMAT
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_BITMAP_DIMENSION
+ * - PMERR_INV_COLOR_DATA
+ * - PMERR_INV_COLOR_FORMAT
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * The function is GRE-internal and is used by the engine when a
+ * bitmap must be transferred between two devices with incompatible
+ * formats.  The driver may chain to the engine default, which
+ * implements the conversion in software; a driver with hardware
+ * conversion support may hook the function directly.
+ *
+ * @note Installed in g_tblInternal slot 0x0E.  The public macro
+ *       GreConvertBitmapData(a,b,c,d,e,f,g) expands to Gre32Entry9,
+ *       so the handler receives (a1, a2, a3, a4, a5, a6, a7, a8,
+ *       fnCode); a8 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_STUB_9 (GreIntConvertBitmapDataStub)
+
+/*!
+ * @brief Internal GRE handler for GreInvalidateVisRegion - mark the
+ *        DC visible region as invalid.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags (lMode) selecting which part of
+ *                        the visible region is invalidated.
+ * @param [in] a3         Pointer to a DC_BLOCK structure describing
+ *                        the visible region state, or NULL to
+ *                        invalidate the whole visible region.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreInvalidateVisRegion.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Visible region invalidated.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreInvalidateVisRegion (INCL_GRE_DEVSUPPORT, NGre 0x0000420F):
+ * "GreInvalidateVisRegion marks the visible region of the device
+ * context as invalid.  Subsequent drawing operations must re-read
+ * the visible region before performing clipping.  The DC_BLOCK
+ * structure carries the new state so that the engine can avoid a
+ * full re-query."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreInvalidateVisRegion is the GRE-internal counterpart of
+ * GreDeviceInvalidateVisRegion.  The former is called by the engine
+ * when it wants to invalidate the visible-region cache that lives
+ * inside the driver; the latter is the driver-visible form that the
+ * engine uses to notify the driver of the same event.  The two are
+ * distinct entry points but share the same semantics.
+ *
+ * @note Installed in g_tblInternal slot 0x0F.  The public macro
+ *       GreInvalidateVisRegion(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntInvalidateVisRegionStub)
+
+/*!
+ * @brief Internal GRE handler for GreCreateBitmap - allocate a
+ *        bitmap in the presentation driver.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a BITMAPINFOHEADER2 structure
+ *                        that describes the bitmap to create.
+ * @param [in] a3         Option flags selecting how the bitmap is
+ *                        created (compression, color format,
+ *                        allocation policy).
+ * @param [in] a4         Pointer to initial bitmap data, or NULL to
+ *                        create an uninitialized bitmap.
+ * @param [in] a5         Pointer to a BITMAPINFO2 structure that
+ *                        describes the initial data when a4 is not
+ *                        NULL.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCreateBitmap.
+ *
+ * @return HBITMAP handle of the newly created bitmap, or NULL on
+ *         failure.
+ * @retval non-NULL  Handle of the new bitmap.
+ * @retval NULL      Error.
+ *
+ * @par EDM2 Reference
+ * GreCreateBitmap (INCL_GRE_DEVSUPPORT, NGre 0x00004210):
+ * "GreCreateBitmap allocates a bitmap in the presentation driver.
+ * The bitmap dimensions, color format and compression are described
+ * by the BITMAPINFOHEADER2 structure.  When initial data is
+ * supplied, the driver copies it into the new bitmap."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreCreateBitmap is GRE-internal and is the entry point used by the
+ * engine to create bitmaps that will later be selected into memory
+ * DCs.  Unlike GreDeviceCreateBitmap, which is driver-visible and is
+ * used for device-specific bitmap formats, GreCreateBitmap deals in
+ * the generic bitmap format understood by the engine; the driver is
+ * expected to translate to its native format internally.
+ *
+ * @note Installed in g_tblInternal slot 0x10.  The public macro
+ *       GreCreateBitmap(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_7 (GreIntCreateBitmapStub)
+
+/*!
+ * @brief Internal GRE handler for GreDeleteBitmap - delete a bitmap
+ *        from the presentation driver.
+ *
+ * @param [in] a1         Bitmap handle to delete.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeleteBitmap.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Bitmap deleted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeleteBitmap (INCL_GRE_DEVSUPPORT, NGre 0x00000211):
+ * "GreDeleteBitmap deletes a bitmap that was previously created by
+ * GreCreateBitmap.  The bitmap must not be selected into any device
+ * context at the time of the call."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_HBITMAP
+ *
+ * @par Remarks
+ * GreDeleteBitmap is GRE-internal.  The engine first checks the
+ * bitmap selection status through GreQueryBitmapSelection and
+ * rejects the call with PMERR_BITMAP_IS_SELECTED before reaching the
+ * driver when the bitmap is still selected.  The driver is therefore
+ * free to assume that a1 is not selected when the entry point is
+ * invoked.
+ *
+ * @note Installed in g_tblInternal slot 0x11.  The public macro
+ *       GreDeleteBitmap(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntDeleteBitmapStub)
+
+/*!
+ * @brief Internal GRE handler for GreSelectBitmap - select a bitmap
+ *        into a device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Bitmap handle to select.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSelectBitmap.
+ *
+ * @return HBITMAP handle of the previously selected bitmap, or NULL
+ *         when no bitmap was selected.
+ * @retval non-NULL  Handle of the previous bitmap.
+ * @retval NULL      No previous bitmap, or error.
+ *
+ * @par EDM2 Reference
+ * GreSelectBitmap (INCL_GRE_DEVSUPPORT, NGre 0x00004212):
+ * "GreSelectBitmap selects the specified bitmap into the device
+ * context and returns the handle of the previously selected bitmap.
+ * The caller is responsible for either deleting the previous bitmap
+ * or retaining it for later reuse."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_BITMAP_DIMENSION
+ * - PMERR_INV_RECT
+ *
+ * @par Remarks
+ * GreSelectBitmap is GRE-internal.  The engine first checks through
+ * GreQueryBitmapSelection that a2 is not already selected into
+ * another DC; a bitmap can be selected into at most one DC at a
+ * time.  The bitmap previously selected into the same DC is returned
+ * so that the caller can delete it or keep it for later reuse.
+ *
+ * @note Installed in g_tblInternal slot 0x12.  The public macro
+ *       GreSelectBitmap(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntSelectBitmapStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetBitmapParameters - retrieve
+ *        the parameters of a bitmap.
+ *
+ * @param [in]  a1        Bitmap handle whose parameters are
+ *                        requested.
+ * @param [out] a2        Pointer to a BITMAPINFOHEADER structure
+ *                        that receives the parameter data.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetBitmapParameters.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Parameters copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetBitmapParameters (INCL_GRE_DEVSUPPORT, NGre 0x00000213):
+ * "GreGetBitmapParameters fills the BITMAPINFOHEADER structure
+ * pointed to by the caller with the parameters of the given bitmap.
+ * The structure receives the dimensions, bit depth, compression and
+ * color format of the bitmap."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INV_HBITMAP
+ *
+ * @par Remarks
+ * GreGetBitmapParameters is GRE-internal.  Unlike
+ * GreGetBitmapInfoHeader, which returns a BITMAPINFOHEADER2 with the
+ * full extended format, GreGetBitmapParameters returns only the
+ * basic BITMAPINFOHEADER fields; it is used by the engine during
+ * bitmap selection and deletion to decide how to handle the bitmap
+ * without a full query.
+ *
+ * @note Installed in g_tblInternal slot 0x13.  The public macro
+ *       GreGetBitmapParameters(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntGetBitmapParametersStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetBitmapDimension - retrieve
+ *        the physical dimensions of a bitmap.
+ *
+ * @param [in]  a1        Bitmap handle whose dimensions are
+ *                        requested.
+ * @param [out] a2        Pointer to a SIZEL structure that receives
+ *                        the width and height of the bitmap in
+ *                        device units.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetBitmapDimension.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Dimensions copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetBitmapDimension (INCL_GRE_DEVSUPPORT, NGre 0x00000214):
+ * "GreGetBitmapDimension returns the physical dimensions of the
+ * bitmap in device units.  The dimensions are set by
+ * GreSetBitmapDimension and are used by the engine when the bitmap
+ * is printed or mapped onto a physical page."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INV_HBITMAP
+ *
+ * @par Remarks
+ * GreGetBitmapDimension is GRE-internal.  The dimensions are
+ * physical units rather than pel counts: they are consulted when the
+ * bitmap is used as the destination of a Blt or StretchBlt that
+ * needs to map the bitmap to a rectangle in device space.  A bitmap
+ * whose dimensions were never set reports its pel dimensions
+ * converted to the device's default resolution.
+ *
+ * @note Installed in g_tblInternal slot 0x14.  The public macro
+ *       GreGetBitmapDimension(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntGetBitmapDimensionStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetAttributes - retrieve
+ *        presentation driver attributes for a primitive type.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Primitive type (lPrimType) whose attributes
+ *                        are queried.
+ * @param [in]  a3        Attribute selector (lAttribute).
+ * @param [out] a4        Pointer to a BUNDLE structure that receives
+ *                        the requested attribute values.
+ * @param [in]  a5        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetAttributes.
+ *
+ * @return LONG result.
+ * @retval >=0  Attributes retrieved.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreGetAttributes (INCL_GRE_DEVSUPPORT, NGre 0x00004217):
+ * "GreGetAttributes returns the current values of one or more
+ * presentation driver attributes for a given primitive type.  The
+ * attribute is selected by lPrimType and lAttribute, following the
+ * same encoding as GreSetAttributes."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ *
+ * @par Remarks
+ * GreGetAttributes is GRE-internal and is the generic counterpart of
+ * the more specific GreDeviceGetAttributes.  The engine uses it when
+ * it needs the full attribute bundle of a primitive type, for
+ * example when it must pass the current attribute state to a driver
+ * that has just been enabled.  A driver that caches attributes
+ * locally may answer from its own cache; a driver that reads them
+ * from the engine may chain to the engine default.
+ *
+ * @note Installed in g_tblInternal slot 0x17.  The public macro
+ *       GreGetAttributes(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSetBitmapDimensionStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetAttributes - set presentation
+ *        driver attributes for a primitive type.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Primitive type (lPrimType) whose attributes
+ *                        are being set.
+ * @param [in] a3         Attribute selector (lAttribute).
+ * @param [in] a4         Attribute value mask (flAttrsMask) selecting
+ *                        which fields of a5 are valid.
+ * @param [in] a5         Pointer to a BUNDLE structure that supplies
+ *                        the new attribute values.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attributes accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetAttributes (INCL_GRE_DEVSUPPORT, NGre 0x00004218):
+ * "GreSetAttributes sets one or more presentation driver attributes
+ * for a given primitive type.  The attribute is selected by
+ * lPrimType and lAttribute; the flAttrsMask identifies which fields
+ * within the bundle are valid."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * GreSetAttributes is GRE-internal and is the generic counterpart of
+ * the more specific GreDeviceSetAttributes.  The engine uses it when
+ * it propagates a batch of attribute changes to the driver, for
+ * example when a SaveDC or RestoreDC moves attributes through the
+ * save stack.  A driver that cannot accept an attribute value must
+ * reject the call as a whole and leave the previous value in place;
+ * partial acceptance is not permitted.
+ *
+ * @note Installed in g_tblInternal slot 0x18.  The public macro
+ *       GreSetAttributes(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntSetCursorStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetGlobalAttribute - set a global
+ *        presentation driver attribute.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Attribute selector (lAttribute).
+ * @param [in] a3         Attribute value mask (flAttrsMask).
+ * @param [in] a4         New attribute value.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetGlobalAttribute.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attribute accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetGlobalAttribute (INCL_GRE_DEVSUPPORT, NGre 0x00004219):
+ * "GreSetGlobalAttribute sets a presentation driver attribute that
+ * is global to the device rather than specific to a single primitive
+ * type.  Global attributes include the DC's background mix, the
+ * pick aperture and the correlation mode."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * GreSetGlobalAttribute is GRE-internal and is the generic
+ * counterpart of the more specific GreDeviceSetGlobalAttribute.  The
+ * engine uses it when it propagates global attribute changes to the
+ * driver, for example during GreResetDC or when a new device context
+ * is enabled.  The value of a2 follows the same encoding as
+ * GreDeviceSetGlobalAttribute.
+ *
+ * @note Installed in g_tblInternal slot 0x19.  The public macro
+ *       GreSetGlobalAttribute(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntGetAttributesStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetAttributes - set presentation
+ *        driver attributes for a primitive type.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Primitive type (lPrimType) whose attributes
+ *                        are being set.
+ * @param [in] a3         Attribute selector (lAttribute).
+ * @param [in] a4         Attribute value mask (flAttrsMask) selecting
+ *                        which fields of a5 are valid.
+ * @param [in] a5         Pointer to a BUNDLE structure that supplies
+ *                        the new attribute values.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attributes accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetAttributes (INCL_GRE_DEVSUPPORT, NGre 0x00004218):
+ * "GreSetAttributes sets one or more presentation driver attributes
+ * for a given primitive type.  The attribute is selected by
+ * lPrimType and lAttribute; the flAttrsMask identifies which fields
+ * within the bundle are valid."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * GreSetAttributes is GRE-internal and is the generic counterpart of
+ * the more specific GreDeviceSetAttributes.  The engine uses it when
+ * it propagates a batch of attribute changes to the driver, for
+ * example when a SaveDC or RestoreDC moves attributes through the
+ * save stack.  A driver that cannot accept an attribute value must
+ * reject the call as a whole and leave the previous value in place;
+ * partial acceptance is not permitted.
+ *
+ * @note Installed in g_tblInternal slot 0x18.  The public macro
+ *       GreSetAttributes(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_7 (GreIntSetAttributesStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetDefaultAttributes - set the
+ *        default attributes for a primitive type.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Primitive type (lPrimType) whose default
+ *                        attributes are being set.
+ * @param [in] a3         Attribute selector (lAttribute).
+ * @param [in] a4         Attribute value mask (flAttrsMask) selecting
+ *                        which fields of a5 are valid.
+ * @param [in] a5         Pointer to a BUNDLE structure that supplies
+ *                        the new default attribute values.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetDefaultAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetDefaultAttributes (INCL_GRE_DEVSUPPORT, NGre 0x0000421C):
+ * "GreSetDefaultAttributes sets the default values of one or more
+ * presentation driver attributes for a given primitive type.  The
+ * defaults take effect for a newly opened device context; existing
+ * device contexts keep their current values."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * GreSetDefaultAttributes is GRE-internal and is the write side of
+ * the default-attribute protocol whose read side is
+ * GreGetDefaultAttributes.  It is called when a driver is enabled or
+ * re-enabled and when the user changes default settings through
+ * system configuration.  The new defaults do not affect device
+ * contexts that are already open; they apply only to contexts opened
+ * afterwards.
+ *
+ * @note Installed in g_tblInternal slot 0x1C.  The public macro
+ *       GreSetDefaultAttributes(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntSetGlobalAttributeStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetBitmapOwner - set the owner of
+ *        a bitmap.
+ *
+ * @param [in] a1         Bitmap handle whose owner is being set.
+ * @param [in] a2         New owner identifier (typically a process or
+ *                        anchor-block handle).
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetBitmapOwner.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Owner recorded.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetBitmapOwner (INCL_GRE_DEVSUPPORT, NGre 0x0000021A):
+ * "GreSetBitmapOwner records the owner of the bitmap.  The owner is
+ * the process or anchor-block that is responsible for deleting the
+ * bitmap when the owner terminates; the engine uses the owner field
+ * to clean up orphaned bitmaps during process teardown."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_INV_HBITMAP
+ *
+ * @par Remarks
+ * GreSetBitmapOwner is GRE-internal and is called by the engine when
+ * a bitmap is created or transferred between processes.  The owner
+ * value is opaque to the driver; the driver stores it and returns
+ * it through the matching GreQueryBitmapOwner call.  A bitmap whose
+ * owner terminates without first being deleted is destroyed by the
+ * engine during process cleanup.
+ *
+ * @note Installed in g_tblInternal slot 0x1A.  The public macro
+ *       GreSetBitmapOwner(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSetBitmapOwnerStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetDefaultAttributes - retrieve
+ *        the default attributes for a primitive type.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Primitive type (lPrimType) whose default
+ *                        attributes are queried.
+ * @param [in]  a3        Attribute selector (lAttribute).
+ * @param [out] a4        Pointer to a BUNDLE structure that receives
+ *                        the default attribute values.
+ * @param [in]  a5        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetDefaultAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults copied into a4.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetDefaultAttributes (INCL_GRE_DEVSUPPORT, NGre 0x0000421B):
+ * "GreGetDefaultAttributes returns the default values of one or more
+ * presentation driver attributes for a given primitive type.  The
+ * defaults are those that apply to a newly opened device context;
+ * they are consulted by the engine when an application resets the
+ * attributes or when a DC is reopened."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ *
+ * @par Remarks
+ * GreGetDefaultAttributes is GRE-internal.  Unlike
+ * GreGetAttributes, which returns the current values, this function
+ * returns the values that were established when the device context
+ * was opened and that have not been changed since.  The defaults are
+ * driver-specific and may depend on the device's capabilities, for
+ * example the default line width or the default character mode.
+ *
+ * @note Installed in g_tblInternal slot 0x1B.  The public macro
+ *       GreGetDefaultAttributes(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntGetDefaultAttributesStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetDefaultAttributes - set the
+ *        default attributes for a primitive type.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Primitive type (lPrimType) whose default
+ *                        attributes are being set.
+ * @param [in] a3         Attribute selector (lAttribute).
+ * @param [in] a4         Attribute value mask (flAttrsMask) selecting
+ *                        which fields of a5 are valid.
+ * @param [in] a5         Pointer to a BUNDLE structure that supplies
+ *                        the new default attribute values.
+ * @param [in] a6         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetDefaultAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetDefaultAttributes (INCL_GRE_DEVSUPPORT, NGre 0x0000421C):
+ * "GreSetDefaultAttributes sets the default values of one or more
+ * presentation driver attributes for a given primitive type.  The
+ * defaults take effect for a newly opened device context; existing
+ * device contexts keep their current values."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ * - PMERR_INV_PRIMITIVE_TYPE
+ * - PMERR_UNSUPPORTED_ATTR
+ * - PMERR_UNSUPPORTED_ATTR_VALUE
+ *
+ * @par Remarks
+ * GreSetDefaultAttributes is GRE-internal and is the write side of
+ * the default-attribute protocol whose read side is
+ * GreGetDefaultAttributes.  It is called when a driver is enabled or
+ * re-enabled and when the user changes default settings through
+ * system configuration.  The new defaults do not affect device
+ * contexts that are already open; they apply only to contexts opened
+ * afterwards.
+ *
+ * @note Installed in g_tblInternal slot 0x1C.  The public macro
+ *       GreSetDefaultAttributes(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntSetDefaultAttributesStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetDefaultArcParameters - retrieve
+ *        the default arc parameters.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to an ARCPARAMS structure that
+ *                        receives the default arc parameters.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetDefaultArcParameters.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetDefaultArcParameters (INCL_GRE_DEVSUPPORT, NGre 0x0000421D):
+ * "GreGetDefaultArcParameters returns the default values of the
+ * arc parameters for the device context.  The defaults are those
+ * that apply to a newly opened device context; they are consulted
+ * when the application resets the arc parameters or when the DC is
+ * reopened."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreGetDefaultArcParameters is GRE-internal.  The ARCPARAMS values
+ * describe the p, q, r and s parameters that determine the shape of
+ * ellipses drawn by GreFullArcxxx and related primitives; the
+ * defaults are established by the driver at device open and may be
+ * changed by GreSetDefaultArcParameters.  A driver that does not
+ * allow applications to change the defaults returns the values
+ * established at device open.
+ *
+ * @note Installed in g_tblInternal slot 0x1D.  The public macro
+ *       GreGetDefaultArcParameters(a,b) expands to Gre32Entry4, so
+ *       the handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntGetDefaultArcParametersStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetDefaultArcParameters - set the
+ *        default arc parameters.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to an ARCPARAMS structure supplying
+ *                        the new default arc parameters.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetDefaultArcParameters.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetDefaultArcParameters (INCL_GRE_DEVSUPPORT, NGre 0x0000421E):
+ * "GreSetDefaultArcParameters sets the default values of the arc
+ * parameters for the device context.  The defaults take effect for a
+ * newly opened device context; existing device contexts keep their
+ * current values."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreSetDefaultArcParameters is GRE-internal and is the write side
+ * of the default-arc-parameters protocol whose read side is
+ * GreGetDefaultArcParameters.  The ARCPARAMS values describe the
+ * p, q, r and s parameters that determine the shape of ellipses
+ * drawn by GreFullArcxxx and related primitives.  The new defaults do
+ * not affect device contexts that are already open; they apply only
+ * to contexts opened afterwards.
+ *
+ * @note Installed in g_tblInternal slot 0x1E.  The public macro
+ *       GreSetDefaultArcParameters(a,b) expands to Gre32Entry4, so
+ *       the handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSetDefaultArcParametersStub)
+
+/*!
+ * @brief Internal GRE handler for GreGetDefaultViewingLimits - retrieve
+ *        the default viewing limits.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [out] a2        Pointer to a RECTL structure that receives
+ *                        the default viewing limits.
+ * @param [in]  a3        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreGetDefaultViewingLimits.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults copied into a2.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetDefaultViewingLimits (INCL_GRE_DEVSUPPORT, NGre 0x0000421F):
+ * "GreGetDefaultViewingLimits returns the default viewing limits for
+ * the device context.  Viewing limits constrain the area of the page
+ * onto which primitives can be drawn; the defaults are those that
+ * apply to a newly opened device context."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreGetDefaultViewingLimits is GRE-internal.  The viewing limits
+ * returned are the values that apply when a device context is opened
+ * and that GreSetDefaultViewingLimits may have changed.  When the
+ * limits are not set, the engine returns the infinite rectangle
+ * (xLeft = 0x7FFFFFFF, xRight = -0x7FFFFFFF and analogously for the
+ * vertical coordinates), which means that no clipping is applied to
+ * the page boundary.
+ *
+ * @note Installed in g_tblInternal slot 0x1F.  The public macro
+ *       GreGetDefaultViewingLimits(a,b) expands to Gre32Entry4, so
+ *       the handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntGetDefaultViewingLimitsStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetDefaultViewingLimits - set the
+ *        default viewing limits.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to a RECTL structure supplying the
+ *                        new default viewing limits.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetDefaultViewingLimits.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Defaults accepted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetDefaultViewingLimits (INCL_GRE_DEVSUPPORT, NGre 0x00004220):
+ * "GreSetDefaultViewingLimits sets the default viewing limits for
+ * the device context.  Viewing limits constrain the area of the page
+ * onto which primitives can be drawn; the defaults take effect for a
+ * newly opened device context, while existing contexts keep their
+ * current values."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreSetDefaultViewingLimits is GRE-internal and is the write side
+ * of the default-viewing-limits protocol whose read side is
+ * GreGetDefaultViewingLimits.  Passing an inverted rectangle
+ * (xLeft greater than xRight, or yBottom greater than yTop) restores
+ * the infinite default, meaning that no clipping is applied at the
+ * page boundary.  The new defaults apply only to contexts opened
+ * afterwards.
+ *
+ * @note Installed in g_tblInternal slot 0x20.  The public macro
+ *       GreSetDefaultViewingLimits(a,b) expands to Gre32Entry4, so
+ *       the handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSetDefaultViewingLimitsStub)
+
+/*!
+ * @brief Internal GRE handler for GreInitializeAttributes - initialize
+ *        the attribute state of a device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags selecting which attribute
+ *                        groups are initialized.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreInitializeAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attributes initialized.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreInitializeAttributes (INCL_GRE_DEVSUPPORT, NGre 0x00004221):
+ * "GreInitializeAttributes initializes the attribute state of the
+ * device context to the driver's default values.  The function is
+ * called when a device context is opened or reopened, and it is
+ * distinct from GreResetDC in that it touches only attributes and
+ * not the clip region or the current position."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreInitializeAttributes is GRE-internal.  The engine invokes it
+ * immediately after a driver has been enabled for a device context,
+ * before any application-visible drawing call.  The defaults
+ * installed are those returned by GreGetDefaultAttributes; the
+ * function does not consult GreGetDefaultArcParameters or
+ * GreGetDefaultViewingLimits, which are initialized separately by
+ * their own default protocols.
+ *
+ * @note Installed in g_tblInternal slot 0x21.  The public macro
+ *       GreInitializeAttributes(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntInitializeAttributesStub)
+
+/*!
+ * @brief Internal GRE handler for GreDeleteSetId - delete a set
+ *        identifier from the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Locale identifier (LCID) of the set whose
+ *                        identifier is to be deleted.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeleteSetId.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Set identifier deleted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeleteSetId (INCL_GRE_SETID, NGre 0x00004222):
+ * "GreDeleteSetId removes the set identifier associated with the
+ * given locale identifier from the device context.  The set
+ * identifier is created by GreQuerySetIds or by font realization and
+ * is used to group related code-page or glyph information."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_SETID_NOT_FOUND
+ *
+ * @par Remarks
+ * GreDeleteSetId is GRE-internal and is called by the engine when a
+ * locale is no longer needed, for example when the application
+ * switches to a different code page or closes the DC.  Deleting a
+ * set identifier that is not present is not an error: the engine
+ * must accept the call and return TRUE so that teardown can proceed
+ * even when the application never created the set in the first
+ * place.  The set identifier itself is opaque to the driver.
+ *
+ * @note Installed in g_tblInternal slot 0x22.  The public macro
+ *       GreDeleteSetId(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntDeleteSetIdStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryNumberSetIds - retrieve the
+ *        number of set identifiers currently present in the device
+ *        context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Set type selector (lType) restricting the
+ *                        count to a particular class of set
+ *                        identifiers, or 0 to count all sets.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryNumberSetIds.
+ *
+ * @return LONG number of set identifiers, or negative on error.
+ * @retval >=0  Number of matching set identifiers.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryNumberSetIds (INCL_GRE_SETID, NGre 0x00004223):
+ * "GreQueryNumberSetIds returns the number of set identifiers
+ * present in the device context.  The count may be restricted to a
+ * particular class of sets through the lType parameter; passing 0
+ * counts all sets."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ * - PMERR_INV_SETID
+ * - PMERR_INV_SETID_TYPE
+ *
+ * @par Remarks
+ * GreQueryNumberSetIds is GRE-internal and is the standard two-call
+ * idiom's first half: the caller invokes it to learn how large a
+ * buffer to allocate before calling GreQuerySetIds to enumerate the
+ * identifiers themselves.  The count reflects only sets that the
+ * driver currently tracks; a driver that does not implement sets at
+ * all returns 0 and accepts the enumeration call with an empty
+ * result.
+ *
+ * @note Installed in g_tblInternal slot 0x23.  The public macro
+ *       GreQueryNumberSetIds(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntQueryNumberSetIdsStub)
+
+/*!
+ * @brief Internal GRE handler for GreQuerySetIds - enumerate the set
+ *        identifiers currently present in the device context.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Maximum number of set identifiers to return.
+ * @param [out] a3        Pointer to an array of LONG values that
+ *                        receives the set types, or NULL when only a
+ *                        count is requested.
+ * @param [out] a4        Pointer to a STRING that receives the set
+ *                        names, or NULL when only a count is
+ *                        requested.
+ * @param [out] a5        Pointer to a LCID that receives the locale
+ *                        identifiers, or NULL when only a count is
+ *                        requested.
+ * @param [in]  a6        Option flags (lOptions) selecting the
+ *                        interpretation of the output arrays.
+ * @param [in]  a7        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQuerySetIds.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Enumeration completed.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreQuerySetIds (INCL_GRE_SETID, NGre 0x00004224):
+ * "GreQuerySetIds enumerates the set identifiers currently present
+ * in the device context.  The caller supplies parallel arrays for
+ * set types, set names and locale identifiers; the function fills as
+ * many entries as fit in the buffer and reports the number written
+ * through the array elements themselves."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ * - PMERR_INV_SETID
+ * - PMERR_INV_SETID_TYPE
+ *
+ * @par Remarks
+ * GreQuerySetIds is GRE-internal and is the second half of the
+ * two-call idiom begun by GreQueryNumberSetIds.  The three output
+ * arrays are parallel: entry i of a3, a4 and a5 describe the same
+ * set identifier.  A driver may pass NULL for any of the three
+ * arrays to suppress that particular output; the enumeration then
+ * reports only the remaining fields for each entry.  The option
+ * flags in a6 select whether set names are returned as single-byte
+ * or double-byte strings.
+ *
+ * @note Installed in g_tblInternal slot 0x24.  The public macro
+ *       GreQuerySetIds(a,b,c,d,e,f) expands to Gre32Entry8, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, a7, fnCode); a7
+ *       is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_STUB_8 (GreIntQuerySetIdsStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryBitmapHandle - retrieve a
+ *        bitmap handle given its locale identifier.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Locale identifier (LCID) associated with
+ *                        the bitmap.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryBitmapHandle.
+ *
+ * @return HBITMAP handle associated with the locale identifier, or
+ *         NULL when no bitmap is associated.
+ * @retval non-NULL  Handle of the bitmap.
+ * @retval NULL      No bitmap associated with a2, or error.
+ *
+ * @par EDM2 Reference
+ * GreQueryBitmapHandle (INCL_GRE_LCID, NGre 0x00000225):
+ * "GreQueryBitmapHandle returns the bitmap handle associated with
+ * the given locale identifier.  The association is established by
+ * GreSetBitmapID and is used by the engine when a bitmap must be
+ * located from its locale rather than from its handle."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_NOT_SELECTED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ * - PMERR_INV_SETID
+ *
+ * @par Remarks
+ * GreQueryBitmapHandle is GRE-internal and is the read side of the
+ * bitmap-ID protocol whose write side is GreSetBitmapID.  The
+ * mapping is many-to-one in the sense that several bitmaps may
+ * share a locale identifier, but the engine treats the identifier
+ * as unique within a device context, so a query returns at most one
+ * handle.  When no bitmap is associated with a2 the function
+ * returns NULL and does not post an error.
+ *
+ * @note Installed in g_tblInternal slot 0x25.  The public macro
+ *       GreQueryBitmapHandle(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntQueryBitmapHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetBitmapID - associate a bitmap
+ *        with a locale identifier.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Bitmap handle to associate.
+ * @param [in] a3         Locale identifier (LCID) to associate with
+ *                        the bitmap.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetBitmapID.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Association stored.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetBitmapID (INCL_GRE_LCID, NGre 0x00004226):
+ * "GreSetBitmapID associates a bitmap with a locale identifier.
+ * The association is used by the engine when a bitmap must be
+ * located from its locale rather than from its handle, and it is
+ * consulted by GreQueryBitmapHandle to return the bitmap handle for
+ * a given locale."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BITMAP_IS_SELECTED
+ * - PMERR_HBITMAP_BUSY
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HBITMAP
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreSetBitmapID is GRE-internal and is the write side of the
+ * bitmap-ID protocol whose read side is GreQueryBitmapHandle.  The
+ * association is per-DC: the same bitmap may be associated with
+ * different locale identifiers in different device contexts, and
+ * closing the DC removes the association.  When a bitmap is already
+ * associated with a different locale identifier in the same DC, the
+ * new association replaces the old one.
+ *
+ * @note Installed in g_tblInternal slot 0x26.  The public macro
+ *       GreSetBitmapID(a,b,c) expands to Gre32Entry5, so the handler
+ *       receives (a1, a2, a3, a4, fnCode); a4 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_5 (GreIntSetBitmapIDStub)
+
+/*!
+ * @brief Internal GRE handler for GreCopyDCLoadData - copy device-
+ *        context load data from one DC to another.
+ *
+ * @param [in] a1         Destination device context handle.
+ * @param [in] a2         Command (lCmd) selecting which load data is
+ *                        copied and how.
+ * @param [in] a3         Source device context handle.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCopyDCLoadData.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Data copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreCopyDCLoadData (INCL_GRE_LCID, NGre 0x00004227):
+ * "GreCopyDCLoadData copies the font load data of a source device
+ * context into a destination device context.  The command parameter
+ * selects whether only the load data, only the realized fonts, or
+ * both are copied.  The function is used by the spooler when a job
+ * is redirected from one printer to another."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_FONT_NOT_LOADED
+ * - PMERR_KERNING_NOT_SUPPORTED
+ *
+ * @par Remarks
+ * GreCopyDCLoadData is GRE-internal.  It is the fast path by which
+ * the engine avoids re-resolving fonts when a job is redirected:
+ * instead of re-enumerating the source DC's fonts and realizing them
+ * in the destination DC one by one, the engine copies the whole load
+ * data block in one call.  The command in a2 selects the scope; a
+ * driver that does not implement a particular command must return
+ * FALSE so that the engine can fall back to the slow path.
+ *
+ * @note Installed in g_tblInternal slot 0x27.  The public macro
+ *       GreCopyDCLoadData(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntCopyDCLoadDataStub)
+
+/*!
+ * @brief Internal GRE handler for GreQuerySetIdUsage - report whether
+ *        a locale identifier is currently in use.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Locale identifier (LCID) whose usage is
+ *                        queried.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQuerySetIdUsage.
+ *
+ * @return LONG usage indicator, or negative on error.
+ * @retval >0   The locale identifier is in use.
+ * @retval 0    The locale identifier is not in use.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQuerySetIdUsage (INCL_GRE_SETID, NGre 0x00004228):
+ * "GreQuerySetIdUsage reports whether a given locale identifier is
+ * currently used by any set identifier of the device context.  The
+ * function is used by the engine before deleting a set to decide
+ * whether other resources still depend on it."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ * - PMERR_INV_SETID
+ * - PMERR_INV_SETID_TYPE
+ *
+ * @par Remarks
+ * GreQuerySetIdUsage is GRE-internal.  The function returns a
+ * positive value when the locale identifier is referenced by at
+ * least one set identifier of the device context, and 0 when it is
+ * free for deletion.  The exact numeric value above 0 is driver-
+ * specific and may encode a count of references, a bit mask of
+ * referrers or simply 1; the engine only tests for non-zero.
+ *
+ * @note Installed in g_tblInternal slot 0x28.  The public macro
+ *       GreQuerySetIdUsage(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntQuerySetIdUsageStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFullFontFileDescriptions -
+ *        retrieve the full descriptor set of a font file.
+ *
+ * @param [in]  a1        Pointer to a zero-terminated string giving
+ *                        the font file name.
+ * @param [out] a2        Pointer to a ULONG that receives the number
+ *                        of font descriptors available in the file,
+ *                        or NULL to query only the count.
+ * @param [out] a3        Pointer to a buffer that receives the font
+ *                        descriptors, or NULL when a2 is NULL.
+ * @param [out] a4        Pointer to a LONG that receives the buffer
+ *                        size required, or NULL to skip the size
+ *                        output.
+ * @param [in]  a5        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFullFontFileDescriptions.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Query accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryFullFontFileDescriptions (INCL_GRE_FONTS, NGre 0x0000022B):
+ * "GreQueryFullFontFileDescriptions returns the full set of font
+ * descriptors contained in a font file.  The caller supplies a font
+ * file name and receives the count of descriptors together with the
+ * descriptor data itself.  The full form differs from
+ * GreQueryFontFileDescriptions in that every descriptor is
+ * returned, including those that the engine would normally filter
+ * out."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * GreQueryFullFontFileDescriptions is GRE-internal.  The function is
+ * used by the engine when it scans the installed font files at
+ * startup, before any device context is opened and before the
+ * per-DC font resources are available.  The two-call idiom is
+ * standard: first call with a3 NULL to learn how large a buffer is
+ * needed, second call with a3 pointing at the allocated buffer.
+ *
+ * @note Installed in g_tblInternal slot 0x2B.  The public macro
+ *       GreQueryFullFontFileDescriptions(a,b,c,d) expands to
+ *       Gre32Entry6, so the handler receives (a1, a2, a3, a4, a5,
+ *       fnCode); a5 is the pmddim-inserted placeholder replaced with
+ *       the instance pointer.
+ */
 GRE_STUB_6 (GreIntQueryFullFontFileDescriptionsStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryLogicalFont - retrieve the
+ *        logical font description associated with a name and locale.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Locale identifier (LCID) of the logical
+ *                        font.
+ * @param [out] a3        Pointer to a STRING that receives the
+ *                        logical font name, or NULL to skip the name
+ *                        output.
+ * @param [out] a4        Pointer to a FATTRS structure that receives
+ *                        the font attributes, or NULL to skip the
+ *                        attribute output.
+ * @param [in]  a5        Option flags (lOptions) selecting the
+ *                        interpretation of the output.
+ * @param [in]  a6        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryLogicalFont.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Font description returned.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryLogicalFont (INCL_GRE_FONTS, NGre 0x0000422C):
+ * "GreQueryLogicalFont returns the logical font description that
+ * was created by GreCreateLogicalFont for the given name and locale.
+ * The caller supplies the locale and, optionally, the name, and
+ * receives the name and the FATTRS structure that together identify
+ * the logical font."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_FONT_FILE_DATA
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * GreQueryLogicalFont is GRE-internal.  The FATTRS structure
+ * returned in a4 is the same structure that GreCreateLogicalFont
+ * accepted when the logical font was created; the function is
+ * therefore the read side of that creation call.  A driver that
+ * does not cache logical font descriptions can chain to the engine
+ * default, which maintains the logical font table centrally.
+ *
+ * @note Installed in g_tblInternal slot 0x2C.  The public macro
+ *       GreQueryLogicalFont(a,b,c,d,e) expands to Gre32Entry7, so
+ *       the handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6
+ *       is the pmddim-inserted placeholder replaced with the
+ *       instance pointer.
+ */
 GRE_STUB_7 (GreIntQueryLogicalFontStub)
+
+/*!
+ * @brief Internal GRE handler for GreCreateLogicalFont - create a
+ *        logical font in the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Locale identifier (LCID) of the logical
+ *                        font.
+ * @param [in] a3         Pointer to a STRING giving the logical font
+ *                        name.
+ * @param [in] a4         Pointer to a FATTRS structure describing
+ *                        the font attributes.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCreateLogicalFont.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Logical font created.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreCreateLogicalFont (INCL_GRE_FONTS, NGre 0x0000422D):
+ * "GreCreateLogicalFont creates a logical font in the device
+ * context.  The font is identified by the combination of the
+ * locale identifier and the name string, and is described by the
+ * FATTRS structure.  The created font can later be selected with
+ * GreSetAttributes and queried with GreQueryLogicalFont."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_CODEPAGE
+ * - PMERR_INV_COORDINATE
+ * - PMERR_INV_FONT_FILE_DATA
+ * - PMERR_INV_HDC
+ * - PMERR_INV_LENGTH_OR_COUNT
+ *
+ * @par Remarks
+ * GreCreateLogicalFont is GRE-internal and is the write side of the
+ * logical-font protocol whose read side is GreQueryLogicalFont.  The
+ * function does not realize the font: it only records the name,
+ * locale and attributes in the DC's logical font table.  Realization
+ * is performed separately by GreRealizeFont when the font is first
+ * selected into the DC.  Creating a logical font with a name that
+ * already exists in the same locale replaces the old entry.
+ *
+ * @note Installed in g_tblInternal slot 0x2D.  The public macro
+ *       GreCreateLogicalFont(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntCreateLogicalFontStub)
+
+/*!
+ * @brief Internal GRE handler for GreLoadFont - load a font file into
+ *        the presentation driver.
+ *
+ * @param [in] a1         Pointer to a zero-terminated string giving
+ *                        the font file name to load.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreLoadFont.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Font file loaded.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreLoadFont (INCL_GRE_FONTS, NGre 0x0000022E):
+ * "GreLoadFont loads a font file into the presentation driver.  The
+ * font file is identified by its name; after the call the fonts
+ * contained in the file are available to the driver until the file
+ * is unloaded with GreUnloadFont."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * GreLoadFont is GRE-internal and is the counterpart of
+ * GreUnloadFont.  The call is made by the engine when the application
+ * asks to load a font file explicitly through GpiLoadFonts.  Loading
+ * a font file that is already loaded is not an error; the driver
+ * must accept the call and return TRUE so that refcounts stay
+ * consistent.  The font file is referenced by name rather than by
+ * handle; the driver is expected to resolve the name against its
+ * search path.
+ *
+ * @note Installed in g_tblInternal slot 0x2E.  The public macro
+ *       GreLoadFont(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntLoadFontStub)
+
+/*!
+ * @brief Internal GRE handler for GreUnloadFont - unload a font file
+ *        from the presentation driver.
+ *
+ * @param [in] a1         Pointer to a zero-terminated string giving
+ *                        the font file name to unload.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreUnloadFont.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Font file unloaded.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreUnloadFont (INCL_GRE_FONTS, NGre 0x0000022F):
+ * "GreUnloadFont unloads a font file that was previously loaded with
+ * GreLoadFont.  After the call the fonts contained in the file are
+ * no longer available to the driver unless they are still referenced
+ * by an open device context."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_FONT_FILE_NOT_LOADED
+ *
+ * @par Remarks
+ * GreUnloadFont is GRE-internal and is the counterpart of
+ * GreLoadFont.  The call is made by the engine when the application
+ * asks to unload a font file through GpiUnloadFonts.  Unloading a
+ * font file that is not loaded is not an error; the driver must
+ * accept the call and return TRUE.  A font file that is still
+ * referenced by an open device context may remain loaded internally
+ * until the last reference is released; the driver may therefore
+ * defer the actual unload, but must report success to the engine.
+ *
+ * @note Installed in g_tblInternal slot 0x2F.  The public macro
+ *       GreUnloadFont(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntUnloadFontStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFonts - enumerate the fonts
+ *        available to the presentation driver.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Option flags (lOptions) selecting the subset
+ *                        of fonts to enumerate.
+ * @param [in]  a3        Pointer to a face-name string, or NULL to
+ *                        enumerate fonts of all faces.
+ * @param [out] a4        Pointer to an array of FONTMETRICS that
+ *                        receives the fonts, or NULL to query only the
+ *                        count.
+ * @param [in]  a5        Number of FONTMETRICS elements available at
+ *                        a4, or 0 when a4 is NULL.
+ * @param [out] a6        Pointer to a LONG that receives the count of
+ *                        matching fonts, or NULL to skip the count
+ *                        output.
+ * @param [in]  a7        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFonts.
+ *
+ * @return LONG result.
+ * @retval >=0  Number of matching fonts.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryFonts (INCL_GRE_FONTS, NGre 0x00004230):
+ * "GreQueryFonts enumerates the fonts available to the presentation
+ * driver.  The caller may restrict the enumeration by face name and
+ * by option flags; the function returns the count of matching fonts
+ * and, when a buffer is supplied, the metrics of each font."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ *
+ * @par Remarks
+ * GreQueryFonts is GRE-internal and is the engine-side counterpart of
+ * GreDeviceQueryFonts.  The engine calls it when it must enumerate
+ * fonts across all loaded font files, not only those already
+ * realized in the DC.  The two-call idiom (a4 NULL first to learn
+ * the count, then a4 non-NULL to fetch the metrics) is standard; a6
+ * receives the same count in both calls.
+ *
+ * @note Installed in g_tblInternal slot 0x30.  The public macro
+ *       GreQueryFonts(a,b,c,d,e,f) expands to Gre32Entry8, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, a7, fnCode); a7 is
+ *       the pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_8 (GreIntQueryFontsStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFontAttributes - retrieve the
+ *        attributes of a font loaded in the presentation driver.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Font identifier (lCode) selecting the font
+ *                        whose attributes are requested.
+ * @param [out] a3        Pointer to a FONTMETRICS structure that
+ *                        receives the font metrics.
+ * @param [in]  a4        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFontAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attributes copied into a3.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryFontAttributes (INCL_GRE_FONTS, NGre 0x00004231):
+ * "GreQueryFontAttributes returns the metrics of a font loaded in the
+ * presentation driver.  The font is identified by the lCode
+ * parameter, which selects one of the fonts in the driver's internal
+ * font table."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ *
+ * @par Remarks
+ * GreQueryFontAttributes is GRE-internal and is the engine-side
+ * counterpart of GreDeviceQueryFontAttributes.  Whereas the device
+ * form requires the font to be realized in the DC, this form queries
+ * the driver's internal font table directly, so the font need not be
+ * selected.  It is used by the engine during font matching before
+ * the decision is made to realize a font.
+ *
+ * @note Installed in g_tblInternal slot 0x31.  The public macro
+ *       GreQueryFontAttributes(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntQueryFontAttributesStub)
+
+/*!
+ * @brief Internal GRE handler for GreInstallIFI - install a font
+ *        information file.
+ *
+ * @param [in] a1         Installer option flags.
+ * @param [in] a2         Pointer to the font information file name.
+ * @param [in] a3         Pointer to a DRIVDATA structure that
+ *                        describes the driver configuration, or NULL
+ *                        to use the default.
+ * @param [in] a4         Pointer to an output buffer for status
+ *                        information, or NULL.
+ * @param [in] a5         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreInstallIFI.
+ *
+ * @return LONG result.
+ * @retval >=0  File installed successfully.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreInstallIFI (INCL_GRE_FONTS, NGre 0x00000232):
+ * "GreInstallIFI installs the font information contained in a font
+ * information file into the presentation driver's font database.
+ * The installer option flags select whether the file replaces or
+ * merges with the existing font information."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * GreInstallIFI is GRE-internal and is the entry point used by the
+ * engine when the application asks to install a font information
+ * file through WinDdeInstall.  The font information file is a
+ * companion to the actual font files; installing it registers the
+ * fonts with the driver without loading the actual glyph data.
+ * Reinstalling a file that is already installed replaces its old
+ * entries with the new ones.
+ *
+ * @note Installed in g_tblInternal slot 0x32.  The public macro
+ *       GreInstallIFI(a,b,c,d) expands to Gre32Entry6, so the
+ *       handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntInstallIFIStub)
+
+/*!
+ * @brief Internal GRE handler for GreLoadPublicFont - load a public
+ *        font file into the presentation driver.
+ *
+ * @param [in] a1         Pointer to a zero-terminated string giving
+ *                        the font file name to load.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreLoadPublicFont.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Font file loaded.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreLoadPublicFont (INCL_GRE_FONTS, NGre 0x00000233):
+ * "GreLoadPublicFont loads a public font file into the presentation
+ * driver.  A public font is one that may be loaded by any process
+ * rather than only by the process that owns the calling device
+ * context."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * GreLoadPublicFont is GRE-internal and is the public-font
+ * counterpart of GreLoadFont.  Public fonts are shared across all
+ * device contexts and processes; the driver is expected to maintain
+ * a shared table for them and to increment its reference count on
+ * each load.  Loading a public font that is already loaded is not
+ * an error; the driver must accept the call and return TRUE so that
+ * reference counts stay consistent.
+ *
+ * @note Installed in g_tblInternal slot 0x33.  The public macro
+ *       GreLoadPublicFont(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntLoadPublicFontStub)
+
+/*!
+ * @brief Internal GRE handler for GreUnLoadPublicFont - unload a
+ *        public font file from the presentation driver.
+ *
+ * @param [in] a1         Pointer to a zero-terminated string giving
+ *                        the font file name to unload.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreUnLoadPublicFont.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Font file unloaded.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreUnLoadPublicFont (INCL_GRE_FONTS, NGre 0x00000234):
+ * "GreUnLoadPublicFont unloads a public font file that was
+ * previously loaded with GreLoadPublicFont.  The font file remains
+ * loaded as long as any device context still references fonts
+ * contained in it."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_FONT_FILE_NOT_LOADED
+ *
+ * @par Remarks
+ * GreUnLoadPublicFont is GRE-internal and is the counterpart of
+ * GreLoadPublicFont.  Unloading a public font that is not loaded is
+ * not an error; the driver must accept the call and return TRUE.
+ * When the last reference to the public font is released, the driver
+ * may actually unload the font file.  The name of the public font is
+ * the same name that was supplied to GreLoadPublicFont.
+ *
+ * @note Installed in g_tblInternal slot 0x34.  The public macro
+ *       GreUnLoadPublicFont(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntUnLoadPublicFontStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryCodePageVector - retrieve
+ *        the code page vector of the device context.
+ *
+ * @param [in] a1         Code page number whose vector is requested.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryCodePageVector.
+ *
+ * @return ULONG result.
+ * @retval GPI_ERROR  Error.
+ * @retval non-zero   Code page vector data.
+ *
+ * @par EDM2 Reference
+ * GreQueryCodePageVector (INCL_GRE_FONTS, NGre 0x00000235):
+ * "GreQueryCodePageVector returns the code page vector of the device
+ * context.  The vector identifies the code page that is associated
+ * with the device context and is used by the engine when converting
+ * between character codes and glyph identifiers."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_EXCEEDS_MAX_SEG_LENGTH
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_CODEPAGE
+ *
+ * @par Remarks
+ * GreQueryCodePageVector is GRE-internal.  The vector returned is
+ * opaque to the application; it is used by the engine when it
+ * prepares a font for the current code page and must locate the
+ * glyph-to-character mapping that the driver maintains.  The code
+ * page passed in a1 must be one of those supported by the driver,
+ * as reported through GreSetCodePage; an unsupported value yields
+ * GPI_ERROR.
+ *
+ * @note Installed in g_tblInternal slot 0x35.  The public macro
+ *       GreQueryCodePageVector(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryCodePageVectorStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFontFileDescriptions -
+ *        retrieve the font descriptors of a font file.
+ *
+ * @param [in]  a1        Pointer to a zero-terminated string giving
+ *                        the font file name.
+ * @param [out] a2        Pointer to a LONG that receives the number
+ *                        of descriptors available in the file, or
+ *                        NULL to query only the buffer size.
+ * @param [out] a3        Pointer to a buffer that receives the font
+ *                        descriptors, or NULL when a2 is NULL.
+ * @param [in]  a4        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFontFileDescriptions.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Query accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryFontFileDescriptions (INCL_GRE_FONTS, NGre 0x00000236):
+ * "GreQueryFontFileDescriptions returns the descriptors of the fonts
+ * contained in a font file.  The descriptors are filtered by the
+ * engine before being returned; the full set is available through
+ * GreQueryFullFontFileDescriptions."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * GreQueryFontFileDescriptions is GRE-internal and differs from
+ * GreQueryFullFontFileDescriptions in that it applies the engine's
+ * standard filtering rules: descriptors that the engine would not
+ * normally expose to an application are omitted, and the remaining
+ * descriptors are returned in the order that the engine would
+ * present them.  The two-call idiom (a3 NULL first to learn how
+ * large a buffer is needed, then a3 non-NULL to fetch the
+ * descriptors) is standard.
+ *
+ * @note Installed in g_tblInternal slot 0x36.  The public macro
+ *       GreQueryFontFileDescriptions(a,b,c) expands to Gre32Entry5,
+ *       so the handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntQueryFontFileDescriptionsStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFaceString - retrieve the
+ *        face name string associated with a font descriptor.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Pointer to a zero-terminated string giving
+ *                        the face name to query, or NULL to query the
+ *                        default face.
+ * @param [in]  a3        Pointer to a FACENAMEDESC structure that
+ *                        describes the font whose face name is
+ *                        requested.
+ * @param [in]  a4        Option flags selecting how the face name is
+ *                        resolved against the driver's font table.
+ * @param [out] a5        Pointer to a buffer that receives the
+ *                        resolved face name, or NULL to query only
+ *                        the required buffer size.
+ * @param [in]  a6        Reserved.  Not described by EDM2.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFaceString.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Face name resolved.
+ * @retval 0         No face name matches.
+ *
+ * @par EDM2 Reference
+ * GreQueryFaceString (INCL_GRE_FONTS, NGre 0x00004237):
+ * "GreQueryFaceString returns the face name string that corresponds
+ * to a given FACENAMEDESC description.  The function is used by the
+ * font-matching code in the graphics engine to resolve an
+ * application-supplied face name against the driver's internal
+ * font table."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_HDC
+ *
+ * @par Remarks
+ * GreQueryFaceString is GRE-internal.  The FACENAMEDESC structure
+ * selects a subset of the driver's font table by family, weight,
+ * width and slant; the function returns the face name of the font
+ * that best matches the description, or 0 when no match is found.
+ * The two-call idiom is standard: a first call with a5 NULL learns
+ * the buffer size needed, a second call with a5 non-NULL fetches
+ * the string.
+ *
+ * @note Installed in g_tblInternal slot 0x37.  The public macro
+ *       GreQueryFaceString(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_7 (GreIntQueryFaceStringStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFontAction - query the
+ *        action that a font file would take on the current device.
+ *
+ * @param [in] a1         Font action code selecting which class of
+ *                        font operation is queried.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFontAction.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Action code returned.
+ * @retval 0         No action available.
+ *
+ * @par EDM2 Reference
+ * GreQueryFontAction (INCL_GRE_FONTS, NGre 0x00000238):
+ * "GreQueryFontAction reports the action that the presentation
+ * driver would take if the application requested a particular font
+ * operation, such as loading or unloading a font file.  The function
+ * is used by the engine during font installation to decide whether a
+ * file needs to be downloaded to the device."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ * - PMERR_INV_FONT_FILE_DATA
+ *
+ * @par Remarks
+ * GreQueryFontAction is GRE-internal.  The exact set of action codes
+ * is driver-specific; the engine treats the return value as an
+ * opaque token that it passes back to the driver on the matching
+ * font operation.  A driver that does not distinguish font actions
+ * may return the same code for every query; the engine then
+ * performs the default font operation for the requested class.
+ *
+ * @note Installed in g_tblInternal slot 0x38.  The public macro
+ *       GreQueryFontAction(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryFontActionStub)
+
+/*!
+ * @brief Internal GRE handler for GreAccumulateJournalFile - record a
+ *        drawing call into a journal file.
+ *
+ * @param [in] a1         Handle of the journal file that receives the
+ *                        recorded call.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreAccumulateJournalFile.
+ *
+ * @return ULONG result.
+ * @retval 0         Call recorded.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreAccumulateJournalFile (INCL_GRE_JOURNALING, NGre 0x00000239):
+ * "GreAccumulateJournalFile records a drawing call into the journal
+ * file.  The graphics engine calls this entry point for every
+ * drawing operation that is executed while journaling is active; the
+ * driver decides what portions of the call are worth recording and
+ * writes them into the journal file."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GreAccumulateJournalFile is GRE-internal and is the per-call
+ * counterpart of the journal-file creation protocol established by
+ * GreCreateJournalFile and GreOpenJournalFile.  A driver that does
+ * not support journaling may accept the call and return 0, which
+ * causes the engine to skip the corresponding recording step.  The
+ * journal file handle passed in a1 is the same handle that was
+ * returned by GreOpenJournalFile.
+ *
+ * @note Installed in g_tblInternal slot 0x39.  The public macro
+ *       GreAccumulateJournalFile(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntAccumulateJournalFileStub)
 GRE_STUB_5 (GreIntCreateJournalFileStub)
 GRE_STUB_3 (GreIntDeleteJournalFileStub)
