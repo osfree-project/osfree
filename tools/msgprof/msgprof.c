@@ -240,17 +240,6 @@ typedef struct msgprofinfo {
     DLIST identmap;               /*!< Identifier-to-number mapping list */
 } MSGPROFINFO;
 
-/*!
- * @struct ident_entry
- * @brief Entry in the identifier mapping list.
- *
- * Maps symbolic message identifiers to their numeric message numbers.
- */
-typedef struct ident_entry {
-    char name[MAX_IDENT_LEN]; /*!< Symbolic identifier name */
-    int  number;              /*!< Numeric message number */
-} IDENT_ENTRY;
-
 /* ====================================================================== */
 /* Function Prototypes                                                    */
 /* ====================================================================== */
@@ -500,6 +489,11 @@ int processparams(int argc, char *argv[])
     int txt_set = 0;            /* /TXT flag set */
     int msg_set = 0;            /* /MSG flag set */
     MSGPROFINFO info;           /* main info structure */
+    int i;                      /* option normalization index */
+    int j;                      /* option normalization index */
+    int matches;                /* number of matching option names */
+    int match;                  /* index of matched option name */
+    char *word;                 /* option word without prefix */
 
     /* Initialize structure */
     memset(&info, 0, sizeof(MSGPROFINFO));
@@ -507,6 +501,56 @@ int processparams(int argc, char *argv[])
     info.verbose = 0;
     info.src_type = 0;
     strcpy(info.header, DEFAULT_HEADER);
+
+    /* Normalize multi-character switches: getopt() accepts only
+     * single-character options, so /ASM, /DOS, /TXT, /MSG, /REM
+     * and /DBCS must be translated before the getopt() loop.
+     * Options may be abbreviated uniquely. */
+    {
+        static const char *opt_names[6] =
+            {"ASM", "DOS", "TXT", "MSG", "REM", "DBCS"};
+        static const char opt_chars[6] = {'a', 0, 't', 'm', 'r', 'd'};
+
+        for (i = 1; i < argc; i++)
+        {
+            if (argv[i][0] != '/' && argv[i][0] != '-')
+                continue;
+            word = argv[i] + 1;
+            if (word[0] == '\0')
+                continue;
+            matches = 0;
+            match = -1;
+            for (j = 0; j < 6; j++)
+            {
+                if (strnicmp(opt_names[j], word, strlen(word)) == 0)
+                {
+                    matches++;
+                    match = j;
+                }
+            }
+            if (matches > 1)
+                ProgError(MKMSG_GETOPT_ERROR,
+                          "MSGPROF: Ambiguous option");
+            if (matches == 1)
+            {
+                if (match == 1)
+                {
+                    /* /DOS: set scan flag and remove the argument */
+                    info.scan_mode |= SCAN_DOS;
+                    for (j = i; j < argc - 1; j++)
+                        argv[j] = argv[j + 1];
+                    argc--;
+                    i--;
+                }
+                else
+                {
+                    argv[i][0] = '-';
+                    argv[i][1] = opt_chars[match];
+                    argv[i][2] = '\0';
+                }
+            }
+        }
+    }
 
     /* Get program arguments using getopt() */
     while ((ch = getopt(argc, argv, "aAdDhHi:I:mMp:P:rRtTvV")) != -1)
@@ -1046,7 +1090,7 @@ int parseincfile(MSGPROFINFO *info, char *filename)
             if (stricmp(equ, "equ") == 0)
             {
                 InsertItem(info->identmap,
-                           sizeof(IDENT_ENTRY),
+                           MAX_IDENT_LEN,
                            id,
                            (TAG)num,
                            NULL,
@@ -1108,7 +1152,7 @@ int parsehfile(MSGPROFINFO *info, char *filename)
             if (stricmp(define_str, "#define") == 0)
             {
                 InsertItem(info->identmap,
-                           sizeof(IDENT_ENTRY),
+                           MAX_IDENT_LEN,
                            id,
                            (TAG)num,
                            NULL,
@@ -1310,19 +1354,23 @@ int scanfordosapi(MSGPROFINFO *info, FILE *fp)
 /* ====================================================================== */
 
 /*!
-@brief Find the message number for a given identifier.
-
-Searches the identifier mapping list for the specified identifier
-and returns its associated message number.
-@param[in,out] info  MSGPROF info structure.
-@param[in]     ident Identifier string to look up.
-@return Message number if found, 0 if not found.
-*/
+ * @brief Find the message number for a given identifier.
+ *
+ * Searches the identifier mapping list for the specified identifier
+ * and returns its associated message number.
+ * @param[in,out] info  MSGPROF info structure.
+ * @param[in]     ident Identifier string to look up.
+ * @return Message number if found.
+ * @retval 0 Identifier not found in mapping.
+ */
 int findmsgnumber(MSGPROFINFO *info, char *ident)
 {
     unsigned long listsize;
     unsigned long dlrc;
     unsigned long i;
+    TAG itemtag;
+    CARDINAL32 itemsize;
+    ADDRESS obj;
 
     listsize = GetListSize(info->identmap, &dlrc);
     if (dlrc != DLIST_SUCCESS)
@@ -1332,18 +1380,21 @@ int findmsgnumber(MSGPROFINFO *info, char *ident)
 
     for (i = 0; i < listsize; i++)
     {
-        ADDRESS obj;
-        obj = GetObject(info->identmap,
-                        sizeof(IDENT_ENTRY),
-                        0,
-                        NULL,
-                        FALSE,
-                        &dlrc);
-        if (dlrc == DLIST_SUCCESS && obj != NULL)
+        itemtag = GetTag(info->identmap, NULL, &itemsize, &dlrc);
+        if (dlrc == DLIST_SUCCESS)
         {
-            if (stricmp(((IDENT_ENTRY *)obj)->name, ident) == 0)
+            obj = GetObject(info->identmap,
+                            itemsize,
+                            itemtag,
+                            NULL,
+                            FALSE,
+                            &dlrc);
+            if (dlrc == DLIST_SUCCESS && obj != NULL)
             {
-                return ((IDENT_ENTRY *)obj)->number;
+                if (stricmp((char *)obj, ident) == 0)
+                {
+                    return (int)itemtag;
+                }
             }
         }
         NextItem(info->identmap, &dlrc);
