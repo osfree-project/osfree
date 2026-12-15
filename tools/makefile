@@ -13,7 +13,7 @@
 
 DIRS = doxy-lint dos2unix yacc lex awk shared reuse-lint sed UNI &
        jwasm &
-       mkmsgf msgextrt exehdr bin2c mkctxt genext2fs &
+       mkmsgf msgextrt msgprof exehdr bin2c mkctxt genext2fs &
        qemu-img hlldump mapsym renmodul &
        target emxdoc bind &
        spdx-sbom reuse-annotate spdx-merge &
