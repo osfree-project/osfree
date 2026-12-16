@@ -1,3 +1,6 @@
+#ifndef GRE_DEBUG_HPP
+#define GRE_DEBUG_HPP
+
 /* ======================================================================== */
 /*  Symbolic names for logging                                             */
 /* ======================================================================== */
@@ -501,10 +504,12 @@ static const char * const g_intNames[GRE_DISPATCH_SIZE] = {
  * Chooses the table by bit 9 (mask 0x0200) and looks up by low byte.
  * Returns "?" for unused low bytes.
  */
-const char *GreFuncName(ULONG fnCode)
+inline const char *GreFuncName(ULONG fnCode)
 {
     const char *name = (fnCode & 0x0200UL)
                        ? g_intNames[fnCode & 0xFF]
                        : g_drvNames[fnCode & 0xFF];
     return name ? name : "?";
 }
+
+#endif /* GRE_DEBUG_HPP */

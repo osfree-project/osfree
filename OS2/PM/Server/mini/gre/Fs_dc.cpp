@@ -209,7 +209,9 @@ LONG Fs_Dc::PtVisible(const POINTL &pt) const
  * @brief Rectangle visibility test.
  * @param [in] rc  Rectangle.
  * @return Visibility code.
- * @retval RVIS_VISIBLE / RVIS_PARTIAL / RVIS_INVISIBLE.
+ * @retval RVIS_VISIBLE    Rectangle is fully visible.
+ * @retval RVIS_PARTIAL    Rectangle is partially visible.
+ * @retval RVIS_INVISIBLE  Rectangle is fully invisible.
  */
 LONG Fs_Dc::RectVisible(const RECTL &rc) const
 {
@@ -898,7 +900,29 @@ ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
     return (ULONG)GPI_OK;
 }
 
-LONG FillLogicalDeviceBlock(ULONG ulVersion, USHORT cTableSize, PUSHORT pusFlags, PFN pDispatchTable)
+/*!
+ * @brief Forward a FillLogicalDeviceBlock request to the loaded
+ *        presentation driver.
+ *
+ * @param [in]  ulVersion      GRE version in BCD, passed to the driver
+ *                             as flParams.Version.
+ * @param [in]  cTableSize     Number of entries in the dispatch table,
+ *                             passed as flParams.TableSize.
+ * @param [out] pusFlags       Receives the logical-device flags written
+ *                             by the driver.
+ * @param [in]  pDispatchTable Driver dispatch table to be filled by the
+ *                             driver; PFN array of size cTableSize.
+ *
+ * @return Driver return code.
+ * @retval 0         Driver accepted FillLogicalDeviceBlock.
+ * @retval non-zero  Error returned by the driver.
+ *
+ * @note Wraps g_pfnEnable(EN_FILL_LDB, ...).  The pDispatchTable
+ *       argument is passed by pointer so that the driver can fill
+ *       the caller's table in place.  Called by LoadGre2Sdl once, on
+ *       the first NGreOpenDC.
+ */
+LONG FillLogicalDeviceBlock(ULONG ulVersion, USHORT cTableSize, PUSHORT pusFlags, PFN *pDispatchTable)
 {    
     FLParamsLst  flParams;
     FLReturnsLst flReturns;
@@ -907,11 +931,30 @@ LONG FillLogicalDeviceBlock(ULONG ulVersion, USHORT cTableSize, PUSHORT pusFlags
     flParams.TableSize = cTableSize;
 
     flReturns.Flags   = pusFlags;
-    flReturns.DispTab = &pDispatchTable;
+    flReturns.DispTab = pDispatchTable;
 
     return g_pfnEnable(EN_FILL_LDB, &flParams, &flReturns);
 }
 
+/*!
+ * @brief Load GRE2SDL.DLL and initialize the driver dispatch table.
+ *
+ * @return Success indicator.
+ * @retval TRUE   Driver loaded and mandatory slots verified.
+ * @retval FALSE  Loading failed or mandatory slots missing.
+ *
+ * @note Idempotent: if g_bDriverLoaded is TRUE, returns TRUE
+ *       immediately.  On first call performs:
+ *       - DosLoadModule("GRE2SDL.DLL")
+ *       - DosQueryProcAddr(ordinal 200) -> g_pfnEnable
+ *       - snapshot g_tblDriver into g_tblDriverBefore
+ *       - FillLogicalDeviceBlock with GRE version 0x0210 and table
+ *         size MAXTABLEENTRIES
+ *       - check g_mandatorySlots and g_mandatoryDisplaySlots
+ *       - set g_bDriverLoaded = TRUE
+ *       On any failure, the module handle is freed and g_pfnEnable
+ *       is reset to NULL so a subsequent attempt can retry.
+ */
 static BOOL LoadGre2Sdl(void)
 {
     CHAR         szError[256];
@@ -958,8 +1001,8 @@ static BOOL LoadGre2Sdl(void)
     }
 
     nBad = 0;
-    for (i = 0; i < MANDATORY_COUNT; i++) {
-        ULONG fc = g_mandatorySlots[i];
+    for (i = 0; i < MandatoryCount(); i++) {
+        ULONG fc = MandatorySlot(i);
         if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
             F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                        "[GRE] GRE2SDL: mandatory NGre 0x%04lx(%s) not hooked by driver",
@@ -972,8 +1015,8 @@ static BOOL LoadGre2Sdl(void)
      * also apply.  If this mini-server ever loads a non-display
      * driver, guard this loop with the appropriate device-type flag
      * from fsDeviceFlags. */
-    for (i = 0; i < MANDATORY_DISPLAY_COUNT; i++) {
-        ULONG fc = g_mandatoryDisplaySlots[i];
+    for (i = 0; i < MandatoryDisplayCount(); i++) {
+        ULONG fc = MandatoryDisplaySlot(i);
         if (g_tblDriver.pfnTblEntry[fc & 0xFF] == g_tblDriverBefore[fc & 0xFF]) {
             F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                        "[GRE] GRE2SDL: display-mandatory NGre 0x%04lx(%s) "
@@ -1002,6 +1045,24 @@ static BOOL LoadGre2Sdl(void)
     return TRUE;
 }
 
+/*!
+ * @brief Create a new DC slot and enable it in the presentation driver.
+ *
+ * @param [in] iHab    Owning HAB id.
+ * @param [in] ulType  DC type (OD_QUEUED, OD_DIRECT, OD_INFO,
+ *                     OD_MEMORY).
+ *
+ * @return New HDC, or (ULONG)-1 on failure.
+ * @retval non-zero  New HDC value.
+ * @retval (ULONG)-1 Error.
+ *
+ * @note Allocates the slot through g_greDcs.Create with a fixed
+ *       640x480x32 buffer (TODO: query the driver or display for
+ *       real dimensions), then calls EnableDeviceContext
+ *       (EN_ENABLE_CTX) and CompleteOpenDC (EN_COMPLETE_OPENDC).
+ *       If EnableDeviceContext fails, the slot is destroyed and
+ *       (ULONG)-1 is returned.
+ */
 static ULONG NewDc(ULONG iHab, ULONG ulType)
 {
     ULONG     newHdc = 0;
@@ -1034,11 +1095,11 @@ static ULONG NewDc(ULONG iHab, ULONG ulType)
 /*!
  * @brief GreOpenDC — create an output device context (DC).
  *
- * @param [in] hdc        Device context handle. When ulType is OD_MEMORY,
+ * @param [in] hdcComp    Device context handle. When ulType is OD_MEMORY,
  *                        the new DC is compatible with bitmaps that are
  *                        used with this device context. If this is NULL,
  *                        compatibility with the display is assumed.
- * @param [in] ulType     Type of DC being opened:
+ * @param [in] lType      Type of DC being opened:
  *                        - OD_QUEUED: DC for a hardcopy device for which
  *                          output is to be queued by the spooler
  *                        - OD_DIRECT: DC for a device for which output is
@@ -1053,8 +1114,8 @@ static ULONG NewDc(ULONG iHab, ULONG ulType)
  *                          the device with which the bitmap is to be
  *                          compatible
  * @param [in] pszToken   This parameter is ignored by the graphics engine.
- * @param [in] cData      Number of elements in the data structure.
- * @param [in] pszData    Pointer to a DEVOPENDATA structure:
+ * @param [in] lCount     Number of elements in the data structure.
+ * @param [in] pdop       Pointer to a DEVOPENDATA structure:
  *                        - pszLogAddress: pointer to logical address
  *                          (e.g., LPT1Q)
  *                        - pszDriverName: pointer to presentation driver
@@ -1068,7 +1129,7 @@ static ULONG NewDc(ULONG iHab, ULONG ulType)
  *                        - pszSpoolerParams: pointer to spooler parameters
  *                        - pszNetworkParams: pointer to networking parameters
  * @param [in] pInstance  Pointer to instance data.
- * @param [in] lFunction  High-order WORD=flags; low-order
+ * @param [in] fnCode     High-order WORD=flags; low-order
  *                        WORD=NGreOpenDC.
  *
  * @return Handle of the new device context (HDC), or DEV_ERROR if an error
@@ -1164,6 +1225,19 @@ HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
     return newHdc;
 }
 
+/*!
+ * @brief Destroy a DC slot and notify the presentation driver.
+ *
+ * @param [in] hdc  Device context handle to destroy.
+ *
+ * @return Success indicator.
+ * @retval TRUE   Slot destroyed.
+ * @retval FALSE  No such DC.
+ *
+ * @note Calls BeginCloseDC (EN_BEGIN_CLOSEDC) and
+ *       DisableDeviceContext (EN_DISABLE_CTX), then removes the slot
+ *       from g_greDcs.  Called by CloseDC.
+ */
 static BOOL DestroyDc(ULONG hdc)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -1182,7 +1256,7 @@ static BOOL DestroyDc(ULONG hdc)
  *
  * @param [in] hdc        Device context handle.
  * @param [in] pInstance  Pointer to instance data.
- * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGreCloseDC.
+ * @param [in] fnCode     High-order WORD=flags; low-order WORD=NGreCloseDC.
  *
  * @return Boolean success indicator.
  * @retval TRUE   Successful.
@@ -1246,6 +1320,23 @@ BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode)
     return ok;
 }
 
+/*!
+ * @brief Change the owning HAB of a DC.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] newOwner   New HAB id.
+ * @param [in] pInstance  Pointer to instance data (unused).
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetDCOwner.
+ *
+ * @return ULONG result.
+ * @retval GPI_OK    Owner updated.
+ * @retval GPI_ERROR No such DC.
+ *
+ * @note Internal GRE handler for GreSetDCOwner; installed in
+ *       g_tblInternal slot 0x0B.  Updates only the Fs_Dc slot's
+ *       owner field; the presentation driver is not notified.
+ */
 ULONG __cdecl SetDCOwner(ULONG hdc, ULONG newOwner,
                                        ULONG pInstance, ULONG fnCode)
 {

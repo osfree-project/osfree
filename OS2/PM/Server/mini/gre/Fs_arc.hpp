@@ -69,7 +69,7 @@ public:
      * @par Simulation support
      * "This function is simulated by a handling routine in the graphics engine."
      */
-//    BOOL SetArcParameters(const ARCPARAMS *pArcParms);
+    BOOL SetArcParameters(const ARCPARAMS *pArcParms);
 
     /*!
      * @brief Query the current arc parameters.
@@ -78,7 +78,7 @@ public:
      * @retval TRUE   Copied.
      * @retval FALSE  pArcParms is NULL.
      */
-//    BOOL QueryArcParameters(ARCPARAMS *pArcParms) const;
+    BOOL QueryArcParameters(ARCPARAMS *pArcParms) const;
 
     /*!
      * @brief Draw an arc through three points.
@@ -261,7 +261,7 @@ private:
     LONG EmitArc(const POINTL &center, LONG rx, LONG ry,
                  FIXED fxStart, FIXED fxSweep);
 
-//    ARCPARAMS m_arcParms;   /*!< Current arc parameters. */
+    ARCPARAMS m_arcParms;   /*!< Current arc parameters. */
     Fs_Path  *m_pPath;      /*!< Owning path (may be NULL). */
 };
 

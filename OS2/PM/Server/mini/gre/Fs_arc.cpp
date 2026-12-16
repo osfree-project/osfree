@@ -6,9 +6,10 @@
  * owning Fs_Path.
  */
 
-#include "Fs_arc.hpp"
-#include "Fs_path.hpp"
-#include "Fs_dc.hpp"
+#include "gre.hpp"
+//#include "Fs_arc.hpp"
+//#include "Fs_path.hpp"
+//#include "Fs_dc.hpp"
 
 #include <string.h>
 #include <math.h>
@@ -711,15 +712,14 @@ LONG __cdecl PartialArc(HDC hdc, PPOINTL pptlCenter,
  * Programming Reference for further explanation.
  *
  */
-LONG __cdecl FullArcInterior(HDC hdc, FIXED fxAngle,
+LONG __cdecl FullArcInterior(HDC hdc, FIXED fxMultiplier,
                                             PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
     (void)pInstance; (void)lFunction;
     if (!pDc) return GPI_ERROR;
-    return pDc->GetArc().FullArcInterior(fxAngle);
+    return pDc->GetArc().FullArcInterior(fxMultiplier);
 }
-
 
 /*!
  * @brief Dispatch for GreFullArcInterior — draw a filled full arc.
@@ -812,13 +812,13 @@ LONG __cdecl FullArcInterior(HDC hdc, FIXED fxAngle,
  * Programming Reference for further explanation.
  *
  */
-LONG __cdecl FullArcBoundary(HDC hdc, FIXED fxAngle,
+LONG __cdecl FullArcBoundary(HDC hdc, FIXED fxMultiplier,
                                             PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
     (void)pInstance; (void)lFunction;
     if (!pDc) return GPI_ERROR;
-    return pDc->GetArc().FullArcBoundary(fxAngle);
+    return pDc->GetArc().FullArcBoundary(fxMultiplier);
 }
 
 /*!
@@ -913,13 +913,13 @@ LONG __cdecl FullArcBoundary(HDC hdc, FIXED fxAngle,
  * Programming Reference for further explanation.
  *
  */
-LONG __cdecl FullArcBoth(HDC hdc, FIXED fxAngle,
+LONG __cdecl FullArcBoth(HDC hdc, FIXED fxMultiplier,
                                         PVOID pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
     (void)pInstance; (void)lFunction;
     if (!pDc) return GPI_ERROR;
-    return pDc->GetArc().FullArcBoth(fxAngle);
+    return pDc->GetArc().FullArcBoth(fxMultiplier);
 }
 
 
@@ -1187,23 +1187,6 @@ LONG __cdecl BoxBoth(HDC hdc, PBOXPARAMS pBox,
 }
 
 
-/**
- * @brief 
- *
- * @param[in] 
- * @param[in] 
- * @param[in] 
- *
- * @return 
- *
- * @retval GPI_OK    Successful.
- * @retval GPI_HITS  Successful with correlation hit.
- * @retval GPI_ERROR Error.
- *
- * @note No info!!
- */
-
-
 /*!
  * @brief Dispatch for GrePolyFillet — draw a fillet on connected lines.
  *
@@ -1448,77 +1431,131 @@ LONG __cdecl PolySpline(HDC hdc, PPOINTL paptlPoint,
                                              cPoints);
 }
 
-/**
- * @brief
+/*!
+ * @brief Stub handler for GreOval.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a       First argument (unused).
+ * @param [in] b       Second argument (unused).
+ * @param [in] c       Third argument (unused).
+ * @param [in] d       Fourth argument (unused).
+ * @param [in] e       Fifth argument (unused).
+ * @param [in] pInstance  Sixth argument (unused).
+ * @param [in] lFunction  Function code (high-order WORD=flags; low-order
+ *                     WORD=function number).
  *
- * @return 
- *
- * @retval 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_ERROR  Always (stub).
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_7 (Oval)
+LONG __cdecl Oval(HDC a, PPOINTL b, FIXED c, FIXED d, ULONG e, PVOID pInstance,
+                                       ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] %s(fn=0x%lx)", "Oval",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Stub handler for GreCookWholePath.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a1      First argument (unused).
+ * @param [in] a2      Second argument (unused).
+ * @param [in] a3      Third argument (unused).
+ * @param [in] fnCode  Function code.
  *
- * @return 
- *
- * @retval 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_ERROR  Always (stub).
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_4 (CookWholePath)
+ULONG __cdecl CookWholePath(ULONG a1, PRECTL a2, PVOID a3, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] %s(fn=0x%lx)", "CookWholePath",
+                             (unsigned long)fnCode);
+    (void)a1; (void)a2; (void)a3;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Stub handler for GreCookPathCurves.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a1      First argument (unused).
+ * @param [in] a2      Second argument (unused).
+ * @param [in] a3      Third argument (unused).
+ * @param [in] a4      Fourth argument (unused).
+ * @param [in] fnCode  Function code.
  *
- * @return 
- *
- * @retval 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_ERROR  Always (stub).
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_5 (CookPathCurves)
+ULONG __cdecl CookPathCurves(ULONG a1, PRECTL a2, PVOID a3, PVOID a4, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] %s(fn=0x%lx)", "CookPathCurves",
+                             (unsigned long)fnCode);
+    (void)a1; (void)a2; (void)a3; (void)a4;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
- *
- * @param[in] a
- * @param[in] b
- * @param[in] c
- *
- * @return 
- *
- * @retval 
- *
- * @note Not found any information yet and not found any driver used it?
- */
-GRE_STUB_10(RenderPath)
 
-/**
- * @brief
+/*!
+ * @brief Stub handler for GreRenderPath.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a1      First argument (unused).
+ * @param [in] a2      Second argument (unused).
+ * @param [in] a3      Third argument (unused).
+ * @param [in] a4      Fourth argument (unused).
+ * @param [in] a5      Fifth argument (unused).
+ * @param [in] a6      Sixth argument (unused).
+ * @param [in] a7      Seventh argument (unused).
+ * @param [in] a8      Eighth argument (unused).
+ * @param [in] a9      Ninth argument (unused).
+ * @param [in] fnCode  Function code.
  *
- * @return 
- *
- * @retval 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_ERROR  Always (stub).
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_5 (BoxExclusive)
+ULONG __cdecl RenderPath(ULONG a1, PRECTL a2, PCURVE a3, LONG a4, LONG a5, LONG a6, PSHORTLINE a7, LONG a8, PVOID a9, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] %s(fn=0x%lx)", "RenderPath",
+                             (unsigned long)fnCode);
+    (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
+
+/*!
+ * @brief Stub handler for GreBoxExclusive.
+ *
+ * @param [in] a1      First argument (unused).
+ * @param [in] a2      Second argument (unused).
+ * @param [in] a3      Third argument (unused).
+ * @param [in] a4      Fourth argument (unused).
+ * @param [in] fnCode  Function code.
+ *
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_ERROR  Always (stub).
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl BoxExclusive(ULONG a1, PBOXPARAMS a2, ULONG a3, PVOID a4, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] %s(fn=0x%lx)", "BoxExclusive",
+                             (unsigned long)fnCode);
+    (void)a1; (void)a2; (void)a3; (void)a4;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}

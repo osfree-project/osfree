@@ -36,13 +36,9 @@
 
 #include <string.h>
 
-/*! @def GRE_DISPATCH_SIZE
- *  @brief Number of slots in internal dispatch table.
- */
-#define GRE_DISPATCH_SIZE 256
-
-
-#include "gre_debug.hpp"
+HMODULE               g_hmodGre2Sdl   = 0;
+PFN_OS2_PM_DRV_ENABLE g_pfnEnable     = NULL;
+BOOL                  g_bDriverLoaded = FALSE;
 
 /* ======================================================================== */
 /*  Driver hook shapes (arity 2..10)                                      */
@@ -123,7 +119,7 @@ typedef ULONG (__cdecl *PFN_GRE10)(ULONG, ULONG, ULONG, ULONG, ULONG,
 /*! @brief Snapshot of g_tblDriver taken just before FillLogicalDeviceBlock,
  *         used by HookedCount() to count the slots the driver actually
  *         replaced. */
-static PFN                    g_tblDriverBefore[MAXTABLEENTRIES];
+PFN                    g_tblDriverBefore[MAXTABLEENTRIES];
 
 /*! @brief Slots that MUST be filled by the presentation driver in
  *         FillLogicalDeviceBlock.  If the driver leaves one of them
@@ -6628,40 +6624,1337 @@ GRE_STUB_3 (GreIntQueryFontActionStub)
  *       placeholder replaced with the instance pointer.
  */
 GRE_STUB_3 (GreIntAccumulateJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GreCreateJournalFile - create a
+ *        journal file for recording drawing calls.
+ *
+ * @param [in] a1         Pointer to a zero-terminated string giving
+ *                        the journal file name to create.
+ * @param [in] a2         Option flags selecting the recording mode
+ *                        (playback, edit, compress).
+ * @param [in] a3         Maximum size of the journal file in bytes,
+ *                        or 0 for no limit.
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCreateJournalFile.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Journal file created.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreCreateJournalFile (INCL_GRE_JOURNALING, NGre 0x0000023A):
+ * "GreCreateJournalFile creates a new journal file.  The file is
+ * subsequently opened for recording with GreOpenJournalFile and used
+ * to capture drawing calls through GreAccumulateJournalFile."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GreCreateJournalFile is GRE-internal.  The file is created empty
+ * and the call returns a journal file handle; the handle is passed
+ * to GreOpenJournalFile to begin recording, to GreStartJournalFile
+ * to attach to a device context, and to GreDeleteJournalFile when
+ * the journal is no longer needed.  The recording mode selected by
+ * a2 determines whether the file is editable, whether it can be
+ * replayed and how the driver compresses the recorded data.
+ *
+ * @note Installed in g_tblInternal slot 0x3A.  The public macro
+ *       GreCreateJournalFile(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntCreateJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GreDeleteJournalFile - delete a
+ *        journal file.
+ *
+ * @param [in] a1         Handle of the journal file to delete.
+ * @param [in] a2         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeleteJournalFile.
+ *
+ * @return ULONG result.
+ * @retval 0         Journal file deleted.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeleteJournalFile (INCL_GRE_JOURNALING, NGre 0x0000023B):
+ * "GreDeleteJournalFile deletes a journal file that was previously
+ * created by GreCreateJournalFile.  The journal must not be open or
+ * attached to any device context at the time of the call."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GreDeleteJournalFile is GRE-internal and is the teardown side of
+ * the journal creation protocol started by GreCreateJournalFile.  A
+ * journal file that is still open or attached to a DC must first be
+ * released through GreStopJournalFile and GreCloseJournalFile before
+ * deletion.  Deleting a journal file that does not exist is not an
+ * error; the driver must accept the call and return 0 so that
+ * teardown can proceed even when the application never created the
+ * journal.
+ *
+ * @note Installed in g_tblInternal slot 0x3B.  The public macro
+ *       GreDeleteJournalFile(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntDeleteJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GreStartJournalFile - attach a
+ *        journal file to a device context and start recording.
+ *
+ * @param [in] a1         Device context handle whose drawing calls
+ *                        are to be recorded.
+ * @param [in] a2         Handle of the journal file to attach.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreStartJournalFile.
+ *
+ * @return ULONG result.
+ * @retval 0         Recording started.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreStartJournalFile (INCL_GRE_JOURNALING, NGre 0x0000023C):
+ * "GreStartJournalFile attaches a journal file to a device context
+ * and begins recording.  From this point every drawing call made on
+ * the device context is passed to GreAccumulateJournalFile so that
+ * the driver can record it into the journal."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GreStartJournalFile is GRE-internal and is the point at which
+ * recording actually begins.  The journal file must have been opened
+ * beforehand through GreOpenJournalFile; a file that has not been
+ * opened is rejected.  Recording continues until GreStopJournalFile
+ * is called or the device context is closed.  Only one journal may
+ * be attached to a device context at a time; attaching a second
+ * journal replaces the first, and the first is left open but
+ * unattached.
+ *
+ * @note Installed in g_tblInternal slot 0x3C.  The public macro
+ *       GreStartJournalFile(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntStartJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GreStopJournalFile - detach a
+ *        journal file from a device context and stop recording.
+ *
+ * @param [in] a1         Device context handle whose recording is to
+ *                        be stopped.
+ * @param [in] a2         Handle of the journal file to detach.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreStopJournalFile.
+ *
+ * @return ULONG result.
+ * @retval 0         Recording stopped.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreStopJournalFile (INCL_GRE_JOURNALING, NGre 0x0000023D):
+ * "GreStopJournalFile stops recording into the journal file that
+ * was attached to the device context by GreStartJournalFile.  The
+ * journal file itself remains open and can be reattached later or
+ * replayed with GrePlayJournalFile."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GreStopJournalFile is GRE-internal and is the counterpart of
+ * GreStartJournalFile.  After the call the device context no longer
+ * passes drawing calls to GreAccumulateJournalFile, and the journal
+ * file is detached.  Stopping a journal that is not attached is not
+ * an error; the driver must accept the call and return 0 so that
+ * teardown can proceed even when the application never started
+ * recording.
+ *
+ * @note Installed in g_tblInternal slot 0x3D.  The public macro
+ *       GreStopJournalFile(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntStopJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GrePlayJournalFile - replay a
+ *        journal file into a device context.
+ *
+ * @param [in] a1         Device context handle that receives the
+ *                        replayed drawing calls.
+ * @param [in] a2         Handle of the journal file to replay.
+ * @param [in] a3         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGrePlayJournalFile.
+ *
+ * @return ULONG result.
+ * @retval 0         Replay completed.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GrePlayJournalFile (INCL_GRE_JOURNALING, NGre 0x0000023E):
+ * "GrePlayJournalFile replays a journal file into a device context.
+ * The recorded drawing calls are re-executed in the order in which
+ * they were originally recorded, producing the same picture that was
+ * captured."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GrePlayJournalFile is GRE-internal.  The journal file must have
+ * been opened with GreOpenJournalFile and must not be attached to
+ * any device context; attempting to replay an attached journal is
+ * rejected.  Replay may be interrupted by a drawing call that fails
+ * on the destination device; in that case the driver stops the
+ * replay and returns a non-zero error value.  Replay does not modify
+ * the journal file itself, so the same file may be replayed multiple
+ * times.
+ *
+ * @note Installed in g_tblInternal slot 0x3E.  The public macro
+ *       GrePlayJournalFile(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntPlayJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GreOpenJournalFile - open an
+ *        existing journal file for recording or playback.
+ *
+ * @param [in] a1         Pointer to a zero-terminated string giving
+ *                        the journal file name to open.
+ * @param [in] a2         Option flags selecting the open mode
+ *                        (read, write, update).
+ * @param [in] a3         Reserved option flags selecting the
+ *                        journaling policy (compress, split at size).
+ * @param [in] a4         Reserved.  Not described by EDM2.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreOpenJournalFile.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Journal file opened.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreOpenJournalFile (INCL_GRE_JOURNALING, NGre 0x0000023F):
+ * "GreOpenJournalFile opens an existing journal file.  The file may
+ * be opened for recording, for playback or for both, according to
+ * the flags supplied by the caller.  A file that was created by
+ * GreCreateJournalFile but never opened is opened for the first time
+ * by this call."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call
+ * WinSetErrorInfo to post the condition.  Error codes for conditions
+ * that the handling routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_INSUFFICIENT_MEMORY
+ *
+ * @par Remarks
+ * GreOpenJournalFile is GRE-internal and is the entry point through
+ * which an existing journal file becomes usable for recording or
+ * playback.  The handle returned by this call is the handle that is
+ * passed to GreStartJournalFile, GreStopJournalFile,
+ * GrePlayJournalFile and GreCloseJournalFile.  Opening a journal
+ * file that is already open in the same mode is not an error; the
+ * driver must accept the call and return the same handle so that
+ * reference counting stays consistent.
+ *
+ * @note Installed in g_tblInternal slot 0x3F.  The public macro
+ *       GreOpenJournalFile(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntOpenJournalFileStub)
+
+/*!
+ * @brief Internal GRE handler for GreCreateFontHandle - create a
+ *        font handle for later selection into a device context.
+ *
+ * @param [in] a1         Reserved option flags.
+ * @param [in] a2         Pointer to a zero-terminated string giving
+ *                        the font name.
+ * @param [in] a3         Pointer to a FATTRS structure describing the
+ *                        font attributes.
+ * @param [in] a4         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreCreateFontHandle.
+ *
+ * @return HFONT handle of the newly created font, or NULL on failure.
+ * @retval non-NULL  Handle of the created font.
+ * @retval NULL      Error.
+ *
+ * @par EDM2 Reference
+ * GreCreateFontHandle (INCL_GRE_HFONT, NGre 0x00000250):
+ * "GreCreateFontHandle creates a font handle that can be selected
+ * into a device context.  The font is identified by its name and
+ * attributes; the handle returned by this call is independent of any
+ * particular device context."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * Font handles created by this call are global to the presentation
+ * driver: they may be selected into any device context owned by the
+ * same driver.  The handle remains valid until it is deleted through
+ * GreDeleteFontHandle; selecting it into a DC does not consume it.
+ *
+ * @note Installed in g_tblInternal slot 0x50.  The public macro
+ *       GreCreateFontHandle(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntCreateFontHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryFontHandle - retrieve the
+ *        name and attributes of a font handle.
+ *
+ * @param [in]  a1        Handle of the font to query.
+ * @param [out] a2        Pointer to a ULONG that receives the
+ *                        identifier of the queried font, or NULL to
+ *                        skip that output.
+ * @param [out] a3        Pointer to a buffer that receives the font
+ *                        name, or NULL to skip that output.
+ * @param [out] a4        Pointer to a FATTRS structure that receives
+ *                        the font attributes, or NULL to skip that
+ *                        output.
+ * @param [in]  a5        Option flags selecting which outputs are
+ *                        returned.
+ * @param [in]  a6        Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryFontHandle.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Query completed.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryFontHandle (INCL_GRE_HFONT, NGre 0x00000251):
+ * "GreQueryFontHandle returns the name, attributes and identifier of
+ * a font handle that was previously created by GreCreateFontHandle.
+ * The caller supplies a font handle and receives back the data that
+ * was used to create it."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The outputs of this function are the same data that were supplied
+ * to GreCreateFontHandle at creation time.  The identifier written
+ * into a2 is the driver's internal identifier for the font; it is
+ * stable for the lifetime of the handle and may be used by the
+ * engine to compare two font handles for equality without resolving
+ * the font name again.
+ *
+ * @note Installed in g_tblInternal slot 0x51.  The public macro
+ *       GreQueryFontHandle(a,b,c,d,e) expands to Gre32Entry7, so the
+ *       handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_7 (GreIntQueryFontHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreSelectFontHandle - select a font
+ *        handle into a device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Handle of the font to select.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSelectFontHandle.
+ *
+ * @return HFONT handle of the previously selected font, or NULL when
+ *         no font was selected.
+ * @retval non-NULL  Handle of the previous font.
+ * @retval NULL      No previous font, or error.
+ *
+ * @par EDM2 Reference
+ * GreSelectFontHandle (INCL_GRE_HFONT, NGre 0x00004252):
+ * "GreSelectFontHandle selects a font handle into the device
+ * context.  The previously selected font handle is returned so that
+ * the caller can decide whether to delete it or retain it for later
+ * reuse."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * Selecting a font handle into a DC makes it the current font for
+ * all subsequent character output primitives.  The previous font
+ * handle is not automatically deleted; the caller may reuse it later
+ * or delete it through GreDeleteFontHandle.  A font handle selected
+ * into a DC cannot be deleted until it is deselected by selecting a
+ * different font.
+ *
+ * @note Installed in g_tblInternal slot 0x52.  The public macro
+ *       GreSelectFontHandle(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSelectFontHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreDeleteFontHandle - delete a
+ *        font handle.
+ *
+ * @param [in] a1         Handle of the font to delete.
+ * @param [in] a2         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreDeleteFontHandle.
+ *
+ * @return ULONG result.
+ * @retval 0         Font handle deleted.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreDeleteFontHandle (INCL_GRE_HFONT, NGre 0x00000253):
+ * "GreDeleteFontHandle deletes a font handle that was previously
+ * created by GreCreateFontHandle.  The font handle must not be
+ * selected into any device context at the time of the call."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * Deleting a font handle that is currently selected into a device
+ * context is rejected; the handle must first be deselected by
+ * selecting a different font into that DC.  Once deleted, the handle
+ * is invalid and must not be referenced.  A font that has already
+ * been deleted must not be deleted a second time; the engine guards
+ * against double deletion but the driver may assume the handle is
+ * valid when the entry point is reached.
+ *
+ * @note Installed in g_tblInternal slot 0x53.  The public macro
+ *       GreDeleteFontHandle(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntDeleteFontHandleStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetFontHandleOwner - set the
+ *        owner of a font handle.
+ *
+ * @param [in] a1         Handle of the font whose owner is being set.
+ * @param [in] a2         New owner identifier (typically a process
+ *                        or anchor-block handle).
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetFontHandleOwner.
+ *
+ * @return ULONG result.
+ * @retval 0         Owner recorded.
+ * @retval non-zero  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetFontHandleOwner (INCL_GRE_HFONT, NGre 0x00000254):
+ * "GreSetFontHandleOwner records the owner of the font handle.  The
+ * owner is the process or anchor-block that is responsible for
+ * deleting the font handle when the owner terminates; the engine
+ * uses the owner field to clean up orphaned font handles during
+ * process teardown."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The owner value is opaque to the driver; the driver stores it and
+ * returns it through the matching query call.  A font handle whose
+ * owner terminates without first being deleted is destroyed by the
+ * engine during process cleanup.  The owner field does not affect
+ * which device contexts the font may be selected into; a font owned
+ * by one process can be selected into a device context owned by
+ * another process as long as the presentation driver supports
+ * cross-process font handles.
+ *
+ * @note Installed in g_tblInternal slot 0x54.  The public macro
+ *       GreSetFontHandleOwner(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSetFontHandleOwnerStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryCodePageObject - retrieve
+ *        the code page object for a code page and locale.
+ *
+ * @param [in]  a1        Reserved option flags.
+ * @param [in]  a2        Pointer to a zero-terminated string giving
+ *                        the code page or locale name, or NULL to
+ *                        query the default code page object.
+ * @param [out] a3        Pointer to a pointer that receives the
+ *                        code page object, or NULL when only a size
+ *                        query is requested.
+ * @param [in]  a4        Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryCodePageObject.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Code page object returned.
+ * @retval 0         No matching object.
+ *
+ * @par EDM2 Reference
+ * GreQueryCodePageObject (INCL_GRE_FONTS, NGre 0x00000255):
+ * "GreQueryCodePageObject returns the code page object that
+ * describes the mapping between character codes and glyphs for the
+ * given code page or locale name.  The code page object is used by
+ * the engine when it prepares a font for character output."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The code page object returned in a3 belongs to the presentation
+ * driver and must not be freed by the caller.  The pointer remains
+ * valid for the lifetime of the driver; a driver that cannot satisfy
+ * the request returns 0.  The name passed in a2 may be either a
+ * numeric code page identifier or a locale name; the driver accepts
+ * both forms and resolves them against its code page table.  Passing
+ * a2 NULL returns the driver's default code page object, which is
+ * the object used when no explicit code page has been set on the
+ * device context.
+ *
+ * @note Installed in g_tblInternal slot 0x55.  The public macro
+ *       GreQueryCodePageObject(a,b,c) expands to Gre32Entry5, so the
+ *       handler receives (a1, a2, a3, a4, fnCode); a4 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_5 (GreIntQueryCodePageObjectStub)
+
+/*!
+ * @brief Internal GRE handler for GrePaxGetPolyFillMode - retrieve the
+ *        current polygon fill mode.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGrePaxGetPolyFillMode.
+ *
+ * @return ULONG current polygon fill mode.
+ * @retval ALTERNATE  Even-odd fill rule is in effect.
+ * @retval WINDING    Non-zero winding fill rule is in effect.
+ *
+ * @par EDM2 Reference
+ * GrePaxGetPolyFillMode (INCL_GRE_PAX, NGre 0x0000425C):
+ * "GrePaxGetPolyFillMode returns the polygon fill mode currently in
+ * effect for the device context.  The fill mode selects between the
+ * even-odd fill rule (ALTERNATE) and the non-zero winding fill rule
+ * (WINDING) for polygons and filled areas."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The polygon fill mode is one of the presentation architecture
+ * extension (PAX) attributes that are not part of the classic GPI
+ * attribute set.  The value returned matches the one last stored by
+ * GrePaxSetPolyFillMode or, when none was stored, the default fill
+ * mode established by the driver at device open.  The fill mode
+ * affects all area-defining primitives that support both fill rules,
+ * including GrePolygonSet, GreFillPath, GreBoxInterior and
+ * GreFullArcInterior.
+ *
+ * @note Installed in g_tblInternal slot 0x5C.  The public macro
+ *       GrePaxGetPolyFillMode(a) expands to Gre32Entry3, so the
+ *       handler receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntPaxGetPolyFillModeStub)
+
+/*!
+ * @brief Internal GRE handler for GrePaxSetPolyFillMode - set the
+ *        polygon fill mode.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         New polygon fill mode (ALTERNATE or
+ *                        WINDING).
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGrePaxSetPolyFillMode.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Fill mode accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GrePaxSetPolyFillMode (INCL_GRE_PAX, NGre 0x0000425D):
+ * "GrePaxSetPolyFillMode sets the polygon fill mode for the device
+ * context.  The fill mode selects between the even-odd fill rule
+ * (ALTERNATE) and the non-zero winding fill rule (WINDING) for
+ * polygons and filled areas."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The polygon fill mode is one of the presentation architecture
+ * extension (PAX) attributes.  The setting is per-DC and persists
+ * until the DC is closed or the fill mode is changed again.  A value
+ * other than ALTERNATE or WINDING is rejected and leaves the
+ * previous fill mode in place.  The fill mode is consulted by every
+ * area-defining primitive that supports both fill rules.
+ *
+ * @note Installed in g_tblInternal slot 0x5D.  The public macro
+ *       GrePaxSetPolyFillMode(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntPaxSetPolyFillModeStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryMitreLimit - retrieve the
+ *        current mitre limit.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryMitreLimit.
+ *
+ * @return FIXED mitre limit value in effect.
+ * @retval any  Current mitre limit.
+ *
+ * @par EDM2 Reference
+ * GreQueryMitreLimit (INCL_GRE_PAX, NGre 0x0000425E):
+ * "GreQueryMitreLimit returns the mitre limit currently in effect
+ * for the device context.  The mitre limit controls how far a mitre
+ * join is allowed to extend before the engine switches to a bevel
+ * join."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The mitre limit is expressed as a FIXED value that represents the
+ * ratio of the mitre length to the line width.  When the ratio would
+ * exceed the limit at a sharp corner, the driver falls back to a
+ * bevel join rather than extending the mitre.  The value returned
+ * matches the one last stored by GreSetMitreLimit or, when none was
+ * stored, the default mitre limit established by the driver at
+ * device open.
+ *
+ * @note Installed in g_tblInternal slot 0x5E.  The public macro
+ *       GreQueryMitreLimit(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryMitreLimitStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetMitreLimit - set the mitre
+ *        limit.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         New mitre limit as a FIXED value.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetMitreLimit.
+ *
+ * @return FIXED previous mitre limit value.
+ * @retval any  Mitre limit in effect before the call.
+ *
+ * @par EDM2 Reference
+ * GreSetMitreLimit (INCL_GRE_PAX, NGre 0x0000425F):
+ * "GreSetMitreLimit sets the mitre limit for the device context.
+ * The mitre limit controls how far a mitre join is allowed to extend
+ * before the engine switches to a bevel join."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The mitre limit is expressed as a FIXED value that represents the
+ * ratio of the mitre length to the line width.  When the ratio would
+ * exceed the limit at a sharp corner, the driver falls back to a
+ * bevel join rather than extending the mitre.  The function returns
+ * the previous value so that the caller can restore it later without
+ * having to query it first.  A negative or zero limit is rejected
+ * and leaves the previous value in place.
+ *
+ * @note Installed in g_tblInternal slot 0x5F.  The public macro
+ *       GreSetMitreLimit(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntSetMitreLimitStub)
+
+/*!
+ * @brief Internal GRE handler for GreEnableYInversion - enable or
+ *        disable Y-axis inversion for the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Non-zero to enable Y-inversion, zero to
+ *                        disable it.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreEnableYInversion.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Setting accepted.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreEnableYInversion (INCL_GRE_PAX, NGre 0x00004260):
+ * "GreEnableYInversion selects whether the device addresses its pels
+ * with the Y axis growing downward (native video orientation) or
+ * upward (GPI world orientation).  When Y-inversion is enabled, the
+ * driver flips coordinates before writing to the device."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The setting is per-DC and persists until the DC is closed or the
+ * setting is changed again.  Enabling Y-inversion is typical for
+ * memory DCs that back a bitmap whose row order differs from the GPI
+ * convention; the driver flips the Y coordinate of every incoming
+ * point before writing it into the bitmap.  A driver that does not
+ * support Y-inversion returns 0; the engine then performs the
+ * inversion itself before calling the driver.
+ *
+ * @note Installed in g_tblInternal slot 0x60.  The public macro
+ *       GreEnableYInversion(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntEnableYInversionStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryYInversion - retrieve the
+ *        current Y-inversion state.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryYInversion.
+ *
+ * @return ULONG Y-inversion state.
+ * @retval non-zero  Y-inversion is enabled.
+ * @retval 0         Y-inversion is disabled.
+ *
+ * @par EDM2 Reference
+ * GreQueryYInversion (INCL_GRE_PAX, NGre 0x00004261):
+ * "GreQueryYInversion returns the Y-inversion state currently in
+ * effect for the device context.  The value matches the one last set
+ * by GreEnableYInversion."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The value returned is the same value that GreEnableYInversion
+ * accepted, or the default established by the driver at device open
+ * when no explicit setting was made.  The function is used by the
+ * engine when it must decide whether to apply Y-inversion itself
+ * before calling the driver, for example when a driver does not
+ * support Y-inversion but the device context is memory-backed.
+ *
+ * @note Installed in g_tblInternal slot 0x61.  The public macro
+ *       GreQueryYInversion(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryYInversionStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryPath - retrieve the current
+ *        path data from the device context.
+ *
+ * @param [in]  a1        Device context handle.
+ * @param [in]  a2        Path selector or option flags identifying
+ *                        which path data is requested.
+ * @param [in]  a3        Pointer to a buffer that receives the path
+ *                        data, or NULL to query only the required
+ *                        buffer size.
+ * @param [out] a4        Pointer to a LONG that receives the buffer
+ *                        size required, or NULL to skip the size
+ *                        output.
+ * @param [in]  a5        Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in]  fnCode    High-order WORD=flags; low-order
+ *                        WORD=NGreQueryPath.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Path data returned.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryPath (INCL_GRE_PAX, NGre 0x00004262):
+ * "GreQueryPath returns the current path data from the device
+ * context.  The path is returned in a format suitable for later
+ * playback through the path-drawing primitives, or for inspection by
+ * the application when it needs to know the path's current state."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The path returned is the path that the device context is currently
+ * building; it may be incomplete if a GreBeginPath call has occurred
+ * but no matching GreEndPath has yet been made.  The function does
+ * not modify the path state; it only reads it.  The two-call idiom
+ * (a3 NULL first to learn how large a buffer is needed, then a3
+ * non-NULL to fetch the data) is standard.
+ *
+ * @note Installed in g_tblInternal slot 0x62.  The public macro
+ *       GreQueryPath(a,b,c,d) expands to Gre32Entry6, so the handler
+ *       receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntQueryPathStub)
+
+/*!
+ * @brief Internal GRE handler for GreAllocateDCData - allocate DC
+ *        data of a given size.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Number of bytes of DC data to allocate.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreAllocateDCData.
+ *
+ * @return ULONG pointer to the allocated DC data, or 0 on failure.
+ * @retval non-zero  Address of the allocated DC data.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreAllocateDCData (INCL_GRE_PAX, NGre 0x00004263):
+ * "GreAllocateDCData allocates a block of DC data of the requested
+ * size.  The block is owned by the device context and is freed when
+ * the DC is closed or when a matching GreFreeDCData call is made."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * GreAllocateDCData is GRE-internal and is the mechanism by which a
+ * driver obtains per-DC storage for its own private state that does
+ * not fit inside the standard DC structures.  The block returned is
+ * uninitialized; the driver must initialize it before using it.  The
+ * block remains valid for the lifetime of the device context; it is
+ * freed automatically when the DC is closed, so the driver does not
+ * need to free it explicitly on close unless it wants to release the
+ * memory sooner.
+ *
+ * @note Installed in g_tblInternal slot 0x63.  The public macro
+ *       GreAllocateDCData(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntAllocateDCDataStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryDCData - retrieve the DC
+ *        data pointer.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryDCData.
+ *
+ * @return ULONG pointer to the DC data, or 0 on failure.
+ * @retval non-zero  Address of the DC data block.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryDCData (INCL_GRE_PAX, NGre 0x00004264):
+ * "GreQueryDCData returns the address of the DC data block that was
+ * allocated by GreAllocateDCData.  The function is the read side of
+ * the allocation protocol and is used by the driver when it needs to
+ * recover a pointer to its per-DC storage after a save/restore
+ * cycle."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * GreQueryDCData is GRE-internal.  The pointer returned is the same
+ * pointer that GreAllocateDCData returned when the block was
+ * allocated; it remains valid for the lifetime of the device
+ * context.  If no block was ever allocated, the function returns 0
+ * and does not post an error.  The returned pointer must not be
+ * freed by the caller; the block is owned by the device context.
+ *
+ * @note Installed in g_tblInternal slot 0x64.  The public macro
+ *       GreQueryDCData(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryDCDataStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryRasterCaps - retrieve the
+ *        raster capabilities of the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryRasterCaps.
+ *
+ * @return ULONG bit mask of raster capabilities.
+ * @retval 0         No capabilities reported.
+ * @retval non-zero  Bit mask of RC_* capability flags.
+ *
+ * @par EDM2 Reference
+ * GreQueryRasterCaps (INCL_GRE_PAX, NGre 0x00000265):
+ * "GreQueryRasterCaps returns a bit mask of the raster capabilities
+ * of the device context.  The mask reports which raster operations
+ * the device supports in hardware and which it simulates in
+ * software."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * GreQueryRasterCaps is GRE-internal and is the engine-side
+ * counterpart of DevQueryCaps.  The bit mask returned corresponds to
+ * the RC_* capability flags that an application can query through
+ * GpiQueryDeviceCaps; the engine caches the result and reuses it
+ * across all queries on the same device context.  A driver that does
+ * not distinguish capabilities may return the full mask, indicating
+ * that all raster operations are supported.
+ *
+ * @note Installed in g_tblInternal slot 0x65.  The public macro
+ *       GreQueryRasterCaps(a) expands to Gre32Entry3, so the handler
+ *       receives (a1, a2, fnCode); a2 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_3 (GreIntQueryRasterCapsStub)
+
+/*!
+ * @brief Internal GRE handler for GrePaxStrokeAndFillPath - stroke
+ *        and fill a path in one operation.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Option flags selecting the stroke and fill
+ *                        behavior.
+ * @param [in] a3         Pointer to the path data to stroke and fill.
+ * @param [in] a4         Number of path segments in the path.
+ * @param [in] a5         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGrePaxStrokeAndFillPath.
+ *
+ * @return ULONG result.
+ * @retval non-zero  Path stroked and filled.
+ * @retval 0         Error.
+ *
+ * @par EDM2 Reference
+ * GrePaxStrokeAndFillPath (INCL_GRE_PAX, NGre 0x00004266):
+ * "GrePaxStrokeAndFillPath strokes and fills a path in a single
+ * operation.  The function is an extension to the classic GPI path
+ * API that combines the effects of GreStrokePath and GreFillPath into
+ * one driver call, allowing the driver to avoid traversing the path
+ * twice."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * GrePaxStrokeAndFillPath is GRE-internal and is one of the
+ * presentation architecture extension (PAX) entry points.  The order
+ * in which the stroke and fill are applied is controlled by a2; the
+ * default order matches the classic GPI behavior where the fill is
+ * applied first and the stroke is drawn on top.  A driver that does
+ * not implement the combined operation may chain to the engine
+ * default, which calls GreStrokePath and GreFillPath in sequence.
+ *
+ * @note Installed in g_tblInternal slot 0x66.  The public macro
+ *       GrePaxStrokeAndFillPath(a,b,c,d) expands to Gre32Entry6, so
+ *       the handler receives (a1, a2, a3, a4, a5, fnCode); a5 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_6 (GreIntPaxStrokeAndFillPathStub)
+
+/*!
+ * @brief Internal GRE handler for GreQueryNearestPaletteIndex -
+ *        find the palette index closest to a given RGB color.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Pointer to an RGB2 structure giving the
+ *                        color whose nearest palette index is
+ *                        requested.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreQueryNearestPaletteIndex.
+ *
+ * @return ULONG palette index closest to the requested color.
+ * @retval any  Palette index in the range supported by the device.
+ *
+ * @par EDM2 Reference
+ * GreQueryNearestPaletteIndex (INCL_GRE_PALETTE, NGre 0x00000267):
+ * "GreQueryNearestPaletteIndex returns the index of the palette entry
+ * whose RGB value most closely matches the color supplied by the
+ * caller.  The function is used by the engine when it must map an
+ * application-requested color to a palette entry for display on a
+ * palettized device."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * GreQueryNearestPaletteIndex is GRE-internal.  The distance metric
+ * used to select the nearest index is implementation-defined;
+ * drivers normally use a squared Euclidean distance in RGB space.
+ * A driver whose device has no palette restrictions may return the
+ * index component of a2 unchanged or 0, at the driver's discretion.
+ * The palette consulted is the device palette of the DC, not the
+ * logical palette; the engine translates between the two as needed.
+ *
+ * @note Installed in g_tblInternal slot 0x67.  The public macro
+ *       GreQueryNearestPaletteIndex(a,b) expands to Gre32Entry4, so
+ *       the handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntQueryNearestPaletteIndexStub)
+
+/*!
+ * @brief Internal GRE handler for GreSetFontMappingFlags - set the
+ *        font-mapping flags of the device context.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         New font-mapping flags.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreSetFontMappingFlags.
+ *
+ * @return LONG previous font-mapping flags, or negative on error.
+ * @retval >=0  Font-mapping flags in effect before the call.
+ * @retval <0   Error.
+ *
+ * @par EDM2 Reference
+ * GreSetFontMappingFlags (INCL_GRE_DEVMISC2, NGre 0x00004268):
+ * "GreSetFontMappingFlags sets the font-mapping flags for the device
+ * context.  The flags control how the engine chooses between
+ * multiple candidate fonts when several fonts match the requested
+ * attributes, and how it substitutes a font when no exact match is
+ * available."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * The font-mapping flags are per-DC and persist until the DC is
+ * closed or the flags are changed again.  The function returns the
+ * previous value so that the caller can restore it later without
+ * having to query it first.  A driver that does not support font
+ * mapping flags may accept the call and store the value, returning
+ * the previous value so that the engine can proceed.
+ *
+ * @note Installed in g_tblInternal slot 0x68.  The public macro
+ *       GreSetFontMappingFlags(a,b) expands to Gre32Entry4, so the
+ *       handler receives (a1, a2, a3, fnCode); a3 is the
+ *       pmddim-inserted placeholder replaced with the instance
+ *       pointer.
+ */
 GRE_STUB_4 (GreIntSetFontMappingFlagsStub)
+
+/*!
+ * @brief Internal GRE handler for GreUnloadPD - unload a presentation
+ *        driver.
+ *
+ * @param [in] a1         Device context handle.
+ * @param [in] a2         Presentation driver identifier to unload.
+ * @param [in] a3         Reserved: pmddim-inserted placeholder that
+ *                        carries the DC instance pointer.
+ * @param [in] fnCode     High-order WORD=flags; low-order
+ *                        WORD=NGreUnloadPD.
+ *
+ * @return PVOID result.
+ * @retval non-zero  Driver unloaded successfully.
+ * @retval NULL      Error.
+ *
+ * @par EDM2 Reference
+ * GreUnloadPD (INCL_GRE_DEVICE, NGre 0x0000026E):
+ * "GreUnloadPD unloads a presentation driver that was previously
+ * loaded by the graphics engine.  The driver must not be in use by
+ * any open device context at the time of the call; attempting to
+ * unload a driver that is still active is rejected."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    No     |   No   |   No    |
+ *
+ * @par Possible Errors
+ * The available EDM2 material does not publish a fixed error list
+ * for this entry point.  When an error is detected, the handler must
+ * call WinSetErrorInfo to post the most specific PMERR_* code that
+ * applies.
+ *
+ * @par Remarks
+ * GreUnloadPD is GRE-internal and is the teardown side of the
+ * presentation-driver lifecycle.  The engine invokes it when the
+ * application asks to unload a driver through DevUnloadPD, or during
+ * system shutdown when all presentation drivers must release their
+ * resources.  A driver that is still referenced by one or more open
+ * device contexts must refuse the call and leave the driver loaded;
+ * the engine will retry the unload after the remaining contexts are
+ * closed.
+ *
+ * @note Installed in g_tblInternal slot 0x6E.  The public macro
+ *       GreUnloadPD(a,b) expands to Gre32Entry4, so the handler
+ *       receives (a1, a2, a3, fnCode); a3 is the pmddim-inserted
+ *       placeholder replaced with the instance pointer.
+ */
 GRE_STUB_4 (GreIntUnloadPDStub)
 
-/* ======================================================================== */
-/*  g_tblDriver                                                             */
-/*  @brief Driver dispatcher table. All functions CAN be hooked, some MUST  */
-/*  be hooked. Some MUST be chained, some CAN be chained                    */
-/* ======================================================================== */
-
-static DISPATCHER g_tblDriver = {
+/*!
+ *  @brief Driver dispatcher table. All functions CAN be hooked, some MUST
+ *  be hooked. Some MUST be chained, some CAN be chained
+ */
+DISPATCHER g_tblDriver = {
     /* 0x00 0x4000 */ (PFN)GetArcParameters,
     /* 0x01 0x4001 */ (PFN)SetArcParameters,
     /* 0x02 0x4002 */ (PFN)Arc,
@@ -6887,10 +8180,7 @@ static DISPATCHER g_tblDriver = {
     /* 0xDE 0x40DE */ (PFN)GreDrvGetVisRects
 };
 
-/* ======================================================================== */
-/*  g_tblInternal                                                         */
-/* ======================================================================== */
-
+/*! @brief Internal dispatch table. */
 static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x00 */ (PFN)OpenDC,
     /* 0x01 */ (PFN)CloseDC,
@@ -7010,7 +8300,21 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
 /*  Static helpers                                                        */
 /* ======================================================================== */
 
-static int HookedCount(void)
+/*!
+ * @brief Count the number of driver-table entries replaced by the
+ *        presentation driver.
+ *
+ * @return Number of entries in g_tblDriver that differ from the
+ *         pre-FillLogicalDeviceBlock snapshot in g_tblDriverBefore.
+ * @retval >=0  Count of hooked entries, between 0 and
+ *              MAXTABLEENTRIES.
+ *
+ * @note Called by LoadGre2Sdl after FillLogicalDeviceBlock completes,
+ *       purely for diagnostic logging.  The count is not used to
+ *       decide whether the driver is accepted; acceptance is based on
+ *       the mandatory-slot checks performed separately.
+ */
+int HookedCount(void)
 {
     int i, n = 0;
     for (i = 0; i < MAXTABLEENTRIES; i++) {
@@ -7019,14 +8323,108 @@ static int HookedCount(void)
     return n;
 }
 
+/*!
+ * @brief Return the number of entries in g_mandatorySlots.
+ *
+ * @return MANDATORY_COUNT.
+ * @retval MANDATORY_COUNT  Number of mandatory slots.
+ *
+ * @note Public accessor added so that Fs_dc.cpp can iterate the
+ *       mandatory table without including gre.cpp directly; the
+ *       g_mandatorySlots array itself remains private to gre.cpp.
+ */
+int MandatoryCount(void)
+{
+    return MANDATORY_COUNT;
+}
 
+/*!
+ * @brief Return the number of entries in g_mandatoryDisplaySlots.
+ *
+ * @return MANDATORY_DISPLAY_COUNT.
+ * @retval MANDATORY_DISPLAY_COUNT  Number of display-mandatory slots.
+ *
+ * @note Public accessor added so that Fs_dc.cpp can iterate the
+ *       display-mandatory table without including gre.cpp directly;
+ *       the g_mandatoryDisplaySlots array itself remains private to
+ *       gre.cpp.
+ */
+int MandatoryDisplayCount(void)
+{
+    return MANDATORY_DISPLAY_COUNT;
+}
 
+/*!
+ * @brief Return the NGre* code of the given mandatory slot.
+ *
+ * @param [in] index  Zero-based index into g_mandatorySlots.
+ *
+ * @return NGre* code at the given index.
+ * @retval any  Entry value; caller must ensure index is in range.
+ *
+ * @note Public accessor added so that Fs_dc.cpp can iterate the
+ *       mandatory table without including gre.cpp directly.
+ */
+ULONG MandatorySlot(int index)
+{
+    return g_mandatorySlots[index];
+}
 
+/*!
+ * @brief Return the NGre* code of the given display-mandatory slot.
+ *
+ * @param [in] index  Zero-based index into g_mandatoryDisplaySlots.
+ *
+ * @return NGre* code at the given index.
+ * @retval any  Entry value; caller must ensure index is in range.
+ *
+ * @note Public accessor added so that Fs_dc.cpp can iterate the
+ *       display-mandatory table without including gre.cpp directly.
+ */
+ULONG MandatoryDisplaySlot(int index)
+{
+    return g_mandatoryDisplaySlots[index];
+}
+
+/*!
+ * @brief Select the dispatch table that handles a given NGre* code.
+ *
+ * @param [in] fnCode  High-order WORD=flags; low-order WORD=NGre*.
+ *
+ * @return Pointer to the first entry of the selected table.
+ * @retval g_tblInternal  Bit 9 of fnCode (mask 0x0200) is set.
+ * @retval g_tblDriver.pfnTblEntry  Bit 9 is clear; the call goes
+ *                        through the driver dispatch table.
+ *
+ * @note The returned pointer is the base of the table, not the
+ *       entry; callers must still index into it by fnCode & 0xFF.
+ *       SelectTable itself performs no bounds checking; that is
+ *       done by GetHandler before calling SelectTable.
+ */
 static PFN *SelectTable(ULONG fnCode)
 {
     return (fnCode & 0x0200UL) ? g_tblInternal : g_tblDriver.pfnTblEntry;
 }
 
+/*!
+ * @brief Look up the handler for a given NGre* code.
+ *
+ * @param [in] fnCode  High-order WORD=flags; low-order WORD=NGre*.
+ *
+ * @return Handler pointer for the requested code, or NULL when the
+ *         code is out of range or has no handler.
+ * @retval non-NULL  Handler from g_tblInternal or g_tblDriver.
+ * @retval NULL      The slot is outside the table bounds or the
+ *                   entry is NULL.
+ *
+ * @note GetHandler applies the bounds check for the driver table:
+ *       because MAXTABLEENTRIES may be smaller than 256, a fnCode
+ *       whose low byte is at or above MAXTABLEENTRIES and whose bit 9
+ *       is clear has no slot and is rejected with NULL.  The internal
+ *       table is always GRE_DISPATCH_SIZE (256) entries long, so no
+ *       bounds check is needed for it.  The caller (Gre32EntryN) is
+ *       expected to translate a NULL return into GPI_ERROR.
+ */
 static PFN GetHandler(ULONG fnCode)
 {
     ULONG slot = fnCode & 0xFF;

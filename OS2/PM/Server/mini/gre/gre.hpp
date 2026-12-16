@@ -26,12 +26,28 @@
 extern Fs_DcList              g_greDcs;
 
 /*! @brief OS2_PM_DRV_ENABLE entry point; NULL until loaded. */
-extern PFN_OS2_PM_DRV_ENABLE  g_pfnEnable      = NULL;
+extern PFN_OS2_PM_DRV_ENABLE  g_pfnEnable;
 
 /*! @brief TRUE after the driver has been loaded and FillLogicalDeviceBlock
  *         has succeeded. */
-extern BOOL                   g_bDriverLoaded  = FALSE;
+extern BOOL                   g_bDriverLoaded;
 
 /*! @brief Handle of GRE2SDL.DLL; 0 until loaded.  Never freed: the
  *         dispatch table points into the driver's code. */
-extern HMODULE                g_hmodGre2Sdl    = 0;
+extern HMODULE                g_hmodGre2Sdl;
+
+/*! @def GRE_DISPATCH_SIZE
+ *  @brief Number of slots in internal dispatch table.
+ */
+#define GRE_DISPATCH_SIZE 256
+
+#include "gre_debug.hpp"
+
+extern DISPATCHER      g_tblDriver;
+extern PFN             g_tblDriverBefore[MAXTABLEENTRIES];
+
+int    MandatoryCount(void);
+int    MandatoryDisplayCount(void);
+ULONG  MandatorySlot(int index);
+ULONG  MandatoryDisplaySlot(int index);
+int    HookedCount(void);
