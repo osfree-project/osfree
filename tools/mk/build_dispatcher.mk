@@ -192,6 +192,16 @@
 !  ifneq TARGET_SUBCLASS CONSOLE
 !    error TARGET_SUBCLASS=$(TARGET_SUBCLASS) is not valid for DOS APPLICATION. Only CONSOLE allowed.
 !  endif
+!  ifdef LIBS
+!    define pth $$(pth)
+!    ifndef ADDLIBS
+!      define ADDLIBS $(pth)$(LIBS: =.lib $(pth)).lib
+!    else
+!      define ADDLIBS $(ADDLIBS) $(pth)$(LIBS: =.lib $(pth)).lib
+!    endif
+!    define pth $(%ROOT)build$(SEP)lib$(SEP)
+!    define ADD_LINKOPT $(ADD_LINKOPT) lib $(LIBS: =.lib lib ).lib
+!  endif
 !  define TARGET_MK appsdos
 !else ifeq TARGET_CLASS LIBRARY
 !  ifeq TARGET_SUBCLASS STATIC
