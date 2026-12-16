@@ -7,9 +7,6 @@
  */
 
 #include "gre.hpp"
-//#include "Fs_arc.hpp"
-//#include "Fs_path.hpp"
-//#include "Fs_dc.hpp"
 
 #include <string.h>
 #include <math.h>

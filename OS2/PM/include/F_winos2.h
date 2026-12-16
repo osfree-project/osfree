@@ -2131,6 +2131,7 @@ static inline APIRET DosCloseEventSem(HEV hev)
 #define PMERR_TRUNCATED_ORDER           0x2107
 #define PMERR_INV_IN_PATH               0x208B
 #define PMERR_UNSUPPORTED_ATTR_VALUE    0x210A
+#define PMERR_INV_CHAR_MODE_ATTR        0x204D
 
 /* ERRORID and its extractors; the macro bodies are the LOUSHORT/HIUSHORT
    definitions of the OS/2 headers, spelled out because the Win32 branch
