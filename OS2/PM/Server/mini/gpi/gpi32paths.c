@@ -184,7 +184,7 @@ LONG   APIENTRY GpiStrokePath(HPS hps,LONG a,ULONG b)
 /*
   Documentation: https://www.edm2.com/index.php/GreSelectClipPath
 */
-BOOL   APIENTRY GpiSetClipPath(HPS hps,LONG a,LONG b)
+BOOL APIENTRY GpiSetClipPath(HPS hps,LONG a,LONG b)
 {
   ORDER_GSCPTH cp;
 
