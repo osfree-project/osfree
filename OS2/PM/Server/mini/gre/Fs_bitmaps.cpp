@@ -1,3 +1,9 @@
+/*!
+ * @file Fs_bitmaps.cpp
+ * @brief Bitmap / bitblt / screen-bits / cursor DC state implementation.
+ */
+
+#include "gre.hpp"
 #include "Fs_bitmaps.hpp"
 
 /*!
@@ -100,8 +106,18 @@
  *
  *
  */
-GRE_STUB_9 (DrawBits);
-//static LONG __cdecl DrawBits(HDC a, PBYTE b, PBITMAPINFO2 c, LONG d, PPOINTL e, LONG f, ULONG g, PVOID pInstance, ULONG lFunction);
+LONG __cdecl DrawBits(HDC hdc, PBYTE pBitmap, PBITMAPINFO2 pInfo,
+                      LONG cPoints, PPOINTL paptlPoint, LONG lRop,
+                      ULONG flOptions, PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] DrawBits(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)pBitmap; (void)pInfo; (void)cPoints; (void)paptlPoint;
+    (void)lRop; (void)flOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (LONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreBitblt — perform a bit-block transfer.
@@ -255,37 +271,80 @@ GRE_STUB_9 (DrawBits);
  * done."
  *
  */
-GRE_STUB_9 (Bitblt)
+ULONG __cdecl Bitblt(HDC hdc, HDC hdcSrc, LONG cPoints,
+                            PPOINTL paptlPoint, LONG lRop, ULONG flOptions,
+                            PBITBLTATTRS pBattrs, PVOID pInstance,
+                            ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] Bitblt(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)hdcSrc; (void)cPoints; (void)paptlPoint; (void)lRop;
+    (void)flOptions; (void)pBattrs; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreScanLR.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a  Argument 1. Not documented; no verifiable source found.
+ * @param [in] b  Argument 2. Not documented; no verifiable source found.
+ * @param [in] c  Argument 3. Not documented; no verifiable source found.
+ * @param [in] d  Argument 4. Not documented; no verifiable source found.
+ * @param [in] e  Argument 5. Not documented; no verifiable source found.
+ * @param [in] f  Argument 6. Not documented; no verifiable source found.
+ * @param [in] g  Argument 7. Not documented; no verifiable source found.
+ * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGreScanLR.
  *
- * @return 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreScanLR: no verifiable EDM2 page found.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_8 (ScanLR)
+ULONG __cdecl ScanLR(PVOID a, PVOID b, PVOID c, PVOID d, PVOID e,
+                            PVOID f, PVOID g, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] ScanLR(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreFloodFill.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a  Argument 1. Not documented; no verifiable source found.
+ * @param [in] b  Argument 2. Not documented; no verifiable source found.
+ * @param [in] c  Argument 3. Not documented; no verifiable source found.
+ * @param [in] d  Argument 4. Not documented; no verifiable source found.
+ * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGreFloodFill.
  *
- * @return 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreFloodFill: no verifiable EDM2 page found.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_5 (FloodFill)
+ULONG __cdecl FloodFill(PVOID a, PVOID b, PVOID c, PVOID d,
+                               ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] FloodFill(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreSaveScreenBits — save a rectangle of screen bits.
@@ -327,7 +386,16 @@ GRE_STUB_5 (FloodFill)
  * Programming Reference for further explanation.
  *
  */
-GRE_STUB_4 (SaveScreenBits)
+ULONG __cdecl SaveScreenBits(HDC hdc, PRECTL prclRect,
+                                    PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] SaveScreenBits(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)prclRect; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreRestoreScreenBits — restore saved screen bits.
@@ -432,7 +500,17 @@ GRE_STUB_4 (SaveScreenBits)
  * "Clipping is done on the restored bits, as necessary."
  *
  */
-GRE_STUB_6 (RestoreScreenBits)
+ULONG __cdecl RestoreScreenBits(HDC hdc, ULONG hsbBits,
+                                       PRECTL prclRect, ULONG flOptions,
+                                       PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] RestoreScreenBits(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)hsbBits; (void)prclRect; (void)flOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreDeviceSetCursor — set the cursor bitmap.
@@ -481,4 +559,14 @@ GRE_STUB_6 (RestoreScreenBits)
  * Programming Reference for further explanation.
  *
  */
-GRE_STUB_5 (DeviceSetCursor)
+ULONG __cdecl DeviceSetCursor(HDC hdc, PPOINTL pptlHotSpot,
+                                     HBITMAP hbm, PVOID pInstance,
+                                     ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] DeviceSetCursor(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)pptlHotSpot; (void)hbm; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}

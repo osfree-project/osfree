@@ -36,8 +36,33 @@
 
 #include <string.h>
 
+/*!
+ * @brief Handle to the loaded GRE2SDL.DLL presentation driver module.
+ *
+ * Zero until the first NGreOpenDC triggers LoadGre2Sdl.  Used by
+ * DosFreeModule on shutdown and by DosQueryProcAddr to resolve the
+ * OS2_PM_DRV_ENABLE entry point.
+ */
 HMODULE               g_hmodGre2Sdl   = 0;
+
+/*!
+ * @brief Resolved pointer to the driver's OS2_PM_DRV_ENABLE entry point.
+ *
+ * Obtained via DosQueryProcAddr(ordinal 200) during LoadGre2Sdl.
+ * Called with EN_FILL_LDB to fetch the driver's dispatch table, and
+ * with the EnableDeviceContext / CompleteOpenDC / BeginCloseDC /
+ * DisableDeviceContext subfunctions to manage each DC instance.
+ */
 PFN_OS2_PM_DRV_ENABLE g_pfnEnable     = NULL;
+
+/*!
+ * @brief TRUE once the presentation driver has been successfully loaded
+ *        and enabled.
+ *
+ * Set by LoadGre2Sdl after pfnEnable(EN_FILL_LDB) succeeds.  Guards
+ * against a second LoadGre2Sdl call and lets CloseDC / DestroyDc know
+ * whether the driver teardown subfunctions need to be invoked.
+ */
 BOOL                  g_bDriverLoaded = FALSE;
 
 /* ======================================================================== */

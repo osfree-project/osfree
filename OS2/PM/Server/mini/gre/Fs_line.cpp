@@ -1,3 +1,12 @@
+/*!
+ * @file Fs_line.cpp
+ * @brief Line / polygon / spline / RLE state implementation.
+ *
+ * Implements Fs_Line: Bezier tessellation into Fs_Path, polyline and
+ * spline dispatch, and the PolyScanline forwarder.
+ */
+
+#include "gre.hpp"
 #include "Fs_line.hpp"
 #include "Fs_path.hpp"
 #include <string.h>
@@ -18,15 +27,11 @@ Fs_Line::~Fs_Line() { Shutdown(); }
 
 /*!
  * @brief Reset state.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Line::Init() {}
 
 /*!
  * @brief Alias for Init.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Line::Shutdown() { Init(); }
 
@@ -214,13 +219,15 @@ LONG Fs_Line::PolyScanline(const SCANDATA *pScanData)
 }
 
 
-/**
+/*!
  * @brief Draw a polyline.
  *
- * @param[in] hdc        Device context handle.
- * @param[in] paptlPoint Pointer to an array of POINTL structures that
- *                       define the vertices of the polyline.
- * @param[in] cPoints    Number of (X,Y) pairs in the point array.
+ * @param [in] hdc        Device context handle.
+ * @param [in] paptlPoint Pointer to an array of POINTL structures that
+ *                        define the vertices of the polyline.
+ * @param [in] cPoints    Number of (X,Y) pairs in the point array.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGrePolyLine.
  *
  * @return Integer (cHits) indicating correlation/error status.
  *
@@ -276,5 +283,6 @@ LONG Fs_Line::PolyScanline(const SCANDATA *pScanData)
 LONG __cdecl PolyLine(HDC hdc, PPOINTL paptlPoint, LONG cPoints, PVOID pInstance, ULONG lFunction)
 {
   //@todo implement described logic
+  (void)hdc; (void)paptlPoint; (void)cPoints; (void)pInstance; (void)lFunction;
+  return GPI_ERROR;
 }
-

@@ -1,7 +1,6 @@
 #ifndef FS_CLIP_HPP
 #define FS_CLIP_HPP
 
-#include <os2.h>
 
 class Fs_Dc;
 

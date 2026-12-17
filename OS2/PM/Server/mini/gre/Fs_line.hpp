@@ -1,7 +1,6 @@
 #ifndef FS_LINE_HPP
 #define FS_LINE_HPP
 
-
 class Fs_Path;
 
 /*!
