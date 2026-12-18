@@ -1,3 +1,8 @@
+/*!
+ * @file Fs_path.cpp
+ * @brief Path DC state implementation.
+ */
+#include "gre.hpp"
 #include "Fs_path.hpp"
 #include "Fs_region.hpp"
 #include <string.h>
@@ -24,8 +29,6 @@ Fs_Path::~Fs_Path() { Shutdown(); }
 
 /*!
  * @brief Reset to initial state.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Path::Init()
 {
@@ -42,15 +45,11 @@ void Fs_Path::Init()
 
 /*!
  * @brief Alias for Init.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Path::Shutdown() { Init(); }
 
 /*!
  * @brief Release the LINE array and reset counters.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Path::FreeLines()
 {
@@ -62,8 +61,6 @@ void Fs_Path::FreeLines()
 /*!
  * @brief Ensure capacity for cNeeded LINE entries.
  * @param [in] cNeeded  Minimum required capacity.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Path::EnsureCapacity(ULONG cNeeded)
 {
@@ -141,8 +138,6 @@ BOOL Fs_Path::CloseFigure()
  * @brief Add a line segment to the path.
  * @param [in] ptlStart  Start point.
  * @param [in] ptlEnd    End point.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Path::AddLine(const POINTL &ptlStart, const POINTL &ptlEnd)
 {
@@ -189,8 +184,10 @@ LONG Fs_Path::FillPath(ULONG flOptions)
  * @brief Outline the path.
  * @param [in] flOptions  OPTH_* flags.
  * @return cHits code or point count.
- * @retval GPI_OK / GPI_HITS / GPI_ERROR.
- * @retval >=0  Point count (OPTH_QRY_PATH_POINTS).
+ * @retval GPI_OK    Success.
+ * @retval GPI_HITS  Success with correlation hit.
+ * @retval GPI_ERROR Error.
+ * @retval >=0       Point count (OPTH_QRY_PATH_POINTS).
  *
  * @par EDM2 Reference
  * GreOutlinePath — see header.
@@ -223,7 +220,9 @@ BOOL Fs_Path::ModifyPath(LONG cmdMode)
  * @brief Stroke a path.
  * @param [in] flOptions  Reserved.
  * @return cHits code.
- * @retval GPI_OK / GPI_HITS / GPI_ERROR.
+ * @retval GPI_OK    Success.
+ * @retval GPI_HITS  Success with correlation hit.
+ * @retval GPI_ERROR Error.
  *
  * @par EDM2 Reference
  * GreStrokePath — see header.
@@ -319,7 +318,9 @@ BOOL Fs_Path::RestorePath(LONG cSave)
  * @param [in] flOptions  Flags passed to GreDrawLinesInPath.
  * @param [in] bFill      TRUE for fill, FALSE for outline.
  * @return Result of GreDrawLinesInPath.
- * @retval GPI_OK / GPI_HITS / GPI_ERROR.
+ * @retval GPI_OK    Success.
+ * @retval GPI_HITS  Success with correlation hit.
+ * @retval GPI_ERROR Error.
  *
  * @par EDM2 Reference
  * GreOutlinePath — see header.
@@ -350,9 +351,8 @@ LONG Fs_Path::Flush(ULONG flOptions, BOOL bFill)
         if (b.y > rclBound.yTop)    rclBound.yTop    = b.y;
     }
 
-    LONG rc = (LONG)GreDrawLinesInPath((HDC)m_hdc, &rclBound,
-                                       (PCURVE)m_pLines, m_ulLineCount,
-                                       flOptions, NGreDrawLinesInPath);
+    LONG rc = (LONG)GreDrawLinesInPath((HDC)m_hdc, (PPATH)&rclBound,
+                                       (PCURVE)m_pLines, m_ulLineCount);
     FreeLines();
     m_bOpen = FALSE;
     return rc;
@@ -394,6 +394,27 @@ BOOL Fs_Path::ToRegion(Fs_Region &out) const
 /*  Path dispatchers (real)                                               */
 /* ======================================================================== */
 
+/*!
+ * @brief Dispatch for GreBeginPath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] idPath     Path identifier; must be 1.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreBeginPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path started.
+ * @retval FALSE  Error, or path already open.
+ *
+ * @par EDM2 Reference
+ * GreBeginPath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl BeginPath(ULONG hdc, ULONG idPath,
                                       ULONG pInstance, ULONG lFunction)
 {
@@ -403,6 +424,27 @@ ULONG __cdecl BeginPath(ULONG hdc, ULONG idPath,
     return (ULONG)pDc->GetPath().BeginPath((LONG)idPath);
 }
 
+/*!
+ * @brief Dispatch for GreEndPath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] flOptions  Reserved.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreEndPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Path ended.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreEndPath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl EndPath(ULONG hdc, ULONG flOptions,
                                     ULONG pInstance, ULONG lFunction)
 {
@@ -412,6 +454,26 @@ ULONG __cdecl EndPath(ULONG hdc, ULONG flOptions,
     return (ULONG)pDc->GetPath().EndPath(flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreCloseFigure.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreCloseFigure.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Figure closed.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreCloseFigure: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl CloseFigure(ULONG hdc, ULONG pInstance,
                                         ULONG lFunction)
 {
@@ -421,6 +483,29 @@ ULONG __cdecl CloseFigure(ULONG hdc, ULONG pInstance,
     return (ULONG)pDc->GetPath().CloseFigure();
 }
 
+/*!
+ * @brief Dispatch for GreFillPath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] idPath     Path identifier; must be 1.
+ * @param [in] flOptions  FPATH_* flags.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreFillPath.
+ *
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_OK    Success.
+ * @retval GPI_HITS  Success with correlation hit.
+ * @retval GPI_ERROR Error.
+ *
+ * @par EDM2 Reference
+ * GreFillPath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl FillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
                                      ULONG pInstance, ULONG lFunction)
 {
@@ -430,6 +515,31 @@ ULONG __cdecl FillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
     return (ULONG)pDc->GetPath().FillPath(flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreOutlinePath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] idPath     Path identifier; must be 1.
+ * @param [in] flOptions  OPTH_* flags.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreOutlinePath.
+ *
+ * @return Integer result, or point count when OPTH_QRY_PATH_POINTS
+ *         is set.
+ * @retval GPI_OK    Success.
+ * @retval GPI_HITS  Success with correlation hit.
+ * @retval GPI_ERROR Error.
+ * @retval >=0       Point count (OPTH_QRY_PATH_POINTS).
+ *
+ * @par EDM2 Reference
+ * GreOutlinePath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl OutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
                                         ULONG pInstance, ULONG lFunction)
 {
@@ -439,6 +549,28 @@ ULONG __cdecl OutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
     return (ULONG)pDc->GetPath().OutlinePath(flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreModifyPath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] idPath     Path identifier; must be 1.
+ * @param [in] cmdMode    MPATH_STROKE.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreModifyPath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Accepted.
+ * @retval FALSE  Error, invalid cmdMode, or no path.
+ *
+ * @par EDM2 Reference
+ * GreModifyPath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl ModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
                                        ULONG pInstance, ULONG lFunction)
 {
@@ -448,6 +580,29 @@ ULONG __cdecl ModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
     return (ULONG)pDc->GetPath().ModifyPath((LONG)cmdMode);
 }
 
+/*!
+ * @brief Dispatch for GreStrokePath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] idPath     Path identifier; must be 1.
+ * @param [in] flOptions  Reserved.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreStrokePath.
+ *
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_OK    Success.
+ * @retval GPI_HITS  Success with correlation hit.
+ * @retval GPI_ERROR Error.
+ *
+ * @par EDM2 Reference
+ * GreStrokePath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl StrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
                                        ULONG pInstance, ULONG lFunction)
 {
@@ -457,6 +612,27 @@ ULONG __cdecl StrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
     return (ULONG)pDc->GetPath().StrokePath(flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreSavePath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] cSave      Save level.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSavePath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Saved.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSavePath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl SavePath(ULONG hdc, ULONG cSave,
                                      ULONG pInstance, ULONG lFunction)
 {
@@ -466,6 +642,27 @@ ULONG __cdecl SavePath(ULONG hdc, ULONG cSave,
     return (ULONG)pDc->GetPath().SavePath((LONG)cSave);
 }
 
+/*!
+ * @brief Dispatch for GreRestorePath.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] cSave      Restore level.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreRestorePath.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Restored.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreRestorePath: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ */
 ULONG __cdecl RestorePath(ULONG hdc, ULONG cSave,
                                         ULONG pInstance, ULONG lFunction)
 {

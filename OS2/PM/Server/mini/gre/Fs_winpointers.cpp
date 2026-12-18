@@ -1,19 +1,35 @@
+/*!
+ * @file Fs_winpointers.cpp
+ * @brief Pointer / cursor DC state implementation.
+ */
+
+#include "gre.hpp"
 #include "Fs_winpointers.hpp"
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreDeviceSetPointer.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceSetPointer.
  *
- * @return 
- *
- * @retval 
+ * @return LONG result.
+ * @retval GPI_ERROR Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_4 (DeviceSetPointer)
+LONG __cdecl DeviceSetPointer(HDC a, PHWSETPTRIN b, PVOID pInstance,
+                              ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] DeviceSetPointer(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (LONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreSetColorCursor — set the bitmaps that define a color cursor.
@@ -55,5 +71,14 @@ GRE_STUB_4 (DeviceSetPointer)
  * pointer definition to that identified by pPointerInfo."
  *
  */
-GRE_STUB_4 (SetColorCursor)
+BOOL __cdecl SetColorCursor(HDC hdc, PPOINTERINFO pPointerInfo,
+                            PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] SetColorCursor(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)pPointerInfo; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (BOOL)GPI_ERROR;
+}
 

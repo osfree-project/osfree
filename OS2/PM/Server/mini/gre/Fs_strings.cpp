@@ -1,3 +1,9 @@
+/*!
+ * @file Fs_strings.cpp
+ * @brief String DC state implementation.
+ */
+
+#include "gre.hpp"
 #include "Fs_strings.hpp"
 
 /*!
@@ -59,7 +65,16 @@
  * Programming Reference for further explanation.
  *
  */
-GRE_STUB_5 (GreDrvCharString)
+INT __cdecl CharString(HDC hdc, LONG cChars, PCH pchString,
+                       PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] CharString(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)cChars; (void)pchString; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (INT)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreCharStringPos — draw a character string at a position.
@@ -175,67 +190,165 @@ GRE_STUB_5 (GreDrvCharString)
  * Programming Reference for further explanation.
  *
  */
-GRE_STUB_10(GreCharStringPos)
+INT __cdecl CharStringPos(HDC hdc, PPOINTL pptlStart, PRECTL prclRect,
+                          ULONG flOptions, LONG cChars, PCH pchString,
+                          PLONG pAdx, PCSP_INFO pAttrs, PVOID pInstance,
+                          ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] CharStringPos(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)pptlStart; (void)prclRect; (void)flOptions;
+    (void)cChars; (void)pchString; (void)pAdx; (void)pAttrs; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (INT)GPI_ERROR;
+}
 
-
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreQueryCharOutline.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] d          Argument 4.  No verifiable EDM2 source found.
+ * @param [in] e          Argument 5.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryCharOutline.
  *
- * @return 
- *
- * @retval 
+ * @return LONG result.
+ * @retval GPI_ERROR Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_7 (QueryCharOutline)
+LONG __cdecl QueryCharOutline(HDC a, ULONG b, PBYTE c, ULONG d, ULONG e,
+                              PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] QueryCharOutline(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (LONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreQueryCharMetricsTable.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] d          Argument 4.  No verifiable EDM2 source found.
+ * @param [in] e          Argument 5.  No verifiable EDM2 source found.
+ * @param [in] f          Argument 6.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryCharMetricsTable.
  *
- * @return 
- *
- * @retval 
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_8 (GreQueryCharMetricsTable)
+BOOL __cdecl QueryCharMetricsTable(HDC a, ULONG b, ULONG c,
+                                   PCHARMETRICS d, ULONG e, ULONG f,
+                                   PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] QueryCharMetricsTable(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (BOOL)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreRealizeString.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] d          Argument 4.  No verifiable EDM2 source found.
+ * @param [in] e          Argument 5.  No verifiable EDM2 source found.
+ * @param [in] f          Argument 6.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreRealizeString.
  *
- * @return 
- *
- * @retval 
+ * @return LONG result.
+ * @retval GPI_ERROR Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_8 (GreRealizeString)
+LONG __cdecl RealizeString(HDC a, ULONG b, ULONG c, ULONG d, ULONG e,
+                           ULONG f, PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] RealizeString(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (LONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreQueryTabbedTextExtent.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] d          Argument 4.  No verifiable EDM2 source found.
+ * @param [in] e          Argument 5.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryTabbedTextExtent.
  *
- * @return 
- *
- * @retval 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_7 (GreQueryTabbedTextExtent)
+ULONG __cdecl QueryTabbedTextExtent(ULONG a, ULONG b, ULONG c, ULONG d,
+                                    ULONG e, PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] QueryTabbedTextExtent(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-GRE_STUB_10(GreTabbedCharStringAt)
+/*!
+ * @brief Dispatch for GreTabbedCharStringAt.
+ *
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] d          Argument 4.  No verifiable EDM2 source found.
+ * @param [in] e          Argument 5.  No verifiable EDM2 source found.
+ * @param [in] f          Argument 6.  No verifiable EDM2 source found.
+ * @param [in] g          Argument 7.  No verifiable EDM2 source found.
+ * @param [in] h          Argument 8.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreTabbedCharStringAt.
+ *
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl TabbedCharStringAt(ULONG a, PPOINTL b, PRECTL c, ULONG d,
+                                 ULONG e, PCH f, PLONG g, PULONG h,
+                                 PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] TabbedCharStringAt(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e;
+    (void)f; (void)g; (void)h; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}

@@ -1,3 +1,9 @@
+/*!
+ * @file Fs_region.cpp
+ * @brief Region DC state implementation.
+ */
+
+#include "gre.hpp"
 #include "Fs_region.hpp"
 #include <string.h>
 
@@ -111,8 +117,6 @@ HRGN Fs_Region::CreateFromRects(ULONG cRect, const RECTL *paRects)
 /*!
  * @brief Append one rectangle.
  * @param [in] r  Rectangle.
- * @return Nothing.
- * @retval (void)  No return value.
  * @note Silently ignored on allocation failure.
  */
 void Fs_Region::AddRect(const RECTL &r)
@@ -121,8 +125,6 @@ void Fs_Region::AddRect(const RECTL &r)
 /*!
  * @brief Append all rectangles of another region.
  * @param [in] other  Source region.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::AddRegion(const Fs_Region &other)
 { for (ULONG i = 0; i < other.m_ulCount; i++) AddRect(other.m_pRects[i]); }
@@ -130,16 +132,12 @@ void Fs_Region::AddRegion(const Fs_Region &other)
 /*!
  * @brief Replace content with a copy of another region.
  * @param [in] other  Source region.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::CopyFrom(const Fs_Region &other)
 { if (this == &other) return; Clear(); AddRegion(other); }
 
 /*!
  * @brief Remove all rectangles.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::Clear() { m_ulCount = 0; }
 
@@ -182,8 +180,6 @@ BOOL Fs_Region::PointInRect(const POINTL &pt, const RECTL &r)
 /*!
  * @brief Normalize a rectangle.
  * @param [in,out] r  Rectangle.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::NormalizeRect(RECTL &r)
 {
@@ -213,8 +209,6 @@ BOOL Fs_Region::IntersectTwo(const RECTL &a, const RECTL &b, RECTL &out)
 /*!
  * @brief Intersect this region with a rectangle.
  * @param [in] r  Rectangle.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::IntersectRect(const RECTL &r)
 {
@@ -229,8 +223,6 @@ void Fs_Region::IntersectRect(const RECTL &r)
 /*!
  * @brief Intersect this region with another region.
  * @param [in] other  Source region.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::IntersectRegion(const Fs_Region &other)
 {
@@ -246,8 +238,6 @@ void Fs_Region::IntersectRegion(const Fs_Region &other)
 /*!
  * @brief Subtract a rectangle from this region.
  * @param [in] r  Rectangle.
- * @return Nothing.
- * @retval (void)  No return value.
  * @note Partial overlaps are split into up to four disjoint rectangles.
  */
 void Fs_Region::SubtractRect(const RECTL &r)
@@ -291,8 +281,6 @@ void Fs_Region::SubtractRect(const RECTL &r)
 /*!
  * @brief Subtract another region from this region.
  * @param [in] other  Source region.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Region::SubtractRegion(const Fs_Region &other)
 { for (ULONG i = 0; i < other.Count(); i++) SubtractRect(other.Data()[i]); }
@@ -301,8 +289,6 @@ void Fs_Region::SubtractRegion(const Fs_Region &other)
  * @brief Offset every rectangle.
  * @param [in] dx  X delta.
  * @param [in] dy  Y delta.
- * @return Nothing.
- * @retval (void)  No return value.
  *
  * @par EDM2 Reference
  * GreOffsetRegion — see header.
@@ -700,7 +686,7 @@ BOOL __cdecl GetRegionRects(HDC hdc, HRGN hrgn,
     (void)hdc; (void)pInstance; (void)lFunction;
     if (!pRgn) return FALSE;
     if (pRgn->IsClipSelected()) return FALSE;
-    return pRgn->EnumRects((const RECTL *)prclBound,
+    return pRgn->EnumRects((const RECTL *)prclBoundRect,
                                    pControl, parclRect);
 }
 
@@ -764,14 +750,14 @@ BOOL __cdecl OffsetRegion(HDC hdc, HRGN hrgn, PPOINTL pdpt,
  *
  * @param [in] hdc        Device context handle.
  * @param [in] hrgn       Region handle.
- * @param [in] pptlPoint  Pointer to a POINTL structure giving the (x, y)
+ * @param [in] pptl       Pointer to a POINTL structure giving the (x, y)
  *                        point to test, specified in device coordinates.
  * @param [in] pInstance  Pointer to instance data.
  * @param [in] lFunction  High-order WORD=flags; low-order
  *                        WORD=NGrePtInRegion.
  *
  * @return Integer (lInside) indicating whether the point is inside the region.
- * @retval RGN_ERROR    Error.
+ * @retval PRGN_ERROR   Error.
  * @retval PRGN_INSIDE  Point is inside the region.
  * @retval PRGN_OUTSIDE Point is outside the region.
  *
@@ -980,18 +966,21 @@ BOOL __cdecl DestroyRegion(HDC hdc, HRGN hrgn,
     return TRUE;
 }
 
-/**
- * @brief Set a rectangular region.
+/*!
+ * @brief Dispatch for GreSetRectRegion — set a rectangular region.
  *
- * @param[in] hdc   Device context handle.
- * @param[in] hrgn  Region handle.
- * @param[in] prcl  Pointer to a RECTL structure.
- * @param[in] lMode Mode.
+ * @param [in] hdc        Device context handle.
+ * @param [in] hrgn       Region handle.
+ * @param [in] paRegion   Pointer to an array of RECTL structures defining
+ *                        the region.
+ * @param [in] cRect      Number of rectangles in the region definition.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetRectRegion.
  *
  * @return BOOLEAN success indicator.
- *
- * @retval TRUE  Successful.
- * @retval FALSE Error.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
  *
  * @note If the function returns FALSE, the handling routine must call
  *       WinSetErrorInfo. WinGetLastError may return one of the following
@@ -1163,7 +1152,7 @@ LONG __cdecl CombineRectRegion(HDC hdc, HRGN hrgnDst,
  * @param [in] hdc        Device context handle.
  * @param [in] hrgn       Region handle. An error is raised when this region
  *                        is currently selected as the clip region.
- * @param [in] pScanData  Pointer to a SCANDATA structure representing the
+ * @param [in] psl        Pointer to a SCANDATA structure representing the
  *                        area between polyshortline pairs to be ORed into
  *                        the region:
  *                        - pslFirstLeft:  pointer to left end of first polyshortline
@@ -1225,7 +1214,7 @@ BOOL __cdecl CombineShortLineRegion(HDC hdc, HRGN hrgn,
                                                    PVOID pInstance, ULONG lFunction)
 {
     (void)hdc; (void)hrgn; (void)psl; (void)pInstance; (void)lFunction;
-    return RGN_ERROR;
+    return FALSE;
 }
 
 /*!
@@ -1233,8 +1222,8 @@ BOOL __cdecl CombineShortLineRegion(HDC hdc, HRGN hrgn,
  *
  * @param [in] hdc        Device context handle identifying the device that
  *                        owns both regions.
- * @param [in] hrgnSrc1   First region handle.
- * @param [in] hrgnSrc2   Second region handle.
+ * @param [in] hrgn1      First region handle.
+ * @param [in] hrgn2      Second region handle.
  * @param [in] pInstance  Pointer to instance data.
  * @param [in] lFunction  High-order WORD=flags; low-order
  *                        WORD=NGreEqualRegion.
@@ -1344,16 +1333,19 @@ LONG __cdecl PaintRegion(HDC hdc, HRGN hrgn,
     return GPI_OK;
 }
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreSetRegionOwner — set the owner of a region.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] hdc        Device context handle.
+ * @param [in] hrgn       Region handle.
+ * @param [in] lOwner     Owner value to associate with the region.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetRegionOwner.
  *
- * @return 
- *
- * @retval 
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
@@ -1366,16 +1358,19 @@ ULONG __cdecl SetRegionOwner(ULONG hdc, ULONG hrgn, ULONG lOwner,
     return (ULONG)TRUE;
 }
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreFrameRegion — frame a region.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] hdc        Device context handle.
+ * @param [in] hrgn       Region handle.
+ * @param [in] pszl       Pointer to a SIZEL structure.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreFrameRegion.
  *
- * @return 
- *
- * @retval 
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_ERROR Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */

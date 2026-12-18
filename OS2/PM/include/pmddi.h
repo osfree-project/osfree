@@ -441,6 +441,13 @@ typedef struct _CHARMETRICS
 
 #endif
 
+#ifdef INCL_GRE_BITMAPS
+
+#define OPTH_NO_CLIPPING_REQD         0x0001L
+#define OPTH_QRY_PATH_POINTS          0x0002L
+
+#endif
+
 #ifdef __cplusplus
       }
 #endif

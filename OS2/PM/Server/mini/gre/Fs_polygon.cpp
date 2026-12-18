@@ -7,6 +7,7 @@
  * the owning Fs_Path.
  */
 
+#include "gre.hpp"
 #include "Fs_polygon.hpp"
 #include "Fs_path.hpp"
 #include "Fs_dc.hpp"
@@ -29,15 +30,11 @@ Fs_Polygon::~Fs_Polygon() { Shutdown(); }
 
 /*!
  * @brief Reset state.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Polygon::Init() {}
 
 /*!
  * @brief Alias for Init.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Polygon::Shutdown() { Init(); }
 
@@ -270,20 +267,63 @@ ULONG __cdecl DrawRLE(HDC hdc, PRLEHDR pRLEHDR,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_4 (DevicePolygonSet)
+/*!
+ * @brief Draw a device-dependent polygon set.
+ *
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDevicePolygonSet.
+ *
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
+ *
+ * @note Not found any information yet and not found any driver used it?
+ */
+ULONG __cdecl DevicePolygonSet(ULONG a, ULONG b, ULONG pInstance,
+                               ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] DevicePolygonSet(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
+
+/*!
+ * @def DevicePolygonSet32
+ * @brief Compatibility alias for DevicePolygonSet.
+ *
+ * Legacy headers and driver sources refer to this entry point as the
+ * 32-bit variant of the 16-bit GreDevicePolygonSet.  Resolves to the
+ * canonical DevicePolygonSet export.
+ */
 #define DevicePolygonSet32 DevicePolygonSet
 
 /*!
  * @brief Draw a 3-D polygon.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGrePolygon3d.
  *
- * @return 
- *
- * @retval 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
  * @note Not found any information yet and not found any driver used it?
  */
-GRE_STUB_5 (Polygon3d)
+ULONG __cdecl Polygon3d(ULONG a, ULONG b, ULONG c, ULONG pInstance,
+                        ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] Polygon3d(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}

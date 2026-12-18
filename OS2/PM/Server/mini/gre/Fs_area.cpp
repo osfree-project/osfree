@@ -1,3 +1,9 @@
+/*!
+ * @file Fs_area.cpp
+ * @brief Area-bracket DC state implementation.
+ */
+
+#include "gre.hpp"
 #include "Fs_area.hpp"
 #include "Fs_path.hpp"
 #include <string.h>
@@ -22,8 +28,6 @@ Fs_Area::~Fs_Area() { Shutdown(); }
 
 /*!
  * @brief Reset to initial state.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Area::Init()
 {
@@ -37,15 +41,11 @@ void Fs_Area::Init()
 
 /*!
  * @brief Alias for Init.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Area::Shutdown() { Init(); }
 
 /*!
  * @brief Release the stored attribute copy.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Area::FreeAttrs()
 {
@@ -165,6 +165,43 @@ BOOL Fs_Area::SetAttributes(LONG lPrimType, ULONG flDefsMask,
 /*  Area dispatchers (real)                                               */
 /* ======================================================================== */
 
+/*!
+ * @brief Dispatch for GreBeginArea — open an area bracket.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] flOptions  BA_* flags.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreBeginArea.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Area bracket opened.
+ * @retval FALSE  Error, or bracket already open.
+ *
+ * @par EDM2 Reference
+ * GreBeginArea (https://www.edm2.com/index.php/GreBeginArea):
+ * "GreBeginArea indicates the beginning of a set of drawing functions
+ * that define the boundary of an area."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call WinSetErrorInfo
+ * to post the condition. Error codes for conditions that the handling
+ * routine is expected to check include:
+ * - PMERR_ALREADY_IN_AREA
+ * - PMERR_BASE_ERROR
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ * - PMERR_INV_IN_PATH
+ * - PMERR_HDC_BUSY
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ *
+ * Refer to the "Error Explanations" section in the Presentation Manager
+ * Programming Reference for further explanation.
+ */
 ULONG __cdecl BeginArea(ULONG hdc, ULONG flOptions,
                                       ULONG pInstance, ULONG lFunction)
 {
@@ -174,6 +211,44 @@ ULONG __cdecl BeginArea(ULONG hdc, ULONG flOptions,
     return (ULONG)pDc->GetArea().Begin(flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreEndArea — close an area bracket and fill it.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] flCancel   EA_DRAW or EA_CANCEL.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreEndArea.
+ *
+ * @return Integer (cHits) indicating correlation/error status.
+ * @retval GPI_OK    Successful.
+ * @retval GPI_HITS  Successful with correlation hit.
+ * @retval GPI_ERROR Error.
+ *
+ * @par EDM2 Reference
+ * GreEndArea (https://www.edm2.com/index.php/GreEndArea):
+ * "GreEndArea marks the end of an area bracket and fills the area."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |   Can  |   Can   |
+ *
+ * @par Possible Errors
+ * When an error is detected, the handling routine must call WinSetErrorInfo
+ * to post the condition. Error codes for conditions that the handling
+ * routine is expected to check include:
+ * - PMERR_BASE_ERROR
+ * - PMERR_COORDINATE_OVERFLOW
+ * - PMERR_DEV_FUNC_NOT_INSTALLED
+ * - PMERR_HDC_BUSY
+ * - PMERR_INV_IN_AREA
+ * - PMERR_NOT_IN_PATH
+ * - PMERR_PATH_LIMIT_EXCEEDED
+ *
+ * Refer to the "Error Explanations" section in the Presentation Manager
+ * Programming Reference for further explanation.
+ */
 ULONG __cdecl EndArea(ULONG hdc, ULONG flCancel,
                                     ULONG pInstance, ULONG lFunction)
 {
@@ -183,6 +258,39 @@ ULONG __cdecl EndArea(ULONG hdc, ULONG flCancel,
     return (ULONG)pDc->GetArea().End(flCancel);
 }
 
+/*!
+ * @brief Dispatch for GreAreaSetAttributes — save area attributes for
+ *        later fill.
+ *
+ * @param [in] hdc         Device context handle.
+ * @param [in] lPrimType   PRIM_* bundle type.
+ * @param [in] flDefsMask  Attributes to reset to default.
+ * @param [in] flAttrsMask Attributes to modify.
+ * @param [in] pAttrs      Pointer to the fixed-format bundle record.
+ * @param [in] pInstance   Pointer to instance data.
+ * @param [in] lFunction   High-order WORD=flags; low-order
+ *                         WORD=NGreAreaSetAttributes.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Attributes stored (or no-op when mask == 0).
+ * @retval FALSE  Error, allocation failure, or unknown primitive type.
+ *
+ * @par EDM2 Reference
+ * GreAreaSetAttributes
+ * (https://www.edm2.com/index.php/GreAreaSetAttributes):
+ * "The handling routine in the graphics engine does nothing. Its purpose
+ * is to provide an entry in the dispatch table that can be hooked by
+ * presentation drivers. This function must be hooked by presentation
+ * drivers that perform their own area or path simulations."
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Must  |   Can   |
+ *
+ * @par Possible Errors
+ * No verifiable error list found; left undocumented.
+ */
 ULONG __cdecl AreaSetAttributes(ULONG hdc, ULONG lPrimType,
                                               ULONG flDefsMask, ULONG flAttrsMask,
                                               ULONG pAttrs, ULONG pInstance,

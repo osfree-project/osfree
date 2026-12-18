@@ -60,7 +60,7 @@
  * Programming Reference for further explanation.
  *
  */
-INT __cdecl CharString(HDC a, LONG b, PCH c, PVOID pInstance, ULONG lFunction);
+INT __cdecl CharString(HDC hdc, LONG cChars, PCH pchString, PVOID pInstance, ULONG lFunction);
 
 /*!
  * @brief Dispatch for GreCharStringPos — draw a character string at a position.
@@ -176,8 +176,10 @@ INT __cdecl CharString(HDC a, LONG b, PCH c, PVOID pInstance, ULONG lFunction);
  * Programming Reference for further explanation.
  *
  */
-INT __cdecl CharStringPos(HDC a, PPOINTL b, PRECTL c, ULONG d, LONG e, PCH f, PLONG g, PCSP_INFO h, PVOID pInstance, ULONG lFunction);
-
+INT __cdecl CharStringPos(HDC hdc, PPOINTL pptlStart, PRECTL prclRect,
+                          ULONG flOptions, LONG cChars, PCH pchString,
+                          PLONG pAdx, PCSP_INFO pAttrs, PVOID pInstance,
+                          ULONG lFunction);
 
 /**
  * @brief

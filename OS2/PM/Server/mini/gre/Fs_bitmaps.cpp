@@ -271,10 +271,10 @@ LONG __cdecl DrawBits(HDC hdc, PBYTE pBitmap, PBITMAPINFO2 pInfo,
  * done."
  *
  */
-ULONG __cdecl Bitblt(HDC hdc, HDC hdcSrc, LONG cPoints,
-                            PPOINTL paptlPoint, LONG lRop, ULONG flOptions,
-                            PBITBLTATTRS pBattrs, PVOID pInstance,
-                            ULONG lFunction)
+INT __cdecl Bitblt(HDC hdc, HDC hdcSrc, LONG cPoints,
+                   PBITBLTPARAMETERS paptlPoint, LONG lRop,
+                   ULONG flOptions, PBITBLTATTRS pBattrs,
+                   PVOID pInstance, ULONG lFunction)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] Bitblt(fn=0x%lx)",
@@ -282,23 +282,22 @@ ULONG __cdecl Bitblt(HDC hdc, HDC hdcSrc, LONG cPoints,
     (void)hdc; (void)hdcSrc; (void)cPoints; (void)paptlPoint; (void)lRop;
     (void)flOptions; (void)pBattrs; (void)pInstance;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return (INT)GPI_ERROR;
 }
 
 /*!
  * @brief Dispatch for GreScanLR.
  *
- * @param [in] a  Argument 1. Not documented; no verifiable source found.
- * @param [in] b  Argument 2. Not documented; no verifiable source found.
- * @param [in] c  Argument 3. Not documented; no verifiable source found.
- * @param [in] d  Argument 4. Not documented; no verifiable source found.
- * @param [in] e  Argument 5. Not documented; no verifiable source found.
- * @param [in] f  Argument 6. Not documented; no verifiable source found.
- * @param [in] g  Argument 7. Not documented; no verifiable source found.
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] d          Argument 4.  No verifiable EDM2 source found.
+ * @param [in] e          Argument 5.  No verifiable EDM2 source found.
+ * @param [in] f          Argument 6.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
  * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGreScanLR.
  *
  * @return Integer (cHits) indicating correlation/error status.
- * @retval GPI_OK    Successful.
  * @retval GPI_ERROR Error.
  *
  * @par EDM2 Reference
@@ -306,28 +305,27 @@ ULONG __cdecl Bitblt(HDC hdc, HDC hdcSrc, LONG cPoints,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl ScanLR(PVOID a, PVOID b, PVOID c, PVOID d, PVOID e,
-                            PVOID f, PVOID g, ULONG lFunction)
+INT __cdecl ScanLR(HDC a, PPOINTL b, LONG c, LONG d, PLONG e, PLONG f,
+                   PVOID pInstance, ULONG lFunction)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] ScanLR(fn=0x%lx)",
                              (unsigned long)lFunction);
-    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)g;
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; (void)pInstance;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return (INT)GPI_ERROR;
 }
 
 /*!
  * @brief Dispatch for GreFloodFill.
  *
- * @param [in] a  Argument 1. Not documented; no verifiable source found.
- * @param [in] b  Argument 2. Not documented; no verifiable source found.
- * @param [in] c  Argument 3. Not documented; no verifiable source found.
- * @param [in] d  Argument 4. Not documented; no verifiable source found.
+ * @param [in] a          Argument 1.  No verifiable EDM2 source found.
+ * @param [in] b          Argument 2.  No verifiable EDM2 source found.
+ * @param [in] c          Argument 3.  No verifiable EDM2 source found.
+ * @param [in] pInstance  Pointer to instance data.
  * @param [in] lFunction  High-order WORD=flags; low-order WORD=NGreFloodFill.
  *
  * @return Integer (cHits) indicating correlation/error status.
- * @retval GPI_OK    Successful.
  * @retval GPI_ERROR Error.
  *
  * @par EDM2 Reference
@@ -335,15 +333,14 @@ ULONG __cdecl ScanLR(PVOID a, PVOID b, PVOID c, PVOID d, PVOID e,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl FloodFill(PVOID a, PVOID b, PVOID c, PVOID d,
-                               ULONG lFunction)
+INT __cdecl FloodFill(HDC a, LONG b, LONG c, PVOID pInstance, ULONG lFunction)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] FloodFill(fn=0x%lx)",
                              (unsigned long)lFunction);
-    (void)a; (void)b; (void)c; (void)d;
+    (void)a; (void)b; (void)c; (void)pInstance;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return (INT)GPI_ERROR;
 }
 
 /*!
