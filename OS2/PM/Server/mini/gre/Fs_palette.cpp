@@ -1,3 +1,4 @@
+#include "gre.hpp"
 #include "Fs_palette.hpp"
 #include <string.h>
 

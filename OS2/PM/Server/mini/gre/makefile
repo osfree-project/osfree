@@ -7,7 +7,8 @@ PROJECT      = gre
 DESCRIPTION  = FreePM gre
 TARGET_CLASS = LIBRARY
 SOURCES      = gre Fs_dc Fs_arc Fs_line Fs_bitmaps Fs_winpointers Fs_strings &
-               Fs_area Fs_path Fs_polygon Fs_region Fs_clip Fs_xformstate
+               Fs_area Fs_path Fs_polygon Fs_region Fs_clip Fs_xformstate &
+               Fs_palette
 
 !ifndef TARGETBLD
 SRCDIR  = $(MYDIR)

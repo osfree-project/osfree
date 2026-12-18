@@ -1,3 +1,4 @@
+#include "gre.hpp"
 #include "Fs_xformstate.hpp"
 #include <string.h>
 
