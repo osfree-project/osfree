@@ -65,6 +65,14 @@ PFN_OS2_PM_DRV_ENABLE g_pfnEnable     = NULL;
  */
 BOOL                  g_bDriverLoaded = FALSE;
 
+/*!
+ * @brief Global DC registry instance.
+ *
+ * Holds every open Fs_Dc.  Consulted by every Gre* dispatcher that
+ * resolves an HDC to its per-DC state.  Declared extern in gre.hpp.
+ */
+Fs_DcList g_greDcs;
+
 /* ======================================================================== */
 /*  Driver hook shapes (arity 2..10)                                      */
 /* ======================================================================== */
@@ -886,215 +894,6 @@ GRE_STUB_7 (GreDrvGetScreenBits)
  */
 GRE_STUB_6 (GreDrvSetScreenBits)
 
-/*!
- * @brief Dispatch for GreCharRect - output characters in a grid
- *        rectangle.
- *
- * @param [in] a1         Device context handle.
- * @param [in] a2         Pointer to a VioPresentationSpace describing
- *                        the logical video buffer to be used as the
- *                        source of character cells.
- * @param [in] a3         Pointer to a grid rectangle reference that
- *                        identifies the rectangle to be output.
- * @param [in] a4         Reserved.  Not described by EDM2.
- * @param [in] fnCode     High-order WORD=flags; low-order
- *                        WORD=NGreCharRect.
- *
- * @return ULONG result.
- * @retval non-zero  Rectangle output.
- * @retval 0         Error.
- *
- * @par EDM2 Reference
- * GreCharRect (INCL_AVIOP, NGre 0x0000403B):
- * "GreCharRect outputs characters in a rectangle.  The characters
- * are taken from the logical video buffer described by the
- * presentation space and written into the device context at the
- * cells selected by the grid rectangle reference."
- *
- * @par Support
- * | Simulated | Hooked | Chained |
- * |-----------|--------|---------|
- * |    No     |   Can  |   Can   |
- *
- * @par Possible Errors
- * When an error is detected, the handling routine must call
- * WinSetErrorInfo to post the condition.  Error codes for conditions
- * that the handling routine is expected to check include:
- * - PMERR_DEV_FUNC_NOT_INSTALLED
- * - PMERR_INV_HDC
- *
- * @par Remarks
- * The function is used by the AVIO (advanced video I/O) subsystem to
- * copy rectangular blocks of character cells from a VIO presentation
- * space to a PM device context.  The cell positions are expressed in
- * grid coordinates, not in pels; the driver converts them using the
- * current character cell metrics.
- *
- * @note Installed in g_tblDriver slot 0x3B.  The public macro
- *       GreCharRect(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
- *       a4 is the pmddim-inserted placeholder replaced with the
- *       instance pointer.
- */
-GRE_STUB_5 (GreDrvCharRect)
-
-/*!
- * @brief Dispatch for GreCharStr - output a string of character cells
- *        from a logical video buffer.
- *
- * @param [in] a1         Device context handle.
- * @param [in] a2         Pointer to a VioPresentationSpace describing
- *                        the logical video buffer to be used as the
- *                        source of character cells.
- * @param [in] a3         Pointer to a grid string reference that
- *                        identifies the string to be output.
- * @param [in] a4         Reserved.  Not described by EDM2.
- * @param [in] fnCode     High-order WORD=flags; low-order
- *                        WORD=NGreCharStr.
- *
- * @return ULONG result.
- * @retval NO_ERROR  String output successfully.
- * @retval non-zero  Error code.
- *
- * @par EDM2 Reference
- * GreCharStr (INCL_AVIOP, NGre 0x0000403C):
- * "GreCharStr outputs a string of character cells from the logical
- * video buffer to the device context.  The characters are taken from
- * the presentation space described by the grid string reference."
- *
- * @par Support
- * | Simulated | Hooked | Chained |
- * |-----------|--------|---------|
- * |    No     |   Can  |   Can   |
- *
- * @par Possible Errors
- * When an error is detected, the handling routine must call
- * WinSetErrorInfo to post the condition.  Error codes for conditions
- * that the handling routine is expected to check include:
- * - PMERR_DEV_FUNC_NOT_INSTALLED
- * - PMERR_INV_HDC
- *
- * @par Remarks
- * The function is used by the AVIO subsystem to copy a run of
- * character cells from a VIO presentation space to a PM device
- * context.  Cell positions are expressed in grid coordinates, not in
- * pels; the driver converts them using the current character cell
- * metrics.  The output continues until the string reference is
- * exhausted or the destination boundary is reached.
- *
- * @note Installed in g_tblDriver slot 0x3C.  The public macro
- *       GreCharStr(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
- *       a4 is the pmddim-inserted placeholder replaced with the
- *       instance pointer.
- */
-GRE_STUB_5 (GreDrvCharStr)
-
-/*!
- * @brief Dispatch for GreScrollRect - scroll a rectangle of character
- *        cells in a logical video buffer.
- *
- * @param [in] a1         Device context handle.
- * @param [in] a2         Pointer to a VioPresentationSpace describing
- *                        the logical video buffer to be scrolled.
- * @param [in] a3         Pointer to a scroll rectangle reference that
- *                        selects the source and destination cells and
- *                        the scroll direction.
- * @param [in] a4         Reserved.  Not described by EDM2.
- * @param [in] fnCode     High-order WORD=flags; low-order
- *                        WORD=NGreScrollRect.
- *
- * @return ULONG result.
- * @retval NO_ERROR  Rectangle scrolled successfully.
- * @retval CE_INVALID_PRESENTATION_SPACE  a2 is not a valid
- *                        presentation space.
- * @retval non-zero  Other error code.
- *
- * @par EDM2 Reference
- * GreScrollRect (INCL_AVIOP, NGre 0x0000403D):
- * "GreScrollRect scrolls a rectangle of character cells in the
- * logical video buffer described by the presentation space.  The
- * scroll rectangle reference selects the source and destination
- * cells and the scroll direction."
- *
- * @par Support
- * | Simulated | Hooked | Chained |
- * |-----------|--------|---------|
- * |    No     |   Can  |   Can   |
- *
- * @par Possible Errors
- * When an error is detected, the handling routine must call
- * WinSetErrorInfo to post the condition.  Error codes for conditions
- * that the handling routine is expected to check include:
- * - CE_INVALID_PRESENTATION_SPACE
- * - PMERR_DEV_FUNC_NOT_INSTALLED
- * - PMERR_INV_HDC
- *
- * @par Remarks
- * The function is used by the AVIO subsystem to scroll part of a VIO
- * presentation space without rewriting every affected cell from the
- * application.  Cell positions are expressed in grid coordinates,
- * not in pels; the driver converts them using the current character
- * cell metrics.  Cells left uncovered by the scroll are filled with
- * the current background attribute.
- *
- * @note Installed in g_tblDriver slot 0x3D.  The public macro
- *       GreScrollRect(a,b,c) expands to Gre32Entry5, so the handler
- *       receives the GRE_STUB_5 stub shape (a1, a2, a3, a4, fnCode);
- *       a4 is the pmddim-inserted placeholder replaced with the
- *       instance pointer.
- */
-GRE_STUB_5 (GreDrvScrollRect)
-
-/*!
- * @brief Dispatch for GreUpdateCursor - refresh the displayed cursor
- *        image.
- *
- * @param [in] a1         Device context handle.
- * @param [in] a2         Pointer to a VioPresentationSpace describing
- *                        the logical video buffer whose cursor position
- *                        is to be reflected.
- * @param [in] a3         Reserved.  Not described by EDM2.
- * @param [in] fnCode     High-order WORD=flags; low-order
- *                        WORD=NGreUpdateCursor.
- *
- * @return ULONG result.
- * @retval NO_ERROR  Cursor updated successfully.
- * @retval non-zero  Error code.
- *
- * @par EDM2 Reference
- * GreUpdateCursor (INCL_AVIOP, NGre 0x0000403E):
- * "GreUpdateCursor refreshes the cursor image displayed on the
- * device.  It is used by the AVIO subsystem when the cursor position
- * in the logical video buffer has changed."
- *
- * @par Support
- * | Simulated | Hooked | Chained |
- * |-----------|--------|---------|
- * |    No     |   Can  |   Can   |
- *
- * @par Possible Errors
- * When an error is detected, the handling routine must call
- * WinSetErrorInfo to post the condition.  Error codes for conditions
- * that the handling routine is expected to check include:
- * - PMERR_DEV_FUNC_NOT_INSTALLED
- * - PMERR_INV_HDC
- *
- * @par Remarks
- * The function redraws the cursor at its current position after the
- * logical video buffer has been modified; it does not change the
- * cursor shape or position.  Drivers that maintain a hardware cursor
- * may simply reprogram the cursor registers; drivers that emulate
- * the cursor in software must save and restore the cells that the
- * cursor overlaps.
- *
- * @note Installed in g_tblDriver slot 0x3E.  The public macro
- *       GreUpdateCursor(a,b) expands to Gre32Entry4, so the handler
- *       receives the GRE_STUB_4 stub shape (a1, a2, a3, fnCode); a3
- *       is the pmddim-inserted placeholder replaced with the
- *       instance pointer.
- */
-GRE_STUB_4 (GreDrvUpdateCursor)
 
 /*!
  * @brief Dispatch for GreClip1DPath - clip a one-dimensional path
@@ -8039,10 +7838,10 @@ DISPATCHER g_tblDriver = {
     /* 0x38 0x5038 */ NULL, // Mandatory
     /* 0x39 0x5039 */ NULL, // Mandatory
     /* 0x3A 0x403A */ NULL, // Mandatory
-    /* 0x3B 0x403B */ (PFN)GreDrvCharRect,
-    /* 0x3C 0x403C */ (PFN)GreDrvCharStr,
-    /* 0x3D 0x403D */ (PFN)GreDrvScrollRect,
-    /* 0x3E 0x403E */ (PFN)GreDrvUpdateCursor,
+    /* 0x3B 0x403B */ (PFN)CharRect,
+    /* 0x3C 0x403C */ (PFN)CharStr,
+    /* 0x3D 0x403D */ (PFN)ScrollRect,
+    /* 0x3E 0x403E */ (PFN)UpdateCursor,
     /* 0x3F 0x403F */ (PFN)DeviceSetPointer,
     /* 0x40 -------- */ NULL,
     /* 0x41 -------- */ NULL,

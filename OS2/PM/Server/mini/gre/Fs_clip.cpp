@@ -1,3 +1,8 @@
+/*!
+ * @file Fs_clip.cpp
+ * @brief Clip DC state implementation.
+ */
+
 #include "gre.hpp"
 #include "Fs_clip.hpp"
 
@@ -117,6 +122,7 @@ LONG __cdecl GetClipRects(HDC hdc, PRECTL prclBound, PRGNRECT pControl,
  * @return Integer result.
  * @retval GPI_OK    Successful.
  * @retval GPI_ERROR Error.
+ * @retval RGN_ERROR Error (no DC or NULL offset).
  *
  * @par EDM2 Reference
  * GreOffsetClipRegion (https://www.edm2.com/index.php/GreOffsetClipRegion):
@@ -251,7 +257,9 @@ LONG __cdecl RectVisible(HDC hdc, PRECTL prclRect, PVOID pInstance,
  *                        WORD=NGreQueryClipRegion.
  *
  * @return HRGN handle of the currently selected clip region, or NULL if
- *         no clip region is selected. Returns HRGN_ERROR on error.
+ *         no clip region is selected.
+ * @retval NULL        No clip region selected.
+ * @retval HRGN_ERROR  Error (no such DC).
  *
  * @par EDM2 Reference
  * GreQueryClipRegion (https://www.edm2.com/index.php/GreQueryClipRegion):
@@ -633,9 +641,9 @@ BOOL __cdecl ClipPathCurves(HDC hdc, PPATH pPath,
  * @param [in] lFunction  High-order WORD=flags; low-order
  *                        WORD=NGreSelectPathRegion.
  *
- * @return Integer result.
- * @retval GPI_OK    Successful.
- * @retval GPI_ERROR Error.
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
  *
  * @par EDM2 Reference
  * GreSelectPathRegion

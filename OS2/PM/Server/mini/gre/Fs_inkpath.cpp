@@ -1,3 +1,9 @@
+/*!
+ * @file Fs_inkpath.cpp
+ * @brief Ink path DC state implementation.
+ */
+
+#include "gre.hpp"
 #include "Fs_inkpath.hpp"
 
 /*!
@@ -16,7 +22,16 @@
  *
  * @note EDM2 page not found. Arguments b and c are undocumented.
  */
-GRE_STUB_5 (BeginInkPath)
+ULONG __cdecl BeginInkPath(ULONG a, ULONG b, ULONG c, ULONG pInstance,
+                           ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] BeginInkPath(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreEndInkPath — end an ink path.
@@ -34,7 +49,15 @@ GRE_STUB_5 (BeginInkPath)
  * @note EDM2 page not found; error list not verified and therefore
  *       left undocumented.
  */
-GRE_STUB_4 (EndInkPath)
+ULONG __cdecl EndInkPath(ULONG a, ULONG b, ULONG pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] EndInkPath(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
 /*!
  * @brief Dispatch for GreStrokeInkPath — stroke an ink path.
@@ -55,4 +78,13 @@ GRE_STUB_4 (EndInkPath)
  * @note EDM2 page not found; error list not verified and therefore
  *       left undocumented.
  */
-GRE_STUB_7 (StrokeInkPath)
+ULONG __cdecl StrokeInkPath(ULONG a, ULONG b, ULONG c, ULONG d, ULONG e,
+                            ULONG pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] StrokeInkPath(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)a; (void)b; (void)c; (void)d; (void)e; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}

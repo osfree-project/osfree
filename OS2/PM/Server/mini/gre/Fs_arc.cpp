@@ -62,12 +62,12 @@ BOOL Fs_Arc::SetArcParameters(const ARCPARAMS *pArcParms)
  * @retval TRUE   Copied.
  * @retval FALSE  pArcParms is NULL.
  */
-//BOOL Fs_Arc::QueryArcParameters(ARCPARAMS *pArcParms) const
-//{
-//    if (!pArcParms) return FALSE;
-//    *pArcParms = m_arcParms;
-//    return TRUE;
-//}
+BOOL Fs_Arc::QueryArcParameters(ARCPARAMS *pArcParms) const
+{
+    if (!pArcParms) return FALSE;
+    *pArcParms = m_arcParms;
+    return TRUE;
+}
 
 /*!
  * @brief Emit a line segment into m_pPath.

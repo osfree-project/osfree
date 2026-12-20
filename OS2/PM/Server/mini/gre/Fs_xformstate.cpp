@@ -1,7 +1,21 @@
+/*!
+ * @file Fs_xformstate.cpp
+ * @brief Transform DC state implementation.
+ */
 #include "gre.hpp"
 #include "Fs_xformstate.hpp"
 #include <string.h>
 
+/*!
+ * @def XFORM_DATA_SIZE
+ * @brief Size in bytes of the packed buffer used by SaveXformData and
+ *        RestoreXformData.
+ *
+ * Computed from the four XFORM matrices (model, globalView, windowViewport,
+ * device), the ULONG page-units field, the two SIZEL page/device extents,
+ * the three RECTL page-viewport / graphics-field / viewing-limits
+ * structures, and the BOOL viewing-limits-set flag.
+ */
 #define XFORM_DATA_SIZE (sizeof(XFORM) * 4 + sizeof(ULONG) + sizeof(SIZEL) * 2 + \
                          sizeof(RECTL) * 3 + sizeof(BOOL))
 
@@ -34,8 +48,6 @@ Fs_XformState::~Fs_XformState() { Shutdown(); }
 
 /*!
  * @brief Reset to initial state.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_XformState::Init()
 {
@@ -56,16 +68,12 @@ void Fs_XformState::Init()
 
 /*!
  * @brief Alias for Init.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_XformState::Shutdown() { Init(); }
 
 /*!
  * @brief Write identity matrix into x.
  * @param [out] x  Matrix to set.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_XformState::SetIdentity(XFORM &x) const
 {
@@ -79,8 +87,6 @@ void Fs_XformState::SetIdentity(XFORM &x) const
  * @param [out] dst  Result.
  * @param [in]  a    Left.
  * @param [in]  b    Right.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_XformState::Multiply(XFORM &dst, const XFORM &a, const XFORM &b) const
 {
@@ -341,8 +347,6 @@ BOOL Fs_XformState::QueryViewportSize(ULONG ulType, SIZEL *psizlSize) const
  * @param [out] xform  Resulting XFORM.
  * @param [in]  lSrc   Source CVTC_*.
  * @param [in]  lDst   Destination CVTC_*.
- * @return Nothing.
- * @retval (void)  No return value.
  * @note Inverse path (lSrc > lDst) uses standard 2x2 inversion; singular
  *       matrices fall back to identity.
  */
@@ -544,9 +548,9 @@ BOOL Fs_XformState::RestoreXform(LONG cSave)
  * @param [in]  ulSize   Buffer size, or 0 to query required size.
  * @param [out] pBuffer  Caller buffer.
  * @return Required size, GPI_OK, or GPI_ERROR.
- * @retval 0           ulSize == 0.
- * @retval GPI_OK      Success.
- * @retval GPI_ERROR   Buffer too small or NULL.
+ * @retval XFORM_DATA_SIZE  Required buffer size (when ulSize == 0).
+ * @retval GPI_OK           Success.
+ * @retval GPI_ERROR        Buffer too small or NULL.
  *
  * @par EDM2 Reference
  * GreSaveXformData — see header.
@@ -603,6 +607,27 @@ BOOL Fs_XformState::RestoreXformData(ULONG ulSize, const BYTE *pBuffer)
 /*  Transform dispatchers (real)                                          */
 /* ======================================================================== */
 
+/*!
+ * @brief Dispatch for GreGetPageUnits — get current page units.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] pExtent    Pointer to a SIZEL receiving the page dimensions.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreGetPageUnits.
+ *
+ * @return Page units constant, or GPI_ERROR.
+ * @retval PU_*      Current page units.
+ * @retval GPI_ERROR Error.
+ *
+ * @par EDM2 Reference
+ * GreGetPageUnits: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetPageUnits(ULONG hdc, ULONG pExtent,
                                          ULONG pInstance, ULONG lFunction)
 {
@@ -612,6 +637,29 @@ ULONG __cdecl GetPageUnits(ULONG hdc, ULONG pExtent,
     return (ULONG)pDc->GetXform().GetPageUnits((SIZEL *)pExtent);
 }
 
+/*!
+ * @brief Dispatch for GreSetPageUnits — set current page units.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] ulUnits    PU_* units.
+ * @param [in] lWidth     Page width.
+ * @param [in] lHeight    Page height.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetPageUnits.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetPageUnits: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetPageUnits(ULONG hdc, ULONG ulUnits,
                                          ULONG lWidth, ULONG lHeight,
                                          ULONG pInstance, ULONG lFunction)
@@ -623,6 +671,27 @@ ULONG __cdecl SetPageUnits(ULONG hdc, ULONG ulUnits,
                                                 (LONG)lWidth, (LONG)lHeight);
 }
 
+/*!
+ * @brief Dispatch for GreGetModelXform — query the model transform.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    Pointer to XFORM receiving the matrix.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreGetModelXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetModelXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetModelXform(ULONG hdc, ULONG paXform,
                                           ULONG pInstance, ULONG lFunction)
 {
@@ -632,6 +701,28 @@ ULONG __cdecl GetModelXform(ULONG hdc, ULONG paXform,
     return (ULONG)pDc->GetXform().GetModelXform((XFORM *)paXform);
 }
 
+/*!
+ * @brief Dispatch for GreSetModelXform — set the model transform.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    Pointer to XFORM.
+ * @param [in] flOptions  SX_* option.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetModelXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Applied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetModelXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetModelXform(ULONG hdc, ULONG paXform,
                                           ULONG flOptions, ULONG pInstance,
                                           ULONG lFunction)
@@ -643,6 +734,28 @@ ULONG __cdecl SetModelXform(ULONG hdc, ULONG paXform,
                                                  (LONG)flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreGetWindowViewportXform — query the
+ *        window/viewport transform.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    Pointer to XFORM receiving the matrix.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreGetWindowViewportXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetWindowViewportXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetWindowViewportXform(ULONG hdc, ULONG paXform,
                                                    ULONG pInstance,
                                                    ULONG lFunction)
@@ -653,6 +766,29 @@ ULONG __cdecl GetWindowViewportXform(ULONG hdc, ULONG paXform,
     return (ULONG)pDc->GetXform().GetWindowViewportXform((XFORM *)paXform);
 }
 
+/*!
+ * @brief Dispatch for GreSetWindowViewportXform — set the
+ *        window/viewport transform.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    Pointer to XFORM.
+ * @param [in] flOptions  SX_* option.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetWindowViewportXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Applied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetWindowViewportXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetWindowViewportXform(ULONG hdc, ULONG paXform,
                                                    ULONG flOptions,
                                                    ULONG pInstance,
@@ -665,6 +801,28 @@ ULONG __cdecl SetWindowViewportXform(ULONG hdc, ULONG paXform,
                                                          (LONG)flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreGetGlobalViewingXform — query the
+ *        global viewing transform.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    Pointer to XFORM receiving the matrix.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreGetGlobalViewingXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetGlobalViewingXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetGlobalViewingXform(ULONG hdc, ULONG paXform,
                                                   ULONG pInstance,
                                                   ULONG lFunction)
@@ -675,6 +833,29 @@ ULONG __cdecl GetGlobalViewingXform(ULONG hdc, ULONG paXform,
     return (ULONG)pDc->GetXform().GetGlobalViewingXform((XFORM *)paXform);
 }
 
+/*!
+ * @brief Dispatch for GreSetGlobalViewingXform — set the
+ *        global viewing transform.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    Pointer to XFORM.
+ * @param [in] flOptions  SX_* option.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetGlobalViewingXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Applied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetGlobalViewingXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetGlobalViewingXform(ULONG hdc, ULONG paXform,
                                                   ULONG flOptions,
                                                   ULONG pInstance,
@@ -687,6 +868,30 @@ ULONG __cdecl SetGlobalViewingXform(ULONG hdc, ULONG paXform,
                                                          (LONG)flOptions);
 }
 
+/*!
+ * @brief Dispatch for GreSaveXformData — save transform state to caller
+ *        buffer.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] ulSize     Buffer size, or 0 to query required size.
+ * @param [in] pBuffer    Caller buffer.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSaveXformData.
+ *
+ * @return Required size, GPI_OK, or GPI_ERROR.
+ * @retval XFORM_DATA_SIZE  Required buffer size (when ulSize == 0).
+ * @retval GPI_OK           Success.
+ * @retval GPI_ERROR        Error.
+ *
+ * @par EDM2 Reference
+ * GreSaveXformData: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SaveXformData(ULONG hdc, ULONG ulSize,
                                           ULONG pBuffer, ULONG pInstance,
                                           ULONG lFunction)
@@ -697,6 +902,29 @@ ULONG __cdecl SaveXformData(ULONG hdc, ULONG ulSize,
     return (ULONG)pDc->GetXform().SaveXformData(ulSize, (PBYTE)pBuffer);
 }
 
+/*!
+ * @brief Dispatch for GreRestoreXformData — restore transform state from
+ *        caller buffer.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] ulSize     Buffer size.
+ * @param [in] pBuffer    Caller buffer.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreRestoreXformData.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Restored.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreRestoreXformData: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl RestoreXformData(ULONG hdc, ULONG ulSize,
                                              ULONG pBuffer, ULONG pInstance,
                                              ULONG lFunction)
@@ -708,6 +936,27 @@ ULONG __cdecl RestoreXformData(ULONG hdc, ULONG ulSize,
                                                     (const BYTE *)pBuffer);
 }
 
+/*!
+ * @brief Dispatch for GreGetPageViewport — query the page viewport.
+ *
+ * @param [in] hdc          Device context handle.
+ * @param [in] prclViewport Pointer to RECTL receiving the viewport.
+ * @param [in] pInstance    Pointer to instance data.
+ * @param [in] lFunction    High-order WORD=flags; low-order
+ *                          WORD=NGreGetPageViewport.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetPageViewport: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetPageViewport(ULONG hdc, ULONG prclViewport,
                                             ULONG pInstance, ULONG lFunction)
 {
@@ -717,6 +966,27 @@ ULONG __cdecl GetPageViewport(ULONG hdc, ULONG prclViewport,
     return (ULONG)pDc->GetXform().GetPageViewport((RECTL *)prclViewport);
 }
 
+/*!
+ * @brief Dispatch for GreSetPageViewport — set the page viewport.
+ *
+ * @param [in] hdc          Device context handle.
+ * @param [in] prclViewport Pointer to RECTL defining the viewport.
+ * @param [in] pInstance    Pointer to instance data.
+ * @param [in] lFunction    High-order WORD=flags; low-order
+ *                          WORD=NGreSetPageViewport.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Set.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetPageViewport: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetPageViewport(ULONG hdc, ULONG prclViewport,
                                             ULONG pInstance, ULONG lFunction)
 {
@@ -726,6 +996,27 @@ ULONG __cdecl SetPageViewport(ULONG hdc, ULONG prclViewport,
     return (ULONG)pDc->GetXform().SetPageViewport((const RECTL *)prclViewport);
 }
 
+/*!
+ * @brief Dispatch for GreGetGraphicsField — query the graphics field.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] prclField  Pointer to RECTL receiving the field.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreGetGraphicsField.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetGraphicsField: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetGraphicsField(ULONG hdc, ULONG prclField,
                                              ULONG pInstance, ULONG lFunction)
 {
@@ -735,6 +1026,27 @@ ULONG __cdecl GetGraphicsField(ULONG hdc, ULONG prclField,
     return (ULONG)pDc->GetXform().GetGraphicsField((RECTL *)prclField);
 }
 
+/*!
+ * @brief Dispatch for GreSetGraphicsField — set the graphics field.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] prclField  Pointer to RECTL defining the field.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetGraphicsField.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Set.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetGraphicsField: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetGraphicsField(ULONG hdc, ULONG prclField,
                                              ULONG pInstance, ULONG lFunction)
 {
@@ -744,6 +1056,27 @@ ULONG __cdecl SetGraphicsField(ULONG hdc, ULONG prclField,
     return (ULONG)pDc->GetXform().SetGraphicsField((const RECTL *)prclField);
 }
 
+/*!
+ * @brief Dispatch for GreGetViewingLimits — query the viewing limits.
+ *
+ * @param [in] hdc         Device context handle.
+ * @param [in] prclLimits  Pointer to RECTL receiving the limits.
+ * @param [in] pInstance   Pointer to instance data.
+ * @param [in] lFunction   High-order WORD=flags; low-order
+ *                         WORD=NGreGetViewingLimits.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreGetViewingLimits: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl GetViewingLimits(ULONG hdc, ULONG prclLimits,
                                              ULONG pInstance, ULONG lFunction)
 {
@@ -753,6 +1086,27 @@ ULONG __cdecl GetViewingLimits(ULONG hdc, ULONG prclLimits,
     return (ULONG)pDc->GetXform().GetViewingLimits((RECTL *)prclLimits);
 }
 
+/*!
+ * @brief Dispatch for GreSetViewingLimits — set the viewing limits.
+ *
+ * @param [in] hdc         Device context handle.
+ * @param [in] prclLimits  Pointer to RECTL defining the limits.
+ * @param [in] pInstance   Pointer to instance data.
+ * @param [in] lFunction   High-order WORD=flags; low-order
+ *                         WORD=NGreSetViewingLimits.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Set.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSetViewingLimits: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SetViewingLimits(ULONG hdc, ULONG prclLimits,
                                              ULONG pInstance, ULONG lFunction)
 {
@@ -762,6 +1116,28 @@ ULONG __cdecl SetViewingLimits(ULONG hdc, ULONG prclLimits,
     return (ULONG)pDc->GetXform().SetViewingLimits((const RECTL *)prclLimits);
 }
 
+/*!
+ * @brief Dispatch for GreQueryViewportSize — query the viewport size.
+ *
+ * @param [in] hdc         Device context handle.
+ * @param [in] ulType      Reserved.
+ * @param [in] psizlSize   Pointer to SIZEL receiving the size.
+ * @param [in] pInstance   Pointer to instance data.
+ * @param [in] lFunction   High-order WORD=flags; low-order
+ *                         WORD=NGreQueryViewportSize.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Copied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreQueryViewportSize: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl QueryViewportSize(ULONG hdc, ULONG ulType,
                                               ULONG psizlSize, ULONG pInstance,
                                               ULONG lFunction)
@@ -772,6 +1148,30 @@ ULONG __cdecl QueryViewportSize(ULONG hdc, ULONG ulType,
     return (ULONG)pDc->GetXform().QueryViewportSize(ulType, (SIZEL *)psizlSize);
 }
 
+/*!
+ * @brief Dispatch for GreConvert — convert coordinates between spaces.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] lSrc       Source CVTC_* space.
+ * @param [in] lDst       Destination CVTC_* space.
+ * @param [in] paptlPoint Pointer to array of POINTL.
+ * @param [in] cPoints    Number of points.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreConvert.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Converted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreConvert: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl Convert(ULONG hdc, ULONG lSrc, ULONG lDst,
                                     ULONG paptlPoint, ULONG cPoints,
                                     ULONG pInstance, ULONG lFunction)
@@ -783,6 +1183,27 @@ ULONG __cdecl Convert(ULONG hdc, ULONG lSrc, ULONG lDst,
                                            (PPOINTL)paptlPoint, (LONG)cPoints);
 }
 
+/*!
+ * @brief Dispatch for GreSaveXform — save transform state.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] cSave      Save level.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSaveXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Saved.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreSaveXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl SaveXform(ULONG hdc, ULONG cSave,
                                       ULONG pInstance, ULONG lFunction)
 {
@@ -792,6 +1213,27 @@ ULONG __cdecl SaveXform(ULONG hdc, ULONG cSave,
     return (ULONG)pDc->GetXform().SaveXform((LONG)cSave);
 }
 
+/*!
+ * @brief Dispatch for GreRestoreXform — restore transform state.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] cSave      Restore level.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreRestoreXform.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Restored.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreRestoreXform: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl RestoreXform(ULONG hdc, ULONG cSave,
                                          ULONG pInstance, ULONG lFunction)
 {
@@ -801,6 +1243,30 @@ ULONG __cdecl RestoreXform(ULONG hdc, ULONG cSave,
     return (ULONG)pDc->GetXform().RestoreXform((LONG)cSave);
 }
 
+/*!
+ * @brief Dispatch for GreMultiplyXforms — multiply two transform
+ *        matrices.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paXform    In/out XFORM.
+ * @param [in] paNew      Multiplier XFORM.
+ * @param [in] lMode      SX_* mode.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreMultiplyXforms.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Multiplied.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreMultiplyXforms: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl MultiplyXforms(ULONG hdc, ULONG paXform,
                                            ULONG paNew, ULONG lMode,
                                            ULONG pInstance, ULONG lFunction)
@@ -813,6 +1279,30 @@ ULONG __cdecl MultiplyXforms(ULONG hdc, ULONG paXform,
                                                   (LONG)lMode);
 }
 
+/*!
+ * @brief Dispatch for GreConvertWithMatrix — convert coordinates using
+ *        an explicit matrix.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] paptlPoint Pointer to array of POINTL.
+ * @param [in] cPoints    Number of points.
+ * @param [in] pxform     Pointer to XFORM.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreConvertWithMatrix.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Converted.
+ * @retval FALSE  Error.
+ *
+ * @par EDM2 Reference
+ * GreConvertWithMatrix: no verifiable error list found; left undocumented.
+ *
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
+ */
 ULONG __cdecl ConvertWithMatrix(ULONG hdc, ULONG paptlPoint,
                                               ULONG cPoints, ULONG pxform,
                                               ULONG pInstance, ULONG lFunction)

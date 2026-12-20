@@ -14,6 +14,7 @@
 #include "Fs_polygon.hpp"
 #include "Fs_inkpath.hpp"
 #include "Fs_clip.hpp"
+#include "Fs_aviop.hpp"
 
 /*!
  * @class Fs_Dc

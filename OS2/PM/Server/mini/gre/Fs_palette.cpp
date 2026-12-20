@@ -1,3 +1,8 @@
+/*!
+ * @file Fs_palette.cpp
+ * @brief Palette DC state implementation.
+ */
+
 #include "gre.hpp"
 #include "Fs_palette.hpp"
 #include <string.h>
@@ -22,8 +27,6 @@ Fs_Palette::~Fs_Palette() { Shutdown(); }
 
 /*!
  * @brief Reset to initial state.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Palette::Init()
 {
@@ -38,8 +41,6 @@ void Fs_Palette::Init()
 
 /*!
  * @brief Alias for Init.
- * @return Nothing.
- * @retval (void)  No return value.
  */
 void Fs_Palette::Shutdown() { Init(); }
 
@@ -292,167 +293,351 @@ BOOL Fs_Palette::QueryRealization(ULONG ulStart, ULONG cCount,
     return TRUE;
 }
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreCreatePalette.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] lFormat    Entry format.
+ * @param [in] lOptions   Options.
+ * @param [in] cEntries   Number of entries.
+ * @param [in] pEntries   Pointer to palette entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreCreatePalette.
  *
- * @return 
+ * @return HPAL handle, or NULL on error.
+ * @retval NULL  Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreCreatePalette: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_6 (CreatePalette)
+HPAL __cdecl CreatePalette(ULONG lFormat, ULONG lOptions, ULONG cEntries,
+                           PULONG pEntries, PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] CreatePalette(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)lFormat; (void)lOptions; (void)cEntries; (void)pEntries;
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (HPAL)NULL;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreDeletePalette.
  *
- * @param[in] a
- * @param[in] b
+ * @param [in] hpal       Palette handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeletePalette.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreDeletePalette: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_3 (DeletePalette)
+ULONG __cdecl DeletePalette(HPAL hpal, PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] DeletePalette(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hpal; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreSelectPalette.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] hdc        Device context handle.
+ * @param [in] hpal       Palette handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSelectPalette.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreSelectPalette: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_4 (SelectPalette)
+ULONG __cdecl SelectPalette(HDC hdc, HPAL hpal, PVOID pInstance,
+                            ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] SelectPalette(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)hpal; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreSetPaletteEntries.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
- * @param[in] d
- * @param[in] e
- * @param[in] f
+ * @param [in] hpal       Palette handle.
+ * @param [in] ulFormat   Entry format.
+ * @param [in] ulStart    Start index.
+ * @param [in] cCount     Count.
+ * @param [in] pEntries   Pointer to RGB entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetPaletteEntries.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreSetPaletteEntries: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_7 (SetPaletteEntries)
+ULONG __cdecl SetPaletteEntries(HPAL hpal, ULONG ulFormat, ULONG ulStart,
+                                ULONG cCount, PULONG pEntries,
+                                PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] SetPaletteEntries(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hpal; (void)ulFormat; (void)ulStart; (void)cCount;
+    (void)pEntries; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreAnimatePalette.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
- * @param[in] d
- * @param[in] e
- * @param[in] f
+ * @param [in] hpal       Palette handle.
+ * @param [in] ulFormat   Entry format.
+ * @param [in] ulStart    Start index.
+ * @param [in] cCount     Count.
+ * @param [in] pEntries   Pointer to RGB entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreAnimatePalette.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreAnimatePalette: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_7 (AnimatePalette)
+ULONG __cdecl AnimatePalette(HPAL hpal, ULONG ulFormat, ULONG ulStart,
+                             ULONG cCount, PULONG pEntries,
+                             PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] AnimatePalette(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hpal; (void)ulFormat; (void)ulStart; (void)cCount;
+    (void)pEntries; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreQueryPalette.
  *
- * @param[in] a
- * @param[in] b
+ * @param [in] hdc        Device context handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryPalette.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreQueryPalette: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_3 (QueryPalette)
+ULONG __cdecl QueryPalette(HDC hdc, PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] QueryPalette(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreQueryPaletteInfo.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
- * @param[in] d
- * @param[in] e
- * @param[in] f
+ * @param [in] hpal       Palette handle.
+ * @param [in] ulFormat   Entry format.
+ * @param [in] ulStart    Start index.
+ * @param [in] cCount     Count.
+ * @param [in] pEntries   Pointer to RGB entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryPaletteInfo.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreQueryPaletteInfo: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_7 (QueryPaletteInfo)
+ULONG __cdecl QueryPaletteInfo(HPAL hpal, ULONG ulFormat, ULONG ulStart,
+                               ULONG cCount, PULONG pEntries,
+                               PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] QueryPaletteInfo(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hpal; (void)ulFormat; (void)ulStart; (void)cCount;
+    (void)pEntries; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreSetPaletteOwner.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] hpal       Palette handle.
+ * @param [in] lOwner     Owner value.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreSetPaletteOwner.
  *
- * @return 
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Successful.
+ * @retval FALSE  Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreSetPaletteOwner: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_4 (SetPaletteOwner)
+BOOL __cdecl SetPaletteOwner(HPAL hpal, ULONG lOwner, PVOID pInstance,
+                             ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] SetPaletteOwner(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hpal; (void)lOwner; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (BOOL)FALSE;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreResizePalette.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
+ * @param [in] hpal       Palette handle.
+ * @param [in] cEntries   New entry count.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreResizePalette.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreResizePalette: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_4 (GreResizePalette)
+ULONG __cdecl ResizePalette(HPAL hpal, ULONG cEntries, PVOID pInstance,
+                            ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] ResizePalette(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hpal; (void)cEntries; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-/**
- * @brief
+/*!
+ * @brief Dispatch for GreQueryDefaultPaletteInfo.
  *
- * @param[in] a
- * @param[in] b
- * @param[in] c
- * @param[in] d
- * @param[in] e
- * @param[in] f
+ * @param [in] hdc        Device context handle.
+ * @param [in] ulFormat   Entry format.
+ * @param [in] ulStart    Start index.
+ * @param [in] cCount     Count.
+ * @param [in] pEntries   Pointer to RGB entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryDefaultPaletteInfo.
  *
- * @return 
+ * @return ULONG result.
+ * @retval GPI_ERROR Error.
  *
- * @retval 
+ * @par EDM2 Reference
+ * GreQueryDefaultPaletteInfo: no verifiable EDM2 page found.
  *
- * @note Not found any information yet and not found any driver used it?
+ * @par Support
+ * | Simulated | Hooked | Chained |
+ * |-----------|--------|---------|
+ * |    Yes    |  Can   |   Can   |
  */
-GRE_STUB_7 (QueryDefaultPaletteInfo)
+ULONG __cdecl QueryDefaultPaletteInfo(HDC hdc, ULONG ulFormat, ULONG ulStart,
+                                      ULONG cCount, PULONG pEntries,
+                                      PVOID pInstance, ULONG lFunction)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] QueryDefaultPaletteInfo(fn=0x%lx)",
+                             (unsigned long)lFunction);
+    (void)hdc; (void)ulFormat; (void)ulStart; (void)cCount;
+    (void)pEntries; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
+    return (ULONG)GPI_ERROR;
+}
 
-
+/*!
+ * @brief Dispatch for GreDeviceCreatePalette — create a device palette.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] pInfo      Pointer to PALETTEINFO structure describing
+ *                        the palette.
+ * @param [in] hpal       Driver-provided HDEVPAL handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceCreatePalette.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Palette created.
+ * @retval FALSE  Error (no DC, or allocation failure).
+ */
 ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
                                                 ULONG hpal, ULONG pInstance,
                                                 ULONG lFunction)
@@ -464,6 +649,19 @@ ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
     return (ULONG)pDc->GetPalette().Create(0, 0, 0, (const ULONG *)pInfo);
 }
 
+/*!
+ * @brief Dispatch for GreDeviceDeletePalette — delete a device palette.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] hpal       Palette handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceDeletePalette.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Palette deleted.
+ * @retval FALSE  Error (no DC, or no palette).
+ */
 ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
                                                 ULONG pInstance, ULONG lFunction)
 {
@@ -473,6 +671,23 @@ ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
     return (ULONG)pDc->GetPalette().Delete();
 }
 
+/*!
+ * @brief Dispatch for GreDeviceSetPaletteEntries — change palette entries.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] hpal       Palette handle.
+ * @param [in] ulFormat   Entry format.
+ * @param [in] ulStart    Starting entry index.
+ * @param [in] cCount     Number of entries.
+ * @param [in] pEntries   Pointer to RGB entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceSetPaletteEntries.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Entries changed.
+ * @retval FALSE  Error.
+ */
 ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
                                                     ULONG ulFormat, ULONG ulStart,
                                                     ULONG cCount, ULONG pEntries,
@@ -485,6 +700,23 @@ ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
                                                 (const ULONG *)pEntries);
 }
 
+/*!
+ * @brief Dispatch for GreDeviceAnimatePalette — animate palette entries.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] hpal       Palette handle.
+ * @param [in] ulFormat   Entry format.
+ * @param [in] ulStart    Starting entry index.
+ * @param [in] cCount     Number of entries.
+ * @param [in] pEntries   Pointer to RGB entries.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceAnimatePalette.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Animated.
+ * @retval FALSE  Error.
+ */
 ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
                                                  ULONG ulFormat, ULONG ulStart,
                                                  ULONG cCount, ULONG pEntries,
@@ -497,6 +729,20 @@ ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
                                              (const ULONG *)pEntries);
 }
 
+/*!
+ * @brief Dispatch for GreDeviceResizePalette — resize a device palette.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] hpal       Palette handle.
+ * @param [in] cNewSize   New entry count.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreDeviceResizePalette.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Resized.
+ * @retval FALSE  Error.
+ */
 ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
                                                 ULONG cNewSize, ULONG pInstance,
                                                 ULONG lFunction)
@@ -507,6 +753,20 @@ ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
     return (ULONG)pDc->GetPalette().Resize(cNewSize);
 }
 
+/*!
+ * @brief Dispatch for GreRealizePalette — realize the palette.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] flType     RP_* realization type.
+ * @param [in] pulCount   Optional pointer to output count.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreRealizePalette.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Realized.
+ * @retval FALSE  Error.
+ */
 ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
                                            ULONG pulCount, ULONG pInstance,
                                            ULONG lFunction)
@@ -517,6 +777,21 @@ ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
     return (ULONG)pDc->GetPalette().Realize(flType, (PULONG)pulCount);
 }
 
+/*!
+ * @brief Dispatch for GreQueryHWPaletteInfo — query hardware palette info.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] ulStart    Start index.
+ * @param [in] cCount     Count (0 returns required size only).
+ * @param [in] pulArray   Pointer to output RGB array.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryHWPaletteInfo.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Filled (or size returned when cCount == 0).
+ * @retval FALSE  Error.
+ */
 ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
                                                ULONG cCount, ULONG pulArray,
                                                ULONG pInstance, ULONG lFunction)
@@ -528,6 +803,18 @@ ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
                                                  (PULONG)pulArray);
 }
 
+/*!
+ * @brief Dispatch for GreUpdateColors — remap visible area colors.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreUpdateColors.
+ *
+ * @return Count of entries remapped.
+ * @retval 0UL  No remap done.
+ * @retval >0   Entries remapped.
+ */
 ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
                                          ULONG lFunction)
 {
@@ -537,6 +824,22 @@ ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
     return pDc->GetPalette().UpdateColors(0);
 }
 
+/*!
+ * @brief Dispatch for GreQueryPaletteRealization — query palette
+ *        realization mapping.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] ulStart    Start index.
+ * @param [in] cCount     Count.
+ * @param [in] pulArray   Pointer to output realization flags.
+ * @param [in] pInstance  Pointer to instance data.
+ * @param [in] lFunction  High-order WORD=flags; low-order
+ *                        WORD=NGreQueryPaletteRealization.
+ *
+ * @return BOOLEAN success indicator.
+ * @retval TRUE   Mapping returned.
+ * @retval FALSE  Error.
+ */
 ULONG __cdecl QueryPaletteRealization(ULONG hdc, ULONG ulStart,
                                                     ULONG cCount, ULONG pulArray,
                                                     ULONG pInstance, ULONG lFunction)
