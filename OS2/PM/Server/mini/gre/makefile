@@ -22,6 +22,16 @@ IMPORTS = F_DbgPrint       PMDEBUG.5, &
           F_DbgCtxEnterf   PMDEBUG.15, &
           F_DbgCtxExitf    PMDEBUG.16
 
+EXPORTS =       Gre32Entry2, &
+                Gre32Entry3, &
+                Gre32Entry4, &
+                Gre32Entry5, &
+                Gre32Entry6, &
+                Gre32Entry7, &
+                Gre32Entry8, &
+                Gre32Entry9, &
+                Gre32Entry10
+
 ADD_COPT     += -sg -of+ -bd -5s -bm -fp5 -ei -i=$(SRCDIR) &
                           -i=$(SRCDIR)..$(SEP)include &
                           -i=$(SRCDIR)..$(SEP)..$(SEP)..$(SEP)include
