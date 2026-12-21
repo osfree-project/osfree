@@ -17,6 +17,8 @@
 #define INCL_GREALL
 #define INCL_DDIPATHS
 #define INCL_DDIBUNDLES
+#define INCL_AVIOP
+#define INCL_WINPOINTERS
 #include "pmddi.h"
 
 /*! @brief Maximum number of entries in DISPATCHTABLE (from GRE22 docs). */

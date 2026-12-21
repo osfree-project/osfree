@@ -839,6 +839,1130 @@ unsigned long _System _DLL_InitTerm(unsigned long hmod, unsigned long flag)
 #endif
 
 /* ======================================================================== */
+/*  Mandatory stubs: arity from Gre32EntryN in pmddim.h                     */
+/* ======================================================================== */
+
+/*!
+ @brief NGreAccumulateBounds stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] prcl      Pointer to a RECTL to accumulate.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreAccumulateBounds.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; bounds not accumulated.
+*/
+static ULONG __cdecl Gre2SdlAccumulateBounds(ULONG hdc, ULONG prcl,
+                                             ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlAccumulateBounds(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)prcl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreBitblt stub (Gre32Entry9).
+ @param [in] hdcSrc    Source device context handle.
+ @param [in] hdcDest   Destination device context handle.
+ @param [in] lCount    Number of bitblt operations.
+ @param [in] pParams   Pointer to BITBLTPARAMETERS.
+ @param [in] lSrcX     Source X coordinate.
+ @param [in] lDestX    Destination X coordinate.
+ @param [in] pAttrs    Pointer to BITBLTATTRS.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreBitblt.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; no transfer performed.
+*/
+static ULONG __cdecl Gre2SdlBitblt(ULONG hdcSrc, ULONG hdcDest, ULONG lCount,
+                                   ULONG pParams, ULONG lSrcX, ULONG lDestX,
+                                   ULONG pAttrs, ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlBitblt(fn=0x%lx, hdcSrc=%lu, hdcDest=%lu, lCount=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdcSrc,
+                             (unsigned long)hdcDest, (unsigned long)lCount);
+    (void)pParams; (void)lSrcX; (void)lDestX; (void)pAttrs; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreCharStr stub (Gre32Entry5). AVIO cell string, not GPI text.
+ @param [in] hdc       Device context handle.
+ @param [in] pPs       Pointer to the VIO presentation space.
+ @param [in] pStr      Pointer to a grid string reference.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreCharStr.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; no cells drawn.
+*/
+static ULONG __cdecl Gre2SdlCharStr(ULONG hdc, ULONG pPs, ULONG pStr,
+                                    ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlCharStr(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pPs; (void)pStr; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreCreateLogColorTable stub (Gre32Entry8).
+ @param [in] hdc       Device context handle.
+ @param [in] lFormat   Table format.
+ @param [in] lOptions  Options.
+ @param [in] lStart    Start index.
+ @param [in] lCount    Number of entries.
+ @param [in] plArray   Pointer to the input colour array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreCreateLogColorTable.
+ @return TRUE.
+ @retval TRUE  Stub; table not created.
+*/
+static ULONG __cdecl Gre2SdlCreateLogColorTable(ULONG hdc, ULONG lFormat,
+                                                ULONG lOptions, ULONG lStart,
+                                                ULONG lCount, ULONG plArray,
+                                                ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlCreateLogColorTable(fn=0x%lx, hdc=%lu, lStart=%ld, lCount=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lStart, (long)lCount);
+    (void)lFormat; (void)lOptions; (void)plArray; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreDeviceCreateBitmap stub (Gre32Entry7).
+ @param [in] hdc       Device context handle.
+ @param [in] pBmih     Pointer to BITMAPINFOHEADER2.
+ @param [in] cOptions  Creation options.
+ @param [in] pBits     Pointer to bitmap data.
+ @param [in] pBmi      Pointer to BITMAPINFO2.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceCreateBitmap.
+ @return NULL.
+ @retval 0  Stub; no bitmap created (documented error return).
+*/
+static ULONG __cdecl Gre2SdlDeviceCreateBitmap(ULONG hdc, ULONG pBmih,
+                                               ULONG cOptions, ULONG pBits,
+                                               ULONG pBmi, ULONG pInstance,
+                                               ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceCreateBitmap(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pBmih; (void)cOptions; (void)pBits; (void)pBmi;
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "NULL (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreDeviceDeleteBitmap stub (Gre32Entry6).
+ @param [in] hdc       Device context handle.
+ @param [in] hbm       Bitmap handle.
+ @param [in] pDelete   Pointer to DELETERETURN.
+ @param [in] cOptions  Options.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceDeleteBitmap.
+ @return TRUE.
+ @retval TRUE  Stub; nothing deleted.
+*/
+static ULONG __cdecl Gre2SdlDeviceDeleteBitmap(ULONG hdc, ULONG hbm,
+                                               ULONG pDelete, ULONG cOptions,
+                                               ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceDeleteBitmap(fn=0x%lx, hdc=%lu, hbm=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)hbm);
+    (void)pDelete; (void)cOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreDeviceQueryFontAttributes stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lCode     Font code.
+ @param [in] pMetrics  Pointer to FONTMETRICS.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceQueryFontAttributes.
+ @return TRUE.
+ @retval TRUE  Stub; metrics left untouched.
+*/
+static ULONG __cdecl Gre2SdlDeviceQueryFontAttributes(ULONG hdc, ULONG lCode,
+                                                      ULONG pMetrics,
+                                                      ULONG pInstance,
+                                                      ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceQueryFontAttributes(fn=0x%lx, hdc=%lu, lCode=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCode);
+    (void)pMetrics; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreDeviceQueryFonts stub (Gre32Entry8).
+ @param [in] hdc       Device context handle.
+ @param [in] lOptions  Query options.
+ @param [in] pszFace   Pointer to the face name string.
+ @param [in] pMetrics  Pointer to FONTMETRICS array.
+ @param [in] lCount    Capacity of the array.
+ @param [in] plCount   Pointer to the returned count.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceQueryFonts.
+ @return 0.
+ @retval 0  Stub; zero fonts reported.
+*/
+static ULONG __cdecl Gre2SdlDeviceQueryFonts(ULONG hdc, ULONG lOptions,
+                                             ULONG pszFace, ULONG pMetrics,
+                                             ULONG lCount, ULONG plCount,
+                                             ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceQueryFonts(fn=0x%lx, hdc=%lu, lCount=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCount);
+    (void)lOptions; (void)pszFace; (void)pMetrics; (void)plCount;
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreDeviceSelectBitmap stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] hbm       Bitmap handle to select.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceSelectBitmap.
+ @return 0.
+ @retval 0  Stub; no previous bitmap (documented error return).
+*/
+static ULONG __cdecl Gre2SdlDeviceSelectBitmap(ULONG hdc, ULONG hbm,
+                                               ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceSelectBitmap(fn=0x%lx, hdc=%lu, hbm=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)hbm);
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreDeviceSetGlobalAttribute stub (Gre32Entry6).
+ @param [in] hdc       Device context handle.
+ @param [in] ulParam1  First attribute parameter (undocumented in pmddim.h).
+ @param [in] ulParam2  Second attribute parameter (undocumented in pmddim.h).
+ @param [in] ulParam3  Third attribute parameter (undocumented in pmddim.h).
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceSetGlobalAttribute.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; attribute not applied.
+*/
+static ULONG __cdecl Gre2SdlDeviceSetGlobalAttribute(ULONG hdc, ULONG ulParam1,
+                                                     ULONG ulParam2,
+                                                     ULONG ulParam3,
+                                                     ULONG pInstance,
+                                                     ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceSetGlobalAttribute(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)ulParam1; (void)ulParam2; (void)ulParam3; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreDrawBits stub (Gre32Entry9).
+ @param [in] hdc       Device context handle.
+ @param [in] pBits     Pointer to source bitmap data.
+ @param [in] pBmi      Pointer to BITMAPINFO2.
+ @param [in] lSrcX     Source X coordinate.
+ @param [in] pptl      Pointer to a POINTL.
+ @param [in] lDestX    Destination X coordinate.
+ @param [in] lDestY    Destination Y coordinate.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDrawBits.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; nothing drawn.
+*/
+static ULONG __cdecl Gre2SdlDrawBits(ULONG hdc, ULONG pBits, ULONG pBmi,
+                                     ULONG lSrcX, ULONG pptl, ULONG lDestX,
+                                     ULONG lDestY, ULONG pInstance,
+                                     ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDrawBits(fn=0x%lx, hdc=%lu, lDestX=%ld, lDestY=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lDestX, (long)lDestY);
+    (void)pBits; (void)pBmi; (void)lSrcX; (void)pptl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreDrawBorder stub (Gre32Entry9).
+ @param [in] hdc       Device context handle.
+ @param [in] prcl      Pointer to a RECTL.
+ @param [in] lThick    Border thickness.
+ @param [in] lType     Border type.
+ @param [in] clr       Foreground colour.
+ @param [in] clrBk     Background colour.
+ @param [in] cOptions  Options.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDrawBorder.
+ @return TRUE.
+ @retval TRUE  Stub; no border drawn.
+*/
+static ULONG __cdecl Gre2SdlDrawBorder(ULONG hdc, ULONG prcl, ULONG lThick,
+                                       ULONG lType, ULONG clr, ULONG clrBk,
+                                       ULONG cOptions, ULONG pInstance,
+                                       ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDrawBorder(fn=0x%lx, hdc=%lu, lThick=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lThick);
+    (void)prcl; (void)lType; (void)clr; (void)clrBk; (void)cOptions;
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreErasePS stub (Gre32Entry3).
+ @param [in] hdc       Device context handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreErasePS.
+ @return TRUE.
+ @retval TRUE  Stub; surface not erased.
+*/
+static ULONG __cdecl Gre2SdlErasePS(ULONG hdc, ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlErasePS(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreGetBitmapBits stub (Gre32Entry8).
+ @param [in] hdc       Device context handle.
+ @param [in] hbm       Bitmap handle.
+ @param [in] lSrcX     Source X coordinate.
+ @param [in] lSrcY     Source Y coordinate.
+ @param [in] pBits     Pointer to the output buffer.
+ @param [in] pBmi      Pointer to BITMAPINFO2.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreGetBitmapBits.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; buffer left untouched.
+*/
+static ULONG __cdecl Gre2SdlGetBitmapBits(ULONG hdc, ULONG hbm, ULONG lSrcX,
+                                          ULONG lSrcY, ULONG pBits, ULONG pBmi,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlGetBitmapBits(fn=0x%lx, hdc=%lu, hbm=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)hbm);
+    (void)lSrcX; (void)lSrcY; (void)pBits; (void)pBmi; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreGetBoundsData stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] ulMode    Bounds mode (undocumented in pmddim.h).
+ @param [in] prcl      Pointer to a RECTL receiving the bounds.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreGetBoundsData.
+ @return TRUE.
+ @retval TRUE  Stub; rectangle left untouched.
+*/
+static ULONG __cdecl Gre2SdlGetBoundsData(ULONG hdc, ULONG ulMode, ULONG prcl,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlGetBoundsData(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)ulMode; (void)prcl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreGetCodePage stub (Gre32Entry3).
+ @param [in] hdc       Device context handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreGetCodePage.
+ @return 0.
+ @retval 0  Stub; no code page reported.
+*/
+static ULONG __cdecl Gre2SdlGetCodePage(ULONG hdc, ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlGetCodePage(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreGetDCOrigin stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] pptl      Pointer to a POINTL receiving the origin.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreGetDCOrigin.
+ @return TRUE.
+ @retval TRUE  Stub; origin left untouched.
+*/
+static ULONG __cdecl Gre2SdlGetDCOrigin(ULONG hdc, ULONG pptl,
+                                        ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlGetDCOrigin(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pptl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreGetLineOrigin stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] pptl      Pointer to a POINTL receiving the line origin.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreGetLineOrigin.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; origin left untouched.
+*/
+static ULONG __cdecl Gre2SdlGetLineOrigin(ULONG hdc, ULONG pptl,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlGetLineOrigin(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pptl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreGetPairKerningTable stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lCode     Font code.
+ @param [in] pKerning  Pointer to KERNINGPAIRS.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreGetPairKerningTable.
+ @return 0.
+ @retval 0  Stub; no kerning pairs reported.
+*/
+static ULONG __cdecl Gre2SdlGetPairKerningTable(ULONG hdc, ULONG lCode,
+                                                ULONG pKerning,
+                                                ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlGetPairKerningTable(fn=0x%lx, hdc=%lu, lCode=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCode);
+    (void)pKerning; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreImageData stub (Gre32Entry6).
+ @param [in] hdc       Device context handle.
+ @param [in] pData     Pointer to the image data string.
+ @param [in] cBits     Number of bits in the row.
+ @param [in] offRow    Row offset from the current y-position.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreImageData.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; no row drawn.
+*/
+static ULONG __cdecl Gre2SdlImageData(ULONG hdc, ULONG pData, ULONG cBits,
+                                      ULONG offRow, ULONG pInstance,
+                                      ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlImageData(fn=0x%lx, hdc=%lu, cBits=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)cBits);
+    (void)pData; (void)offRow; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreLockDevice stub (Gre32Entry3).
+ @param [in] hdc       Device context handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreLockDevice.
+ @return TRUE.
+ @retval TRUE  Stub; device not locked.
+*/
+static ULONG __cdecl Gre2SdlLockDevice(ULONG hdc, ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlLockDevice(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreNotifyTransformChange stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lOptions  Notification options.
+ @param [in] pData     Pointer to NOTIFYTRANSFORMDATA.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreNotifyTransformChange.
+ @return TRUE.
+ @retval TRUE  Stub; transform not cached.
+*/
+static ULONG __cdecl Gre2SdlNotifyTransformChange(ULONG hdc, ULONG lOptions,
+                                                  ULONG pData, ULONG pInstance,
+                                                  ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlNotifyTransformChange(fn=0x%lx, hdc=%lu, lOptions=0x%lx)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)lOptions);
+    (void)pData; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreDisjointLines stub (Gre32Entry5).
+ @param [in] hdc        Device context handle.
+ @param [in] paptlPoint Pointer to a POINTL array of line end points.
+ @param [in] cPoints    Number of (X,Y) pairs.
+ @param [in] pInstance  Per-DC instance data.
+ @param [in] fnCode     NGreDisjointLines.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; no lines drawn.
+*/
+static ULONG __cdecl Gre2SdlDisjointLines(ULONG hdc, ULONG paptlPoint,
+                                          ULONG cPoints, ULONG pInstance,
+                                          ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDisjointLines(fn=0x%lx, hdc=%lu, cPoints=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)cPoints);
+    (void)paptlPoint; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreDrawLinesInPath stub (Gre32Entry6).
+ @param [in] hdc       Device context handle.
+ @param [in] pPath     Pointer to a PATH structure.
+ @param [in] pCurve    Pointer to a CURVE structure.
+ @param [in] cLines    Number of lines to draw.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDrawLinesInPath.
+ @return TRUE.
+ @retval TRUE  Stub; no path lines drawn.
+*/
+static ULONG __cdecl Gre2SdlDrawLinesInPath(ULONG hdc, ULONG pPath, ULONG pCurve,
+                                            ULONG cLines, ULONG pInstance,
+                                            ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDrawLinesInPath(fn=0x%lx, hdc=%lu, cLines=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)cLines);
+    (void)pPath; (void)pCurve; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGrePolyShortLine stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] psl       Pointer to the first SHORTLINE in the list.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGrePolyShortLine.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; no short lines drawn.
+*/
+static ULONG __cdecl Gre2SdlPolyShortLine(ULONG hdc, ULONG psl,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlPolyShortLine(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)psl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGrePolyScanline stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] pScan     Pointer to a SCANDATA structure.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGrePolyScanline.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; no scanlines drawn.
+*/
+static ULONG __cdecl Gre2SdlPolyScanline(ULONG hdc, ULONG pScan,
+                                         ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlPolyScanline(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pScan; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreQueryCharPositions stub (Gre32Entry9).
+ @param [in] hdc       Device context handle.
+ @param [in] pptlStart Pointer to the starting position.
+ @param [in] lOptions  Option flags.
+ @param [in] cChars    Number of bytes in the string.
+ @param [in] pchString Pointer to the character string.
+ @param [in] pAdx      Pointer to the increment array.
+ @param [in] paptXY    Pointer to the output position array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryCharPositions.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; positions not filled.
+*/
+static ULONG __cdecl Gre2SdlQueryCharPositions(ULONG hdc, ULONG pptlStart,
+                                               ULONG lOptions, ULONG cChars,
+                                               ULONG pchString, ULONG pAdx,
+                                               ULONG paptXY, ULONG pInstance,
+                                               ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryCharPositions(fn=0x%lx, hdc=%lu, cChars=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)cChars);
+    (void)pptlStart; (void)lOptions; (void)pchString; (void)pAdx; (void)paptXY;
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreQueryColorData stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lStart    Start index.
+ @param [in] plData    Pointer to the output data array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryColorData.
+ @return TRUE.
+ @retval TRUE  Stub; array left untouched.
+*/
+static ULONG __cdecl Gre2SdlQueryColorData(ULONG hdc, ULONG lStart, ULONG plData,
+                                           ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryColorData(fn=0x%lx, hdc=%lu, lStart=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lStart);
+    (void)plData; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreQueryColorIndex stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lOptions  Query options.
+ @param [in] clr       Colour to look up.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryColorIndex.
+ @return 0.
+ @retval 0  Stub; index 0 reported.
+*/
+static ULONG __cdecl Gre2SdlQueryColorIndex(ULONG hdc, ULONG lOptions, ULONG clr,
+                                            ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryColorIndex(fn=0x%lx, hdc=%lu, clr=0x%lx)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)clr);
+    (void)lOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreQueryDeviceBitmaps stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] pFormat   Pointer to a BITMAPFORMAT structure.
+ @param [in] lCount    Capacity of the format array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryDeviceBitmaps.
+ @return TRUE.
+ @retval TRUE  Stub; formats left untouched.
+*/
+static ULONG __cdecl Gre2SdlQueryDeviceBitmaps(ULONG hdc, ULONG pFormat,
+                                               ULONG lCount, ULONG pInstance,
+                                               ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryDeviceBitmaps(fn=0x%lx, hdc=%lu, lCount=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCount);
+    (void)pFormat; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreQueryDevResource2 stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lType     Resource type.
+ @param [in] lIndex    Resource index.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryDevResource2.
+ @return NULL.
+ @retval 0  Stub; no resource (documented error return).
+*/
+static ULONG __cdecl Gre2SdlQueryDevResource2(ULONG hdc, ULONG lType,
+                                              ULONG lIndex, ULONG pInstance,
+                                              ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryDevResource2(fn=0x%lx, hdc=%lu, lType=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)lType);
+    (void)lIndex; (void)pInstance;
+    F_DbgCtxExitf(ctx, "NULL (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreQueryLogColorTable stub (Gre32Entry7).
+ @param [in] hdc       Device context handle.
+ @param [in] lStart    Start index.
+ @param [in] lCount    Number of entries.
+ @param [in] lOptions  Query options.
+ @param [in] plArray   Pointer to the output array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryLogColorTable.
+ @return 0.
+ @retval 0  Stub; zero entries reported.
+*/
+static ULONG __cdecl Gre2SdlQueryLogColorTable(ULONG hdc, ULONG lStart,
+                                               ULONG lCount, ULONG lOptions,
+                                               ULONG plArray, ULONG pInstance,
+                                               ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryLogColorTable(fn=0x%lx, hdc=%lu, lCount=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCount);
+    (void)lStart; (void)lOptions; (void)plArray; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreQueryNearestColor stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lOptions  Query options.
+ @param [in] clr       Colour to match.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryNearestColor.
+ @return The input colour unchanged.
+ @retval clr  Stub; nearest colour assumed identical to the request.
+*/
+static ULONG __cdecl Gre2SdlQueryNearestColor(ULONG hdc, ULONG lOptions,
+                                              ULONG clr, ULONG pInstance,
+                                              ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryNearestColor(fn=0x%lx, hdc=%lu, clr=0x%lx)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)clr);
+    (void)hdc; (void)lOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0x%lx (stub, passthrough)", (unsigned long)clr);
+    return clr;
+}
+
+/*!
+ @brief NGreQueryRealColors stub (Gre32Entry7).
+ @param [in] hdc       Device context handle.
+ @param [in] lStart    Start index.
+ @param [in] lCount    Number of entries.
+ @param [in] lOptions  Query options.
+ @param [in] plArray   Pointer to the output array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryRealColors.
+ @return 0.
+ @retval 0  Stub; zero entries reported.
+*/
+static ULONG __cdecl Gre2SdlQueryRealColors(ULONG hdc, ULONG lStart,
+                                            ULONG lCount, ULONG lOptions,
+                                            ULONG plArray, ULONG pInstance,
+                                            ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryRealColors(fn=0x%lx, hdc=%lu, lCount=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCount);
+    (void)lStart; (void)lOptions; (void)plArray; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreQueryRGBColor stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] lOptions  Query options.
+ @param [in] clr       Colour index to translate.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryRGBColor.
+ @return The input value unchanged.
+ @retval clr  Stub; index treated as an RGB value.
+*/
+static ULONG __cdecl Gre2SdlQueryRGBColor(ULONG hdc, ULONG lOptions, ULONG clr,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryRGBColor(fn=0x%lx, hdc=%lu, clr=0x%lx)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)clr);
+    (void)hdc; (void)lOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0x%lx (stub, passthrough)", (unsigned long)clr);
+    return clr;
+}
+
+/*!
+ @brief NGreQueryTextBox stub (Gre32Entry7).
+ @param [in] hdc       Device context handle.
+ @param [in] lCount    Number of characters.
+ @param [in] pch       Pointer to the character string.
+ @param [in] lOptions  Query options.
+ @param [in] pptl      Pointer to the output POINTL array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryTextBox.
+ @return TRUE.
+ @retval TRUE  Stub; box left untouched.
+*/
+static ULONG __cdecl Gre2SdlQueryTextBox(ULONG hdc, ULONG lCount, ULONG pch,
+                                         ULONG lOptions, ULONG pptl,
+                                         ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryTextBox(fn=0x%lx, hdc=%lu, lCount=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lCount);
+    (void)pch; (void)lOptions; (void)pptl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreQueryWidthTable stub (Gre32Entry6).
+ @param [in] hdc       Device context handle.
+ @param [in] lStart    Start index.
+ @param [in] cEntries  Number of entries.
+ @param [in] plWidths  Pointer to the output width array.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreQueryWidthTable.
+ @return TRUE.
+ @retval TRUE  Stub; widths left untouched.
+*/
+static ULONG __cdecl Gre2SdlQueryWidthTable(ULONG hdc, ULONG lStart,
+                                            ULONG cEntries, ULONG plWidths,
+                                            ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlQueryWidthTable(fn=0x%lx, hdc=%lu, cEntries=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)cEntries);
+    (void)lStart; (void)plWidths; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreRealizeColorTable stub (Gre32Entry3).
+ @param [in] hdc       Device context handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreRealizeColorTable.
+ @return TRUE.
+ @retval TRUE  Stub; table not realized.
+*/
+static ULONG __cdecl Gre2SdlRealizeColorTable(ULONG hdc, ULONG pInstance,
+                                              ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlRealizeColorTable(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreRealizeFont stub (Gre32Entry6).
+ @param [in] hdc       Device context handle.
+ @param [in] lOptions  Realization options.
+ @param [in] pAttrs    Pointer to FATTRS.
+ @param [in] pFont     Pointer to FOCAFONT.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreRealizeFont.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; font not realized.
+*/
+static ULONG __cdecl Gre2SdlRealizeFont(ULONG hdc, ULONG lOptions, ULONG pAttrs,
+                                        ULONG pFont, ULONG pInstance,
+                                        ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlRealizeFont(fn=0x%lx, hdc=%lu, lOptions=0x%lx)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)lOptions);
+    (void)pAttrs; (void)pFont; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreResetBounds stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] lMode     Reset mode.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreResetBounds.
+ @return TRUE.
+ @retval TRUE  Stub; bounds not reset.
+*/
+static ULONG __cdecl Gre2SdlResetBounds(ULONG hdc, ULONG lMode,
+                                        ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlResetBounds(fn=0x%lx, hdc=%lu, lMode=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)lMode);
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreSetBitmapBits stub (Gre32Entry8).
+ @param [in] hdc       Device context handle.
+ @param [in] hbm       Bitmap handle.
+ @param [in] lSrcX     Source X coordinate.
+ @param [in] lSrcY     Source Y coordinate.
+ @param [in] pBits     Pointer to the input data.
+ @param [in] pBmi      Pointer to BITMAPINFO2.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreSetBitmapBits.
+ @return GPI_OK.
+ @retval GPI_OK  Stub; bits not stored.
+*/
+static ULONG __cdecl Gre2SdlSetBitmapBits(ULONG hdc, ULONG hbm, ULONG lSrcX,
+                                          ULONG lSrcY, ULONG pBits, ULONG pBmi,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlSetBitmapBits(fn=0x%lx, hdc=%lu, hbm=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)hbm);
+    (void)lSrcX; (void)lSrcY; (void)pBits; (void)pBmi; (void)pInstance;
+    F_DbgCtxExitf(ctx, "GPI_OK (stub)");
+    return (ULONG)GPI_OK;
+}
+
+/*!
+ @brief NGreSetCodePage stub (Gre32Entry4).
+ @param [in] hdc       Device context handle.
+ @param [in] lCodePage Code page to select.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreSetCodePage.
+ @return TRUE.
+ @retval TRUE  Stub; code page not stored.
+*/
+static ULONG __cdecl Gre2SdlSetCodePage(ULONG hdc, ULONG lCodePage,
+                                        ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlSetCodePage(fn=0x%lx, hdc=%lu, lCodePage=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)lCodePage);
+    (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreSetLineOrigin stub (Gre32Entry5).
+ @param [in] hdc       Device context handle.
+ @param [in] pptl      Pointer to a POINTL holding the line origin.
+ @param [in] lStyle    Line style.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreSetLineOrigin.
+ @return TRUE.
+ @retval TRUE  Stub; origin not stored.
+*/
+static ULONG __cdecl Gre2SdlSetLineOrigin(ULONG hdc, ULONG pptl, ULONG lStyle,
+                                          ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlSetLineOrigin(fn=0x%lx, hdc=%lu, lStyle=%ld)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (long)lStyle);
+    (void)pptl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreUnlockDevice stub (Gre32Entry3).
+ @param [in] hdc       Device context handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreUnlockDevice.
+ @return TRUE.
+ @retval TRUE  Stub; device not unlocked.
+*/
+static ULONG __cdecl Gre2SdlUnlockDevice(ULONG hdc, ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlUnlockDevice(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreUnrealizeColorTable stub (Gre32Entry3).
+ @param [in] hdc       Device context handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreUnrealizeColorTable.
+ @return TRUE.
+ @retval TRUE  Stub; table not unrealized.
+*/
+static ULONG __cdecl Gre2SdlUnrealizeColorTable(ULONG hdc, ULONG pInstance,
+                                                ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlUnrealizeColorTable(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreSaveScreenBits stub (Gre32Entry4). Display-mandatory.
+ @param [in] hdc       Device context handle.
+ @param [in] prcl      Pointer to a RECTL to save.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreSaveScreenBits.
+ @return 0.
+ @retval 0  Stub; no saved-bits handle (documented error return).
+*/
+static ULONG __cdecl Gre2SdlSaveScreenBits(ULONG hdc, ULONG prcl,
+                                           ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlSaveScreenBits(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)prcl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "0 (stub)");
+    return (ULONG)0;
+}
+
+/*!
+ @brief NGreRestoreScreenBits stub (Gre32Entry6). Display-mandatory.
+ @param [in] hdc       Device context handle.
+ @param [in] hsbBits   Handle returned by GreSaveScreenBits.
+ @param [in] prcl      Pointer to a RECTL to restore.
+ @param [in] lOptions  Restore options.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreRestoreScreenBits.
+ @return TRUE.
+ @retval TRUE  Stub; nothing restored.
+*/
+static ULONG __cdecl Gre2SdlRestoreScreenBits(ULONG hdc, ULONG hsbBits,
+                                              ULONG prcl, ULONG lOptions,
+                                              ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlRestoreScreenBits(fn=0x%lx, hdc=%lu, hsbBits=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)hsbBits);
+    (void)prcl; (void)lOptions; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreDeviceSetCursor stub (Gre32Entry5). Display-mandatory.
+ @param [in] hdc       Device context handle.
+ @param [in] pptl      Pointer to a POINTL holding the hot spot.
+ @param [in] hbm       Cursor bitmap handle.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreDeviceSetCursor.
+ @return TRUE.
+ @retval TRUE  Stub; cursor not set.
+*/
+static ULONG __cdecl Gre2SdlDeviceSetCursor(ULONG hdc, ULONG pptl, ULONG hbm,
+                                            ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlDeviceSetCursor(fn=0x%lx, hdc=%lu, hbm=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc,
+                             (unsigned long)hbm);
+    (void)pptl; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/*!
+ @brief NGreSetColorCursor stub (Gre32Entry4). Display-mandatory.
+ @param [in] hdc       Device context handle.
+ @param [in] pInfo     Pointer to a POINTERINFO structure.
+ @param [in] pInstance Per-DC instance data.
+ @param [in] fnCode    NGreSetColorCursor.
+ @return TRUE.
+ @retval TRUE  Stub; colour cursor not set.
+*/
+static ULONG __cdecl Gre2SdlSetColorCursor(ULONG hdc, ULONG pInfo,
+                                           ULONG pInstance, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE2SDL] Gre2SdlSetColorCursor(fn=0x%lx, hdc=%lu)",
+                             (unsigned long)fnCode, (unsigned long)hdc);
+    (void)hdc; (void)pInfo; (void)pInstance;
+    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    return (ULONG)TRUE;
+}
+
+/* ======================================================================== */
 /*  OS2_PM_DRV_ENABLE                                                     */
 /* ======================================================================== */
 
@@ -955,6 +2079,59 @@ extern "C" ULONG EXPENTRY OS2_PM_DRV_ENABLE(ULONG ulSubFunc,
         HOOK(NGreQueryDeviceCaps,      Gre2SdlQueryDeviceCaps);
         HOOK(NGreSetPel,               Gre2SdlSetPel);
         HOOK(NGreGetPel,               Gre2SdlGetPel);
+
+        /* Mandatory stubs: one function per slot, returns GPI_OK. */
+        HOOK(NGreAccumulateBounds,          Gre2SdlAccumulateBounds);
+        HOOK(NGreBitblt,                    Gre2SdlBitblt);
+        HOOK(NGreCharStr,                   Gre2SdlCharStr);
+        HOOK(NGreCreateLogColorTable,       Gre2SdlCreateLogColorTable);
+        HOOK(NGreDeviceCreateBitmap,        Gre2SdlDeviceCreateBitmap);
+        HOOK(NGreDeviceDeleteBitmap,        Gre2SdlDeviceDeleteBitmap);
+        HOOK(NGreDeviceQueryFontAttributes, Gre2SdlDeviceQueryFontAttributes);
+        HOOK(NGreDeviceQueryFonts,          Gre2SdlDeviceQueryFonts);
+        HOOK(NGreDeviceSelectBitmap,        Gre2SdlDeviceSelectBitmap);
+        HOOK(NGreDeviceSetGlobalAttribute,  Gre2SdlDeviceSetGlobalAttribute);
+        HOOK(NGreDrawBits,                  Gre2SdlDrawBits);
+        HOOK(NGreDrawBorder,                Gre2SdlDrawBorder);
+        HOOK(NGreErasePS,                   Gre2SdlErasePS);
+        HOOK(NGreGetBitmapBits,             Gre2SdlGetBitmapBits);
+        HOOK(NGreGetBoundsData,             Gre2SdlGetBoundsData);
+        HOOK(NGreGetCodePage,               Gre2SdlGetCodePage);
+        HOOK(NGreGetDCOrigin,               Gre2SdlGetDCOrigin);
+        HOOK(NGreGetLineOrigin,             Gre2SdlGetLineOrigin);
+        HOOK(NGreGetPairKerningTable,       Gre2SdlGetPairKerningTable);
+        HOOK(NGreImageData,                 Gre2SdlImageData);
+        HOOK(NGreLockDevice,                Gre2SdlLockDevice);
+        HOOK(NGreNotifyTransformChange,     Gre2SdlNotifyTransformChange);
+        HOOK(NGreDisjointLines,             Gre2SdlDisjointLines);
+        HOOK(NGreDrawLinesInPath,           Gre2SdlDrawLinesInPath);
+        HOOK(NGrePolyShortLine,             Gre2SdlPolyShortLine);
+        HOOK(NGrePolyScanline,              Gre2SdlPolyScanline);
+        HOOK(NGreQueryCharPositions,        Gre2SdlQueryCharPositions);
+        HOOK(NGreQueryColorData,            Gre2SdlQueryColorData);
+        HOOK(NGreQueryColorIndex,           Gre2SdlQueryColorIndex);
+        HOOK(NGreQueryDeviceBitmaps,        Gre2SdlQueryDeviceBitmaps);
+        HOOK(NGreQueryDevResource2,         Gre2SdlQueryDevResource2);
+        HOOK(NGreQueryLogColorTable,        Gre2SdlQueryLogColorTable);
+        HOOK(NGreQueryNearestColor,         Gre2SdlQueryNearestColor);
+        HOOK(NGreQueryRealColors,           Gre2SdlQueryRealColors);
+        HOOK(NGreQueryRGBColor,             Gre2SdlQueryRGBColor);
+        HOOK(NGreQueryTextBox,              Gre2SdlQueryTextBox);
+        HOOK(NGreQueryWidthTable,           Gre2SdlQueryWidthTable);
+        HOOK(NGreRealizeColorTable,         Gre2SdlRealizeColorTable);
+        HOOK(NGreRealizeFont,               Gre2SdlRealizeFont);
+        HOOK(NGreResetBounds,               Gre2SdlResetBounds);
+        HOOK(NGreSetBitmapBits,             Gre2SdlSetBitmapBits);
+        HOOK(NGreSetCodePage,               Gre2SdlSetCodePage);
+        HOOK(NGreSetLineOrigin,             Gre2SdlSetLineOrigin);
+        HOOK(NGreUnlockDevice,              Gre2SdlUnlockDevice);
+        HOOK(NGreUnrealizeColorTable,       Gre2SdlUnrealizeColorTable);
+        /* Display-mandatory stubs */
+        HOOK(NGreSaveScreenBits,            Gre2SdlSaveScreenBits);
+        HOOK(NGreRestoreScreenBits,         Gre2SdlRestoreScreenBits);
+        HOOK(NGreDeviceSetCursor,           Gre2SdlDeviceSetCursor);
+        HOOK(NGreSetColorCursor,            Gre2SdlSetColorCursor);
+
 #undef HOOK
 
         /* FLReturnsLst::Flags is PUSHORT. Only bits 0 and 2 belong to
