@@ -2,7 +2,7 @@
 #
 #  Viking
 
-DIRS = mini old
+DIRS = mini
 
 !include $(%ROOT)tools/mk/build.mk
 

@@ -15,7 +15,6 @@
 #define F_DEBUG_H
 
 #include "F_config.h"
-//#include "F_platform.h"
 
 /*! @brief Size of the formatted-message buffer. */
 #define F_DBG_BUFSIZE       512
@@ -153,7 +152,7 @@ void APIENTRY F_DbgSetShuttingDown(int flag);
  * @param [in] ...  Arguments for the format string.
  */
 #define F_DbgEnterContext(fmt, ...) \
-    int _fpm_ctx = F_DbgCtxEnterf(F_DBG_SEC_PMCLIENT, F_DBG_LVL_VERBOSE, \
+    int _fpm_ctx = F_DbgCtxEnterf(DBG_SECTION, F_DBG_LVL_VERBOSE, \
                                   DBG_TAG ": %s(" fmt ")", \
                                   __FUNCTION__, ##__VA_ARGS__)
 

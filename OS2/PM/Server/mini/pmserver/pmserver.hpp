@@ -4,8 +4,8 @@
 #define INCL_WINERRORS
 #include "F_platform.h"
 #include "F_cmd.h"
-#include "F_debug.h"
 #include "Fs_config.hpp"
+#include "F_debug.h"
 #include "Fs_queue.hpp"
 #include "Fs_hab.hpp"
 #include "Fs_connection.hpp"
@@ -17,5 +17,16 @@
 #include "gpi_ps.h"          /* pulls in goca_parser.hpp + F_goca.h */
 #include "goca_emit.h"       /* GocaEmit* order emitters */
 
-//#define INCL_GREALL
-//#include "pmddi.h"
+
+/*!
+ * @def DBG_TAG
+ * @brief Debug subsystem tag used by F_DbgPrint in this module.
+ */
+#define DBG_TAG     "PMSERVER"
+
+/*!
+ * @def DBG_SECTION
+ * @brief Debug subsystem tag used by F_DbgPrint in this module.
+ */
+#define DBG_SECTION F_DBG_SEC_PMSERVER
+

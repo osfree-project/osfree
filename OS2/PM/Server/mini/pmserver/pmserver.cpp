@@ -17,12 +17,6 @@
 #include <signal.h>
 #include "pmserver.hpp"
 
-/*!
- * @def DBG_TAG
- * @brief Debug subsystem tag used by F_DbgPrint in this module.
- */
-#define DBG_TAG PMSERVER
-
 /*! @brief Server-specific debug configuration.
  *
  * The defaults below are used only if the corresponding keys are not
@@ -80,22 +74,24 @@ static HMTX g_hmtx = 0;
  */
 static void CleanupServer(void)
 {
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO, "CleanupServer");
     F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO, "PMSERVER: cleaning up");
     if (g_hmtx != 0) {
         DosCloseMutexSem(g_hmtx);
         g_hmtx = 0;
     }
+    F_DbgCtxExitf(ctx, "done");
 }
 
 /*!
- * @brief SIGINT/SIGTERM handler: cleanup and exit(1).
+ * @brief SIGINT/SIGTERM/etc handler: cleanup and exit(1).
  * @param [in] sig  Signal number (unused).
  */
 static void SignalHandler(int sig)
 {
     (void)sig;
     CleanupServer();
-    exit(1);
+    exit(EXIT_FAILURE);
 }
 
 /*!
@@ -107,7 +103,11 @@ static void SignalHandler(int sig)
  */
 static void PMCAPIENTRY pm_handler(void *recvobj, int ncmd, int data, int threadNum)
 {
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_PMSERVER, F_DBG_LVL_VERBOSE,
+                             "pm_handler(ncmd=%d, data=%d, thread=%d)",
+                             ncmd, data, threadNum);
     if (g_pServer) g_pServer->HandleCommand(recvobj, ncmd, data, threadNum);
+    F_DbgCtxExitf(ctx, "done");
 }
 
 /*!
@@ -116,7 +116,58 @@ static void PMCAPIENTRY pm_handler(void *recvobj, int ncmd, int data, int thread
  */
 static void PMCAPIENTRY pm_disconnect(void *recvobj)
 {
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_PMSERVER, F_DBG_LVL_VERBOSE,
+                             "pm_disconnect(recvobj=%p)", recvobj);
     if (g_pServer) g_pServer->HandleDisconnect(recvobj);
+    F_DbgCtxExitf(ctx, "done");
+}
+
+int SetupSignals(void)
+{
+    if (SIG_ERR == signal(SIGINT, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGINT");
+        return EXIT_FAILURE;
+    }
+    if (SIG_ERR == signal(SIGTERM, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGTERM");
+        return EXIT_FAILURE;
+    }
+    if (SIG_ERR == signal(SIGABRT, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGABRT");
+        return EXIT_FAILURE;
+    }
+    if (SIG_ERR == signal(SIGBREAK, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGBREAK");
+        return EXIT_FAILURE;
+    }
+    if (SIG_ERR == signal(SIGFPE, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGFPE");
+        return EXIT_FAILURE;
+    }
+    if (SIG_ERR == signal(SIGSEGV, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGSEGV");
+        return EXIT_FAILURE;
+    }
+    if (SIG_ERR == signal(SIGILL, SignalHandler))
+    {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": Could not set SIGILL");
+        return EXIT_FAILURE;
+    }
+
+    return NO_ERROR;
 }
 
 /*!
@@ -130,15 +181,15 @@ static void PMCAPIENTRY pm_disconnect(void *recvobj)
  *      Any file the DllMain default might have opened is closed here;
  *      freepm.log never appears for this process.
  *   3. Create the presence mutex.
- *   4. Load PMTCP and resolve ordinals 8/11/9.
+ *   4. Load transport dll and resolve ordinals 8/11/9.
  *   5. Construct Fs_Server (ctor picks up FPMs_config).
  *   6. Start monitor, enter PMTCP accept loop.
  *
  * @param [in] argc  Argument count (unused).
  * @param [in] argv  Argument vector (unused).
- * @return 0 if pStartSrv returned 0, 1 otherwise.
- * @retval 0  Accept loop exited cleanly.
- * @retval 1  Init or accept loop failed.
+ * @return Error code.
+ * @retval NO_ERROR      Accept loop exited cleanly.
+ * @retval EXIT_FAILURE  Init or accept loop failed.
  */
 int main(int argc, char *argv[])
 {
@@ -148,7 +199,6 @@ int main(int argc, char *argv[])
     PMC_START_SRV pStartSrv = 0;
     char    szFail[256];
 
-    (void)argc;
     (void)argv;
 
     /* 1. Config first, before any F_DbgPrint. */
@@ -157,33 +207,44 @@ int main(int argc, char *argv[])
     /* 2. Debug init with levels from the config. */
     F_DbgInit(&F_DBG_SERVER_CFG, FPMs_config.debugOptions);
 
-    F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO, "PMSERVER: starting");
+    /* 3. Enter to PMSERVER debug context */
+    F_DbgEnterContext("arg=%d", argc);
 
+    /* 4. Create semaphore */
     rc = DosCreateMutexSem((PSZ)FREEPM_MUTEX_NAME, &g_hmtx, 0, FALSE);
-    if (rc != 0) {
+    if (rc != NO_ERROR) {
         F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                   "PMSERVER: failed to create mutex '%s', rc=%u",
+                   DBG_TAG ": failed to create mutex '%s', rc=%u",
                    FREEPM_MUTEX_NAME, rc);
-        system("pause");
-        return 1;
+        F_DbgExitContext("failed mutex creation, rc=%u", rc);
+        return EXIT_FAILURE;
     }
 
+    /* 5. Setup signals handler */
     atexit(CleanupServer);
-    signal(SIGINT, SignalHandler);
-    signal(SIGTERM, SignalHandler);
+    rc = SetupSignals();
+    if (rc != NO_ERROR) 
+    {
+        F_DbgExitContext("failed signal setup, rc=%u", rc);
+        return EXIT_FAILURE;
+    }
 
+    /* 6. Load transport */
+    // @todo Add here PM_COMM_BACKEND, and config support as in PMCLIENT.DLL
     rc = DosLoadModule(szFail, sizeof(szFail), (PSZ)"PMTCP", &hmod);
-    if (rc) {
+    if (rc != NO_ERROR) {
         F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                   "PMSERVER: cannot load PMTCP.DLL, rc=%u", rc);
-        return 1;
+                   DBG_TAG ": cannot load PMTCP.DLL, rc=%u", rc);
+        F_DbgExitContext("failed load PMTCP, rc=%u", rc);
+        return EXIT_FAILURE;
     }
 
     rc = DosQueryProcAddr(hmod, 8, 0, &pfn);   /* Fs_TrnRunListener */
-    if (rc) {
+    if (rc != NO_ERROR) {
         F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                   "PMSERVER: missing ordinal 8");
-        return 1;
+                   DBG_TAG ": missing ordinal 8");
+        F_DbgExitContext("missing ordinal 8, rc=%u", rc);
+        return EXIT_FAILURE;
     }
     pStartSrv = (PMC_START_SRV)pfn;
 
@@ -192,41 +253,45 @@ int main(int argc, char *argv[])
         PMC_SEND_DATA pfnSend = NULL;
 
         rc = DosQueryProcAddr(hmod, 11, 0, &pfn);   /* Fs_TrnGetData */
-        if (rc) {
+        if (rc != NO_ERROR) {
             F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                       "PMSERVER: missing ordinal 11");
-            return 1;
+                       DBG_TAG ": missing ordinal 11");
+            F_DbgExitContext("missing ordinal 11, rc=%u", rc);
+            return EXIT_FAILURE;
         }
         pfnRecv = (PMC_RECV_DATA)pfn;
 
         rc = DosQueryProcAddr(hmod, 9, 0, &pfn);    /* Fs_TrnPostData */
-        if (rc) {
+        if (rc != NO_ERROR) {
             F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                       "PMSERVER: missing ordinal 9");
-            return 1;
+                       DBG_TAG ": missing ordinal 9");
+            F_DbgExitContext("missing ordinal 9, rc=%u", rc);
+            return EXIT_FAILURE;
         }
         pfnSend = (PMC_SEND_DATA)pfn;
 
-        /* 3. Construct the server now. Ctor picks up FPMs_config and
+        /* 7. Construct the server now. Ctor picks up FPMs_config and
               its log line lands in pmserver.log. */
         g_pServer = new Fs_Server();
         if (!g_pServer) {
             F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                       "PMSERVER: new Fs_Server() failed");
-            return 1;
+                       DBG_TAG ": new Fs_Server() failed");
+            F_DbgExitContext("new Fs_Server() failed");
+            return EXIT_FAILURE;
         }
 
         g_pServer->SetWire((Fs_PfnRecv)pfnRecv, (Fs_PfnSend)pfnSend);
     }
 
+    /* 8. Start monitor */
     g_pServer->StartMonitor();
 
     F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO,
-               "PMSERVER: monitor started, listening on port 9876");
+               DBG_TAG ": monitor started, listening on port 9876");
 
+    /* 9. Start listener */
     rc = pStartSrv((void*)pm_handler, (void*)pm_disconnect);
-    F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO,
-               "PMSERVER: _startServerThreads returned %u", rc);
+    F_DbgExitContext("_startServerThreads returned %u", rc);
 
-    return (rc == 0) ? 0 : 1;
+    return rc;
 }
