@@ -18,13 +18,13 @@ ADD_COPT += -bt=nt
 IMPORTS = F_DbgPrint       PMDEBUG.5, &
           F_DbgCtxEnterf   PMDEBUG.15, &
           F_DbgCtxExitf    PMDEBUG.16, &
-          Gre32Entry3      PMGRE, &
-          Gre32Entry4      PMGRE, &
-          Gre32Entry5      PMGRE, &
-          Gre32Entry6      PMGRE, &
-          Gre32Entry7      PMGRE, &
-          Gre32Entry9      PMGRE, &
-          Gre32Entry10     PMGRE
+          Gre32Entry3      GRE, &
+          Gre32Entry4      GRE, &
+          Gre32Entry5      GRE, &
+          Gre32Entry6      GRE, &
+          Gre32Entry7      GRE, &
+          Gre32Entry9      GRE, &
+          Gre32Entry10     GRE
 
 EXPORTS = GocaInit, GocaParseStream
 

@@ -686,25 +686,25 @@ public:
      */
     Fs_Dc *Create(ULONG iHwnd, ULONG iHab,
                   PBYTE pTarget, LONG width, LONG height, LONG bpp,
-                  ULONG *pNewHdc);
+                  HDC *pNewHdc);
 
     /*!
      * @brief Find a DC by HDC.
-     * @param [in] iHdc  HDC value.
+     * @param [in] hdc  Device context handle.
      * @return Slot pointer.
      * @retval NULL     Not found.
      * @retval non-NULL Matching slot.
      */
-    Fs_Dc *Find(ULONG iHdc);
+    Fs_Dc *Find(HDC hdc);
 
     /*!
      * @brief Destroy one DC slot.
-     * @param [in] iHdc  HDC value.
+     * @param [in] hdc  Device context handle.
      * @return Success indicator.
      * @retval TRUE   Slot freed.
      * @retval FALSE  No such DC.
      */
-    BOOL Destroy(ULONG iHdc);
+    BOOL Destroy(HDC hdc);
 
     /*!
      * @brief Destroy all DCs owned by a given HAB.
@@ -806,7 +806,7 @@ private:
  * @return GPI_OK unconditionally.
  * @retval GPI_OK Notification accepted.
  */
-ULONG __cdecl NotifyClipChange(ULONG hdc, ULONG prclBound,
+ULONG __cdecl NotifyClipChange(HDC hdc, ULONG prclBound,
                                              ULONG cRect, ULONG idClipPath,
                                              ULONG pInstance, ULONG fnCode);
 
@@ -983,7 +983,7 @@ HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
  */
 BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode);
 
-ULONG __cdecl SetDCOwner(ULONG hdc, ULONG newOwner,
+ULONG __cdecl SetDCOwner(HDC hdc, ULONG newOwner,
                                        ULONG pInstance, ULONG fnCode);
 
 #endif /* FS_DC_HPP */

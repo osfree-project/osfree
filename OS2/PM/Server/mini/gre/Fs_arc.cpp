@@ -1469,14 +1469,14 @@ LONG __cdecl Oval(HDC a, PPOINTL b, FIXED c, FIXED d, ULONG e, PVOID pInstance,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl CookWholePath(ULONG a1, PRECTL a2, PVOID a3, ULONG fnCode)
+BOOL __cdecl CookWholePath(HDC a1, PRECTL a2, PVOID a3, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] %s(fn=0x%lx)", "CookWholePath",
                              (unsigned long)fnCode);
     (void)a1; (void)a2; (void)a3;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return FALSE;
 }
 
 /*!
@@ -1493,14 +1493,14 @@ ULONG __cdecl CookWholePath(ULONG a1, PRECTL a2, PVOID a3, ULONG fnCode)
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl CookPathCurves(ULONG a1, PRECTL a2, PVOID a3, PVOID a4, ULONG fnCode)
+BOOL __cdecl CookPathCurves(HDC a1, PRECTL a2, PVOID a3, PVOID a4, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] %s(fn=0x%lx)", "CookPathCurves",
                              (unsigned long)fnCode);
     (void)a1; (void)a2; (void)a3; (void)a4;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return FALSE;
 }
 
 
@@ -1523,14 +1523,14 @@ ULONG __cdecl CookPathCurves(ULONG a1, PRECTL a2, PVOID a3, PVOID a4, ULONG fnCo
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl RenderPath(ULONG a1, PRECTL a2, PCURVE a3, LONG a4, LONG a5, LONG a6, PSHORTLINE a7, LONG a8, PVOID a9, ULONG fnCode)
+BOOL __cdecl RenderPath(HDC a1, PRECTL a2, PCURVE a3, LONG a4, LONG a5, LONG a6, PSHORTLINE a7, LONG a8, PVOID a9, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] %s(fn=0x%lx)", "RenderPath",
                              (unsigned long)fnCode);
     (void)a1; (void)a2; (void)a3; (void)a4; (void)a5; (void)a6; (void)a7; (void)a8; (void)a9;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return FALSE;
 }
 
 /*!
@@ -1547,12 +1547,12 @@ ULONG __cdecl RenderPath(ULONG a1, PRECTL a2, PCURVE a3, LONG a4, LONG a5, LONG 
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl BoxExclusive(ULONG a1, PBOXPARAMS a2, ULONG a3, PVOID a4, ULONG fnCode)
+BOOL __cdecl BoxExclusive(HDC a1, PBOXPARAMS a2, ULONG a3, PVOID a4, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] %s(fn=0x%lx)", "BoxExclusive",
                              (unsigned long)fnCode);
     (void)a1; (void)a2; (void)a3; (void)a4;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return FALSE;
 }

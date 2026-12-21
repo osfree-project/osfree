@@ -332,31 +332,31 @@ private:
     ULONG      m_ulSaveAlloc;
 };
 
-ULONG __cdecl BeginPath(ULONG hdc, ULONG idPath,
+ULONG __cdecl BeginPath(HDC hdc, ULONG idPath,
                                       ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl EndPath(ULONG hdc, ULONG flOptions,
+ULONG __cdecl EndPath(HDC hdc, ULONG flOptions,
                                     ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl CloseFigure(ULONG hdc, ULONG pInstance,
+ULONG __cdecl CloseFigure(HDC hdc, ULONG pInstance,
                                         ULONG lFunction);
 
-ULONG __cdecl FillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
+ULONG __cdecl FillPath(HDC hdc, ULONG idPath, ULONG flOptions,
                                      ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl OutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
+ULONG __cdecl OutlinePath(HDC hdc, ULONG idPath, ULONG flOptions,
                                         ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl ModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
+ULONG __cdecl ModifyPath(HDC hdc, ULONG idPath, ULONG cmdMode,
                                        ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl StrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
+ULONG __cdecl StrokePath(HDC hdc, ULONG idPath, ULONG flOptions,
                                        ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SavePath(ULONG hdc, ULONG cSave,
+ULONG __cdecl SavePath(HDC hdc, ULONG cSave,
                                      ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl RestorePath(ULONG hdc, ULONG cSave,
+ULONG __cdecl RestorePath(HDC hdc, ULONG cSave,
                                         ULONG pInstance, ULONG lFunction);
 
 #endif /* FS_PATH_HPP */

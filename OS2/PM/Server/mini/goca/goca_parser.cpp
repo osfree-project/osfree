@@ -21,6 +21,12 @@
 
 #include "goca_parser.hpp"
 
+ERRORID APIENTRY WinGetLastError(HAB hab)
+{
+    ERRORID errid;
+    return errid;
+}
+
 /*!
 * @def LINE_ATTRIBUTES
 * @brief Full line-bundle attribute mask for GreGetAttributes / GreSetAttributes.

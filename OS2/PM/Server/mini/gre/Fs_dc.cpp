@@ -637,7 +637,7 @@ void Fs_DcList::Unlock()
  */
 Fs_Dc *Fs_DcList::Create(ULONG iHwnd, ULONG iHab,
                          PBYTE pTarget, LONG width, LONG height, LONG bpp,
-                         ULONG *pNewHdc)
+                         HDC *pNewHdc)
 {
     Fs_Dc *pFound = NULL;
     ULONG  iHdc = 0;
@@ -658,7 +658,7 @@ Fs_Dc *Fs_DcList::Create(ULONG iHwnd, ULONG iHab,
         if (iHdc == 0) iHdc = m_ulNextHdc++;
         if (m_aDcs[i].Init(iHdc, iHwnd, iHab, pTarget, width, height, bpp)) {
             pFound = &m_aDcs[i];
-            if (pNewHdc) *pNewHdc = iHdc;
+            if (pNewHdc) *pNewHdc = (HDC)iHdc;
             break;
         }
     }
@@ -676,15 +676,16 @@ Fs_Dc *Fs_DcList::Create(ULONG iHwnd, ULONG iHab,
 
 /*!
  * @brief Find a DC by HDC.
- * @param [in] iHdc  HDC value.
+ * @param [in] hdc  HDC value.
  * @return Slot pointer.
  * @retval NULL     Not found.
  * @retval non-NULL Matching slot.
  */
-Fs_Dc *Fs_DcList::Find(ULONG iHdc)
+Fs_Dc *Fs_DcList::Find(HDC hdc)
 {
     Fs_Dc *pFound = NULL;
     int    i;
+    ULONG  iHdc = (ULONG)hdc;
     if (iHdc == 0) return NULL;
     Lock();
     for (i = 0; i < F_MAX_DCS; i++) {
@@ -699,15 +700,16 @@ Fs_Dc *Fs_DcList::Find(ULONG iHdc)
 
 /*!
  * @brief Destroy one DC slot.
- * @param [in] iHdc  HDC value.
+ * @param [in] hdc  HDC value.
  * @return Success indicator.
  * @retval TRUE   Slot freed.
  * @retval FALSE  No such DC.
  */
-BOOL Fs_DcList::Destroy(ULONG iHdc)
+BOOL Fs_DcList::Destroy(HDC hdc)
 {
     Fs_Dc *pDc = NULL;
     int    i;
+    ULONG  iHdc = (ULONG)hdc;
     if (iHdc == 0) return FALSE;
     Lock();
     for (i = 0; i < F_MAX_DCS; i++) {
@@ -1063,28 +1065,28 @@ static BOOL LoadGre2Sdl(void)
  *       If EnableDeviceContext fails, the slot is destroyed and
  *       (ULONG)-1 is returned.
  */
-static ULONG NewDc(ULONG iHab, ULONG ulType)
+static HDC NewDc(ULONG iHab, ULONG ulType)
 {
-    ULONG     newHdc = 0;
+    HDC      newHdc = (HDC)0;
     Fs_Dc    *pDc;
     DENPARAMS den;
     PVOID     pInstance;
 
-    if (!g_pfnEnable) return (ULONG)-1;
+    if (!g_pfnEnable) return (HDC)0;
 
     pDc = g_greDcs.Create(0, iHab, NULL, 640, 480, 32, &newHdc);
-    if (!pDc) return (ULONG)-1;
+    if (!pDc) return (HDC)0;
 
     den.ulStateInfo = 0;
     den.ulType      = ulType;
-    den.ulHDC       = newHdc;
+    den.ulHDC       = (ULONG)newHdc;
 
     pInstance = (PVOID)g_pfnEnable(EN_ENABLE_CTX, &den, NULL);
     if (pInstance == (PVOID)-1) {
         F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_ERROR,
                    "[GRE] NewDc: EnableDeviceContext failed");
         g_greDcs.Destroy(newHdc);
-        return (ULONG)-1;
+        return (HDC)0;
     }
 
     g_pfnEnable(EN_COMPLETE_OPENDC, (PVOID)newHdc, pInstance);
@@ -1093,7 +1095,7 @@ static ULONG NewDc(ULONG iHab, ULONG ulType)
 }
 
 /*!
- * @brief GreOpenDC — create an output device context (DC).
+ * @brief GreOpenDC - create an output device context (DC).
  *
  * @param [in] hdcComp    Device context handle. When ulType is OD_MEMORY,
  *                        the new DC is compatible with bitmaps that are
@@ -1207,7 +1209,7 @@ HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] GreOpenDC(ulType=0x%lx, fn=0x%lx)",
                              (unsigned long)lType, (unsigned long)fnCode);
-    ULONG newHdc;
+    HDC newHdc;
 
     (void)hdcComp; (void)pszToken; (void)lCount; (void)pdop;
     (void)pInstance;
@@ -1217,12 +1219,12 @@ HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
         return DEV_ERROR;
     }
     newHdc = NewDc(0, lType);
-    if (newHdc == (ULONG)-1) {
+    if (!newHdc) {
         F_DbgCtxExitf(ctx, "GPI_ERROR (NewDc failed)");
         return DEV_ERROR;
     }
     F_DbgCtxExitf(ctx, "hdc=%lu", (unsigned long)newHdc);
-    return newHdc;
+    return (HDC)newHdc;
 }
 
 /*!
@@ -1238,7 +1240,7 @@ HDC __cdecl OpenDC(HDC hdcComp, ULONG lType,
  *       DisableDeviceContext (EN_DISABLE_CTX), then removes the slot
  *       from g_greDcs.  Called by CloseDC.
  */
-static BOOL DestroyDc(ULONG hdc)
+static BOOL DestroyDc(HDC hdc)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
     if (!pDc) return FALSE;
@@ -1337,7 +1339,7 @@ BOOL __cdecl CloseDC(HDC hdc, PVOID pInstance, ULONG fnCode)
  *       g_tblInternal slot 0x0B.  Updates only the Fs_Dc slot's
  *       owner field; the presentation driver is not notified.
  */
-ULONG __cdecl SetDCOwner(ULONG hdc, ULONG newOwner,
+ULONG __cdecl SetDCOwner(HDC hdc, ULONG newOwner,
                                        ULONG pInstance, ULONG fnCode)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,

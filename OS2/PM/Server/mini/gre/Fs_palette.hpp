@@ -299,39 +299,39 @@ ULONG __cdecl QueryDefaultPaletteInfo(HDC hdc, ULONG ulFormat, ULONG ulStart,
                                       PVOID pInstance, ULONG lFunction);
 
 
-ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
+ULONG __cdecl DeviceCreatePalette(HDC hdc, ULONG pInfo,
                                                 ULONG hpal, ULONG pInstance,
                                                 ULONG lFunction);
 
-ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceDeletePalette(HDC hdc, ULONG hpal,
                                                 ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceSetPaletteEntries(HDC hdc, ULONG hpal,
                                                     ULONG ulFormat, ULONG ulStart,
                                                     ULONG cCount, ULONG pEntries,
                                                     ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceAnimatePalette(HDC hdc, ULONG hpal,
                                                  ULONG ulFormat, ULONG ulStart,
                                                  ULONG cCount, ULONG pEntries,
                                                  ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceResizePalette(HDC hdc, ULONG hpal,
                                                 ULONG cNewSize, ULONG pInstance,
                                                 ULONG lFunction);
 
-ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
+ULONG __cdecl RealizePalette(HDC hdc, ULONG flType,
                                            ULONG pulCount, ULONG pInstance,
                                            ULONG lFunction);
 
-ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
+ULONG __cdecl QueryHWPaletteInfo(HDC hdc, ULONG ulStart,
                                                ULONG cCount, ULONG pulArray,
                                                ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
+ULONG __cdecl UpdateColors(HDC hdc, ULONG pInstance,
                                          ULONG lFunction);
 
-ULONG __cdecl QueryPaletteRealization(ULONG hdc, ULONG ulStart,
+ULONG __cdecl QueryPaletteRealization(HDC hdc, ULONG ulStart,
                                                     ULONG cCount, ULONG pulArray,
                                                     ULONG pInstance, ULONG lFunction);
 #endif /* FS_PALETTE_HPP */

@@ -638,7 +638,7 @@ ULONG __cdecl QueryDefaultPaletteInfo(HDC hdc, ULONG ulFormat, ULONG ulStart,
  * @retval TRUE   Palette created.
  * @retval FALSE  Error (no DC, or allocation failure).
  */
-ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
+ULONG __cdecl DeviceCreatePalette(HDC hdc, ULONG pInfo,
                                                 ULONG hpal, ULONG pInstance,
                                                 ULONG lFunction)
 {
@@ -662,7 +662,7 @@ ULONG __cdecl DeviceCreatePalette(ULONG hdc, ULONG pInfo,
  * @retval TRUE   Palette deleted.
  * @retval FALSE  Error (no DC, or no palette).
  */
-ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceDeletePalette(HDC hdc, ULONG hpal,
                                                 ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -688,7 +688,7 @@ ULONG __cdecl DeviceDeletePalette(ULONG hdc, ULONG hpal,
  * @retval TRUE   Entries changed.
  * @retval FALSE  Error.
  */
-ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceSetPaletteEntries(HDC hdc, ULONG hpal,
                                                     ULONG ulFormat, ULONG ulStart,
                                                     ULONG cCount, ULONG pEntries,
                                                     ULONG pInstance, ULONG lFunction)
@@ -717,7 +717,7 @@ ULONG __cdecl DeviceSetPaletteEntries(ULONG hdc, ULONG hpal,
  * @retval TRUE   Animated.
  * @retval FALSE  Error.
  */
-ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceAnimatePalette(HDC hdc, ULONG hpal,
                                                  ULONG ulFormat, ULONG ulStart,
                                                  ULONG cCount, ULONG pEntries,
                                                  ULONG pInstance, ULONG lFunction)
@@ -743,7 +743,7 @@ ULONG __cdecl DeviceAnimatePalette(ULONG hdc, ULONG hpal,
  * @retval TRUE   Resized.
  * @retval FALSE  Error.
  */
-ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
+ULONG __cdecl DeviceResizePalette(HDC hdc, ULONG hpal,
                                                 ULONG cNewSize, ULONG pInstance,
                                                 ULONG lFunction)
 {
@@ -767,7 +767,7 @@ ULONG __cdecl DeviceResizePalette(ULONG hdc, ULONG hpal,
  * @retval TRUE   Realized.
  * @retval FALSE  Error.
  */
-ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
+ULONG __cdecl RealizePalette(HDC hdc, ULONG flType,
                                            ULONG pulCount, ULONG pInstance,
                                            ULONG lFunction)
 {
@@ -792,7 +792,7 @@ ULONG __cdecl RealizePalette(ULONG hdc, ULONG flType,
  * @retval TRUE   Filled (or size returned when cCount == 0).
  * @retval FALSE  Error.
  */
-ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
+ULONG __cdecl QueryHWPaletteInfo(HDC hdc, ULONG ulStart,
                                                ULONG cCount, ULONG pulArray,
                                                ULONG pInstance, ULONG lFunction)
 {
@@ -815,7 +815,7 @@ ULONG __cdecl QueryHWPaletteInfo(ULONG hdc, ULONG ulStart,
  * @retval 0UL  No remap done.
  * @retval >0   Entries remapped.
  */
-ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
+ULONG __cdecl UpdateColors(HDC hdc, ULONG pInstance,
                                          ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -840,7 +840,7 @@ ULONG __cdecl UpdateColors(ULONG hdc, ULONG pInstance,
  * @retval TRUE   Mapping returned.
  * @retval FALSE  Error.
  */
-ULONG __cdecl QueryPaletteRealization(ULONG hdc, ULONG ulStart,
+ULONG __cdecl QueryPaletteRealization(HDC hdc, ULONG ulStart,
                                                     ULONG cCount, ULONG pulArray,
                                                     ULONG pInstance, ULONG lFunction)
 {

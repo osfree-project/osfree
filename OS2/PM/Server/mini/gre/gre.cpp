@@ -566,7 +566,7 @@ static ULONG __cdecl GreIntQueryDeviceNames(
  *       subsequent GreDestroyRegion / GreCombineRegion calls fail with
  *       PMERR_REGION_IS_CLIP_REGION as EDM2 requires.
  */
-static ULONG __cdecl GreDrvSelectClipPath(ULONG hdc, ULONG idPath,
+static ULONG __cdecl GreDrvSelectClipPath(HDC hdc, ULONG idPath,
                                            ULONG flOptions,
                                            ULONG pInstance, ULONG lFunction)
 {
@@ -8293,7 +8293,7 @@ ULONG APIENTRY Gre32Entry3(ULONG a, ULONG b, ULONG fnCode)
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8321,7 +8321,7 @@ ULONG APIENTRY Gre32Entry4(ULONG a, ULONG b, ULONG c, ULONG fnCode)
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8349,7 +8349,7 @@ ULONG APIENTRY Gre32Entry5(ULONG a, ULONG b, ULONG c, ULONG d, ULONG fnCode)
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8378,7 +8378,7 @@ ULONG APIENTRY Gre32Entry6(ULONG a, ULONG b, ULONG c, ULONG d, ULONG e,
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8407,7 +8407,7 @@ ULONG APIENTRY Gre32Entry7(ULONG a, ULONG b, ULONG c, ULONG d, ULONG e,
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8436,7 +8436,7 @@ ULONG APIENTRY Gre32Entry8(ULONG a, ULONG b, ULONG c, ULONG d, ULONG e,
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8465,7 +8465,7 @@ ULONG APIENTRY Gre32Entry9(ULONG a, ULONG b, ULONG c, ULONG d, ULONG e,
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);
@@ -8494,7 +8494,7 @@ ULONG APIENTRY Gre32Entry10(ULONG a, ULONG b, ULONG c, ULONG d, ULONG e,
         return (ULONG)GPI_ERROR;
     }
     if (fnCode & 0x4000) {
-        Fs_Dc *pDc = g_greDcs.Find(a);
+        Fs_Dc *pDc = g_greDcs.Find((HDC)a);
         if (!pDc) {
             F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
                           (unsigned long)a);

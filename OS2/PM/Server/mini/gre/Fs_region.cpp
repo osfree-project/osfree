@@ -1349,7 +1349,7 @@ LONG __cdecl PaintRegion(HDC hdc, HRGN hrgn,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl SetRegionOwner(ULONG hdc, ULONG hrgn, ULONG lOwner,
+ULONG __cdecl SetRegionOwner(HDC hdc, ULONG hrgn, ULONG lOwner,
                                            ULONG pInstance, ULONG lFunction)
 {
     Fs_Region *pRgn = Fs_Region::FromHandle((HRGN)hrgn);
@@ -1374,7 +1374,7 @@ ULONG __cdecl SetRegionOwner(ULONG hdc, ULONG hrgn, ULONG lOwner,
  *
  * @note Not found any information yet and not found any driver used it?
  */
-ULONG __cdecl FrameRegion(ULONG hdc, ULONG hrgn,
+ULONG __cdecl FrameRegion(HDC hdc, ULONG hrgn,
                                         ULONG pszl, ULONG pInstance,
                                         ULONG lFunction)
 {

@@ -425,83 +425,83 @@ private:
     ULONG      m_ulSaveAlloc;
 };
 
-ULONG __cdecl GetPageUnits(ULONG hdc, ULONG pExtent,
+ULONG __cdecl GetPageUnits(HDC hdc, ULONG pExtent,
                                          ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SetPageUnits(ULONG hdc, ULONG ulUnits,
+ULONG __cdecl SetPageUnits(HDC hdc, ULONG ulUnits,
                                          ULONG lWidth, ULONG lHeight,
                                          ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl GetModelXform(ULONG hdc, ULONG paXform,
+ULONG __cdecl GetModelXform(HDC hdc, ULONG paXform,
                                           ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SetModelXform(ULONG hdc, ULONG paXform,
+ULONG __cdecl SetModelXform(HDC hdc, ULONG paXform,
                                           ULONG flOptions, ULONG pInstance,
                                           ULONG lFunction);
 
-ULONG __cdecl GetWindowViewportXform(ULONG hdc, ULONG paXform,
+ULONG __cdecl GetWindowViewportXform(HDC hdc, ULONG paXform,
                                                    ULONG pInstance,
                                                    ULONG lFunction);
 
-ULONG __cdecl SetWindowViewportXform(ULONG hdc, ULONG paXform,
+ULONG __cdecl SetWindowViewportXform(HDC hdc, ULONG paXform,
                                                    ULONG flOptions,
                                                    ULONG pInstance,
                                                    ULONG lFunction);
 
-ULONG __cdecl GetGlobalViewingXform(ULONG hdc, ULONG paXform,
+ULONG __cdecl GetGlobalViewingXform(HDC hdc, ULONG paXform,
                                                   ULONG pInstance,
                                                   ULONG lFunction);
 
-ULONG __cdecl SetGlobalViewingXform(ULONG hdc, ULONG paXform,
+ULONG __cdecl SetGlobalViewingXform(HDC hdc, ULONG paXform,
                                                   ULONG flOptions,
                                                   ULONG pInstance,
                                                   ULONG lFunction);
 
-ULONG __cdecl SaveXformData(ULONG hdc, ULONG ulSize,
+ULONG __cdecl SaveXformData(HDC hdc, ULONG ulSize,
                                           ULONG pBuffer, ULONG pInstance,
                                           ULONG lFunction);
 
-ULONG __cdecl RestoreXformData(ULONG hdc, ULONG ulSize,
+ULONG __cdecl RestoreXformData(HDC hdc, ULONG ulSize,
                                              ULONG pBuffer, ULONG pInstance,
                                              ULONG lFunction);
 
-ULONG __cdecl GetPageViewport(ULONG hdc, ULONG prclViewport,
+ULONG __cdecl GetPageViewport(HDC hdc, ULONG prclViewport,
                                             ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SetPageViewport(ULONG hdc, ULONG prclViewport,
+ULONG __cdecl SetPageViewport(HDC hdc, ULONG prclViewport,
                                             ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl GetGraphicsField(ULONG hdc, ULONG prclField,
+ULONG __cdecl GetGraphicsField(HDC hdc, ULONG prclField,
                                              ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SetGraphicsField(ULONG hdc, ULONG prclField,
+ULONG __cdecl SetGraphicsField(HDC hdc, ULONG prclField,
                                              ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl GetViewingLimits(ULONG hdc, ULONG prclLimits,
+ULONG __cdecl GetViewingLimits(HDC hdc, ULONG prclLimits,
                                              ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SetViewingLimits(ULONG hdc, ULONG prclLimits,
+ULONG __cdecl SetViewingLimits(HDC hdc, ULONG prclLimits,
                                              ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl QueryViewportSize(ULONG hdc, ULONG ulType,
+ULONG __cdecl QueryViewportSize(HDC hdc, ULONG ulType,
                                               ULONG psizlSize, ULONG pInstance,
                                               ULONG lFunction);
 
-ULONG __cdecl Convert(ULONG hdc, ULONG lSrc, ULONG lDst,
+ULONG __cdecl Convert(HDC hdc, ULONG lSrc, ULONG lDst,
                                     ULONG paptlPoint, ULONG cPoints,
                                     ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl SaveXform(ULONG hdc, ULONG cSave,
+ULONG __cdecl SaveXform(HDC hdc, ULONG cSave,
                                       ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl RestoreXform(ULONG hdc, ULONG cSave,
+ULONG __cdecl RestoreXform(HDC hdc, ULONG cSave,
                                          ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl MultiplyXforms(ULONG hdc, ULONG paXform,
+ULONG __cdecl MultiplyXforms(HDC hdc, ULONG paXform,
                                            ULONG paNew, ULONG lMode,
                                            ULONG pInstance, ULONG lFunction);
 
-ULONG __cdecl ConvertWithMatrix(ULONG hdc, ULONG paptlPoint,
+ULONG __cdecl ConvertWithMatrix(HDC hdc, ULONG paptlPoint,
                                               ULONG cPoints, ULONG pxform,
                                               ULONG pInstance, ULONG lFunction);
 #endif /* FS_XFORMSTATE_HPP */

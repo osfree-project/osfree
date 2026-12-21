@@ -415,7 +415,7 @@ BOOL Fs_Path::ToRegion(Fs_Region &out) const
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl BeginPath(ULONG hdc, ULONG idPath,
+ULONG __cdecl BeginPath(HDC hdc, ULONG idPath,
                                       ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -445,7 +445,7 @@ ULONG __cdecl BeginPath(ULONG hdc, ULONG idPath,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl EndPath(ULONG hdc, ULONG flOptions,
+ULONG __cdecl EndPath(HDC hdc, ULONG flOptions,
                                     ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -474,7 +474,7 @@ ULONG __cdecl EndPath(ULONG hdc, ULONG flOptions,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl CloseFigure(ULONG hdc, ULONG pInstance,
+ULONG __cdecl CloseFigure(HDC hdc, ULONG pInstance,
                                         ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -506,7 +506,7 @@ ULONG __cdecl CloseFigure(ULONG hdc, ULONG pInstance,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl FillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
+ULONG __cdecl FillPath(HDC hdc, ULONG idPath, ULONG flOptions,
                                      ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -540,7 +540,7 @@ ULONG __cdecl FillPath(ULONG hdc, ULONG idPath, ULONG flOptions,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl OutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
+ULONG __cdecl OutlinePath(HDC hdc, ULONG idPath, ULONG flOptions,
                                         ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -571,7 +571,7 @@ ULONG __cdecl OutlinePath(ULONG hdc, ULONG idPath, ULONG flOptions,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl ModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
+ULONG __cdecl ModifyPath(HDC hdc, ULONG idPath, ULONG cmdMode,
                                        ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -603,7 +603,7 @@ ULONG __cdecl ModifyPath(ULONG hdc, ULONG idPath, ULONG cmdMode,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl StrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
+ULONG __cdecl StrokePath(HDC hdc, ULONG idPath, ULONG flOptions,
                                        ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -633,7 +633,7 @@ ULONG __cdecl StrokePath(ULONG hdc, ULONG idPath, ULONG flOptions,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl SavePath(ULONG hdc, ULONG cSave,
+ULONG __cdecl SavePath(HDC hdc, ULONG cSave,
                                      ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -663,7 +663,7 @@ ULONG __cdecl SavePath(ULONG hdc, ULONG cSave,
  * |-----------|--------|---------|
  * |    Yes    |   Can  |   Can   |
  */
-ULONG __cdecl RestorePath(ULONG hdc, ULONG cSave,
+ULONG __cdecl RestorePath(HDC hdc, ULONG cSave,
                                         ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);

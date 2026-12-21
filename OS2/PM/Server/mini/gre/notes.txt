@@ -1,223 +1,265 @@
-```
-GRE mini-server — чеклист
+GRE mini-server вЂ” С‡РµРєР»РёСЃС‚
 =========================
 
 1. MANDATORY
 -----------
-[ ] Hardcopy mandatory — завести g_mandatoryHardcopySlots[] по
-    образцу g_mandatoryDisplaySlots[], подключить к LoadGre2Sdl.
-    Сейчас проверяются только общие и display-слоты.
-[ ] PolyShortLine (0x401B) — сейчас проверяется безусловно через
-    g_mandatorySlots[]. По EDM2 обязателен, кроме драйверов,
-    хукающих PolyLine (0x19) и все симулируемые Arcxxx
-    (0x02–0x06). Условие в LoadGre2Sdl не реализовано.
-[ ] PolyScanline (0x401C) — то же. По EDM2 не обязателен, если
-    драйвер хукает DrawRLE (0x58), EndArea (0x47), FillPath (0x4B).
-[ ] Сверить полный mandatory-список с PDRREF (cyberkinetica).
+[ ] Hardcopy mandatory вЂ” Р·Р°РІРµСЃС‚Рё g_mandatoryHardcopySlots[] РїРѕ
+    РѕР±СЂР°Р·С†Сѓ g_mandatoryDisplaySlots[], РїРѕРґРєР»СЋС‡РёС‚СЊ Рє LoadGre2Sdl.
+    РЎРµР№С‡Р°СЃ РїСЂРѕРІРµСЂСЏСЋС‚СЃСЏ С‚РѕР»СЊРєРѕ РѕР±С‰РёРµ Рё display-СЃР»РѕС‚С‹.
+[ ] PolyShortLine (0x401B) вЂ” СЃРµР№С‡Р°СЃ РїСЂРѕРІРµСЂСЏРµС‚СЃСЏ Р±РµР·СѓСЃР»РѕРІРЅРѕ С‡РµСЂРµР·
+    g_mandatorySlots[]. РџРѕ EDM2 РѕР±СЏР·Р°С‚РµР»РµРЅ, РєСЂРѕРјРµ РґСЂР°Р№РІРµСЂРѕРІ,
+    С…СѓРєР°СЋС‰РёС… PolyLine (0x19) Рё РІСЃРµ СЃРёРјСѓР»РёСЂСѓРµРјС‹Рµ Arcxxx (0x02вЂ“0x06).
+    РЈСЃР»РѕРІРёРµ РІ LoadGre2Sdl РЅРµ СЂРµР°Р»РёР·РѕРІР°РЅРѕ.
+[ ] PolyScanline (0x401C) вЂ” С‚Рѕ Р¶Рµ. РџРѕ EDM2 РЅРµ РѕР±СЏР·Р°С‚РµР»РµРЅ, РµСЃР»Рё
+    РґСЂР°Р№РІРµСЂ С…СѓРєР°РµС‚ DrawRLE (0x58), EndArea (0x47), FillPath (0x4B).
+[ ] РЎРІРµСЂРёС‚СЊ РїРѕР»РЅС‹Р№ mandatory-СЃРїРёСЃРѕРє СЃ PDRREF (cyberkinetica).
 
 
-2. ПЕРВЫЙ ЭТАП — ДИСПЕТЧЕРЫ В Fs_*
+2. РџР•Р Р’Р«Р™ Р­РўРђРџ вЂ” Р”РРЎРџР•РўР§Р•Р Р« Р’ Fs_*
 ----------------------------------
 
 2.1 Fs_arc.cpp / Fs_arc.hpp
-[ ] В .hpp закомментированы SetArcParameters, QueryArcParameters,
-    m_arcParms. В .cpp они активны: конструктор вызывает
-    memset(&m_arcParms), GetArcParameters вызывает
-    QueryArcParameters, SetArcParameters определён. Расхождение
-    > compile error. Разкомментировать в .hpp.
-[ ] Fs_Arc::Arc — аппроксимация двумя отрезками (документировано
-    @warning). Реализовать трёхточечную дугу.
+[x] Р’ .hpp Р·Р°РєРѕРјРјРµРЅС‚РёСЂРѕРІР°РЅС‹ SetArcParameters, QueryArcParameters,
+    m_arcParms. Р Р°СЃС…РѕР¶РґРµРЅРёРµ СЃ .cpp. Р Р°Р·РєРѕРјРјРµРЅС‚РёСЂРѕРІР°С‚СЊ.
+[x] QueryArcParameters РѕРїСЂРµРґРµР»РµРЅР° РІ .cpp (BOOL-СЃРёРіРЅР°С‚СѓСЂР°,
+    non-static, РІРёРґРЅР° Р»РёРЅРєРµСЂСѓ). Р’РѕР·РІСЂР°С‰Р°РµРјС‹Р№ С‚РёРї СЃРѕРіР»Р°СЃРѕРІР°РЅ СЃ .hpp.
+[ ] Fs_Arc::Arc вЂ” Р°РїРїСЂРѕРєСЃРёРјР°С†РёСЏ РґРІСѓРјСЏ РѕС‚СЂРµР·РєР°РјРё (РґРѕРєСѓРјРµРЅС‚РёСЂРѕРІР°РЅРѕ
+    @warning). Р РµР°Р»РёР·РѕРІР°С‚СЊ С‚СЂС‘С…С‚РѕС‡РµС‡РЅСѓСЋ РґСѓРіСѓ.
 
 2.2 Fs_line.cpp / Fs_line.hpp
-[ ] PolyLine (0x19) — TODO, тело пустое. Реализовать по EDM2:
-    отрисовка ломаной, клиппинг через GreDrawLinesInPath при
-    сложном клипе.
+[ ] PolyLine (0x19) вЂ” TODO, С‚РµР»Рѕ РїСѓСЃС‚РѕРµ. Р РµР°Р»РёР·РѕРІР°С‚СЊ РїРѕ EDM2:
+    РѕС‚СЂРёСЃРѕРІРєР° Р»РѕРјР°РЅРѕР№, РєР»РёРїРїРёРЅРі С‡РµСЂРµР· GreDrawLinesInPath РїСЂРё
+    СЃР»РѕР¶РЅРѕРј РєР»РёРїРµ.
 
 2.3 Fs_winpointers.cpp / Fs_winpointers.hpp
-[ ] .cpp завершается #endif без парного #if — убрать.
-[ ] DeviceSetPointer: в .hpp static LONG __cdecl с PHWSETPTRIN,
-    в .cpp — GRE_DRV_4 (ULONG-сигнатура). Оба static > duplicate
-    definition. Свести к одной сигнатуре.
-[ ] SetColorCursor: в .hpp static BOOL __cdecl с PPOINTERINFO,
-    в .cpp — GRE_DRV_4. То же.
-[ ] DeviceSetPointer — EDM2-страница не найдена. Задокументировать
-    отсутствие или найти PDRREF-запись.
+[x] .cpp Р·Р°РІРµСЂС€Р°Р»СЃСЏ #endif Р±РµР· РїР°СЂРЅРѕРіРѕ #if вЂ” СѓР±СЂР°РЅРѕ.
+[x] DeviceSetPointer: .hpp Рё .cpp СЃРѕРіР»Р°СЃРѕРІР°РЅС‹
+    (LONG __cdecl, PHWSETPTRIN).
+[x] SetColorCursor: .hpp Рё .cpp СЃРѕРіР»Р°СЃРѕРІР°РЅС‹
+    (BOOL __cdecl, PPOINTERINFO).
+[ ] DeviceSetPointer вЂ” EDM2-СЃС‚СЂР°РЅРёС†Р° РЅРµ РЅР°Р№РґРµРЅР°. Р—Р°РґРѕРєСѓРјРµРЅС‚РёСЂРѕРІР°С‚СЊ
+    РѕС‚СЃСѓС‚СЃС‚РІРёРµ РёР»Рё РЅР°Р№С‚Рё PDRREF-Р·Р°РїРёСЃСЊ.
 
 2.4 Fs_dc.cpp / Fs_dc.hpp
-[x] Fs_Dc::Init: m_polygon.SetPath(&m_path) — нет члена m_path,
-    должно быть &m_Path.
-[x] Fs_Dc::Init: m_polygon.SetHdc(hdc) — нет параметра hdc,
-    должно быть iHdc.
-[x] Fs_Dc::Init: перед m_polygon.SetPath/SetHdc нет
-    m_polygon.Init().
-[ ] Fs_Dc::Shutdown: нет m_polygon.Shutdown().
-[ ] SetupDC dispatcher: pDc->SetupDC(..., prclBounds, ...) —
-    prclBounds типизирован ULONG, метод ждёт const RECTL *.
-    Нужен cast.
-[ ] SetupDC dispatcher вызывает GreDeviceSetDCOrigin и
-    GreNotifyClipChange (макросы из pmddi.h) — Fs_dc.cpp не
-    подключает pmddi.h.
-[ ] SetupDC dispatcher: Fs_Dc::NotifyClipChange не вызывается
-    из одноимённого диспетчера (тот только логирует). Метод
-    класса мёртв.
-[ ] OpenDC, CloseDC, SetupDC используют g_greDcs, g_bDriverLoaded,
-    LoadGre2Sdl, NewDc, DestroyDc — все static в gre.cpp,
-    Fs_dc.cpp их не видит. Либо снять static и подключить gre.hpp,
-    либо вернуть эти три диспетчера в gre.cpp.
+[x] Fs_Dc::Init: m_polygon.SetPath(&m_Path).
+[x] Fs_Dc::Init: m_polygon.SetHdc(iHdc).
+[x] Fs_Dc::Init: m_polygon.Init() РІС‹Р·С‹РІР°РµС‚СЃСЏ.
+[ ] Fs_Dc::Shutdown: РЅРµС‚ m_polygon.Shutdown().
+[ ] SetupDC dispatcher вЂ” Р±Р»РѕРє #if 0 РІ Fs_dc.cpp (РїРµСЂРµРЅРµСЃС‘РЅ РІ
+    Fs_clip.cpp). РЎР°Рј Р±Р»РѕРє РјС‘СЂС‚РІ; Р·Р°РґР°С‡Р° РїРµСЂРµРµС…Р°Р»Р° РІ Fs_clip.
+[x] Fs_dc.cpp РїРѕРґРєР»СЋС‡Р°РµС‚ gre.hpp (С‚СЂР°РЅР·РёС‚РёРІРЅРѕ С‚СЏРЅРµС‚ pmddi.h).
+[x] OpenDC, CloseDC, SetDCOwner, NewDc, DestroyDc, LoadGre2Sdl,
+    FillLogicalDeviceBlock, NotifyClipChange РїРµСЂРµРЅРµСЃРµРЅС‹ РІ
+    Fs_dc.cpp.
+[x] g_greDcs РѕРїСЂРµРґРµР»С‘РЅ (РІ gre.cpp, non-static), РѕР±СЉСЏРІР»РµРЅ extern
+    РІ gre.hpp.
+[x] LoadGre2Sdl, NewDc, DestroyDc вЂ” static РІ Fs_dc.cpp, РІС‹Р·С‹РІР°СЋС‚СЃСЏ
+    С‚РѕР»СЊРєРѕ РёР· OpenDC/CloseDC СЌС‚РѕРіРѕ Р¶Рµ TU.
 
 2.5 Fs_region.cpp / Fs_region.hpp
-[ ] GetRegionRects: тело использует prclBound, параметр
-    называется prclBoundRect. Compile error.
-[ ] SetRectRegion: докблок (prcl, lMode) не совпадает с
-    сигнатурой (paRegion, cRect). Уточнить контракт по EDM2.
-[ ] CombineShortLineRegion (0x67) — всегда RGN_ERROR.
-    Реализовать OR SCANDATA в регион.
-[ ] PaintRegion (0x69) — не заливает, возвращает GPI_OK.
-    Реализовать или пометить @warning stub.
-[ ] FrameRegion (0x6B) — не обрамляет, возвращает GPI_OK.
-    То же.
-[ ] SetRegionOwner (0x6A) — не сохраняет owner (поля нет),
-    всегда TRUE. Реализовать после появления реестра.
-[ ] В .hpp нет forward decl для CombineShortLineRegion,
-    EqualRegion, PaintRegion, SetRegionOwner, FrameRegion.
-    В .cpp они static > gre.cpp их не видит. Добавить
-    объявления.
-[ ] PaintRegion, FrameRegion вызывают g_greDcs.Find(hdc) —
-    Fs_region.cpp не видит g_greDcs. Подключить gre.hpp.
+[x] GetRegionRects: С‚РµР»Рѕ РёСЃРїРѕР»СЊР·СѓРµС‚ prclBoundRect (СЃРѕРІРїР°РґР°РµС‚ СЃ
+    РїР°СЂР°РјРµС‚СЂРѕРј).
+[x] SetRectRegion: РґРѕРєР±Р»РѕРє РїСЂРёРІРµРґС‘РЅ Рє СЃРёРіРЅР°С‚СѓСЂРµ (paRegion, cRect).
+[ ] CombineShortLineRegion (0x67) вЂ” РІРѕР·РІСЂР°С‰Р°РµС‚ RGN_ERROR (С‚РёРї
+    BOOL). Р РµР°Р»РёР·РѕРІР°С‚СЊ OR SCANDATA РІ СЂРµРіРёРѕРЅ.
+[ ] PaintRegion (0x69) вЂ” РЅРµ Р·Р°Р»РёРІР°РµС‚, РІРѕР·РІСЂР°С‰Р°РµС‚ GPI_OK.
+    Р РµР°Р»РёР·РѕРІР°С‚СЊ РёР»Рё РїРѕРјРµС‚РёС‚СЊ @warning stub.
+[ ] FrameRegion (0x6B) вЂ” РЅРµ РѕР±СЂР°РјР»СЏРµС‚, РІРѕР·РІСЂР°С‰Р°РµС‚ GPI_OK.
+[ ] SetRegionOwner (0x6A) вЂ” РЅРµ СЃРѕС…СЂР°РЅСЏРµС‚ owner (РїРѕР»СЏ РЅРµС‚),
+    РІСЃРµРіРґР° TRUE.
+[x] Р’ .hpp РѕР±СЉСЏРІР»РµРЅРёСЏ CombineShortLineRegion, EqualRegion,
+    PaintRegion, SetRegionOwner, FrameRegion РїСЂРёСЃСѓС‚СЃС‚РІСѓСЋС‚
+    (non-static, РІРёРґРЅС‹ Р»РёРЅРєРµСЂСѓ).
+[x] Fs_region.cpp РїРѕРґРєР»СЋС‡Р°РµС‚ gre.hpp в†’ g_greDcs РІРёРґРёРј.
 
 2.6 Fs_polygon.cpp / Fs_polygon.hpp
-[ ] PolygonSet, DrawRLE вызывают g_greDcs.Find(hdc) —
-    Fs_polygon.cpp не видит g_greDcs. Подключить gre.hpp.
-[ ] DrawRLE (0x58) — decoding в SCANDATA не реализован,
-    возвращает GPI_OK. Пометить @warning или реализовать.
+[x] Fs_polygon.cpp РїРѕРґРєР»СЋС‡Р°РµС‚ gre.hpp в†’ g_greDcs РІРёРґРёРј.
+[ ] DrawRLE (0x58) вЂ” decoding РІ SCANDATA РЅРµ СЂРµР°Р»РёР·РѕРІР°РЅ,
+    РІРѕР·РІСЂР°С‰Р°РµС‚ GPI_OK. РџРѕРјРµС‚РёС‚СЊ @warning РёР»Рё СЂРµР°Р»РёР·РѕРІР°С‚СЊ.
 
 2.7 Fs_bitmaps.cpp / Fs_bitmaps.hpp
-[x] После GRE_DRV_9 (DrawBits); стоит лишняя `;`.
-[ ] В .hpp возвращаемые типы LONG/INT/BOOL не совпадают с ULONG
-    из GRE_DRV_N. Привести к ULONG (стиль, не ABI).
-[ ] .hpp не подключает pmddi.h / Fs_Dc.hpp — полагается на
-    порядок включения через gre.hpp. Зафиксировать явно.
-[ ] Bitblt (0x26) — GreDrv-stub (GPI_ERROR), а по EDM2
-    «No simulated, Must hook» — драйвер обязан переопределить.
-    GRE-stub для заполнения таблицы; ок.
+[x] РџРѕСЃР»Рµ GRE_DRV_9 (DrawBits); вЂ” РІС‹Р·РѕРІ Р·Р°РјРµРЅС‘РЅ РЅР° СЏРІРЅСѓСЋ
+    С„СѓРЅРєС†РёСЋ.
+[ ] SaveScreenBits вЂ” .hpp ULONG, .cpp ULONG вЂ” СЃРѕРІРїР°РґР°РµС‚.
+[ ] RestoreScreenBits вЂ” .hpp BOOL, .cpp ULONG вЂ” РЅРµСЃРѕРІРїР°РґРµРЅРёРµ
+    С‚РёРїР° РІРѕР·РІСЂР°С‚Р° (Win32/Watcom РјРѕР¶РµС‚ СЂСѓРіРЅСѓС‚СЊСЃСЏ РЅР° РїРµСЂРµРіСЂСѓР·РєСѓ).
+[ ] DeviceSetCursor вЂ” .hpp BOOL, .cpp ULONG вЂ” С‚Рѕ Р¶Рµ.
+[ ] Fs_bitmaps.hpp РЅРµ РїРѕРґРєР»СЋС‡Р°РµС‚ gre.hpp / pmddi.h вЂ” РїРѕР»Р°РіР°РµС‚СЃСЏ
+    РЅР° РїРѕСЂСЏРґРѕРє РІРєР»СЋС‡РµРЅРёСЏ.
+[ ] Bitblt (0x26) вЂ” stub (GPI_ERROR), РїРѕ EDM2 В«No simulated,
+    Must hookВ» вЂ” РґСЂР°Р№РІРµСЂ РѕР±СЏР·Р°РЅ РїРµСЂРµРѕРїСЂРµРґРµР»РёС‚СЊ.
 [ ] SaveScreenBits (0x2C), RestoreScreenBits (0x2D),
-    DeviceSetCursor (0x2F) — GreDrv-stub, display-mandatory
-    (драйвер обязан). Ок как stub.
+    DeviceSetCursor (0x2F) вЂ” display-mandatory stubs.
 
 2.8 Fs_palette.cpp / Fs_palette.hpp
-[ ] DeviceCreatePalette (0xD5) игнорирует hpal (HDEVPAL).
-    Учесть при реализации связки с logical palette.
+[ ] DeviceCreatePalette (0xD5) РёРіРЅРѕСЂРёСЂСѓРµС‚ hpal (HDEVPAL).
+    РЈС‡РµСЃС‚СЊ РїСЂРё СЂРµР°Р»РёР·Р°С†РёРё СЃРІСЏР·РєРё СЃ logical palette.
+[x] РЎРёРіРЅР°С‚СѓСЂС‹ РІСЃРµС… 10 palette-manager РґРёСЃРїРµС‚С‡РµСЂРѕРІ РїСЂРёРІРµРґРµРЅС‹ Рє
+    EDM2: pInstance вЂ” PVOID, pEntries/pclr вЂ” PULONG,
+    hpР°l вЂ” HPAL, hdc вЂ” HDC, lFormat/lOptions/cEntries вЂ” ULONG,
+    РІРѕР·РІСЂР°С‚С‹ HPAL/ULONG/BOOL.
+[x] Fs_palette.hpp вЂ” РѕР±СЉСЏРІР»РµРЅРёСЏ СЃРѕРіР»Р°СЃРѕРІР°РЅС‹ СЃ .cpp.
 
 2.9 Fs_xformstate.cpp / Fs_xformstate.hpp
 [ ] Multiply: dst.lM41 = a.lM41 * b.fxM11 + a.lM42 * b.fxM21
-    + b.lM41. Слагаемые (LONG x FIXED) дают 16 дробных бит,
-    b.lM41 — целое. Нужно ((LONG)a.lM41 * b.fxM11 +
-    (LONG)a.lM42 * b.fxM21) >> 16 + b.lM41. Аналогично lM42.
-    То же в BuildTransform.
+    + b.lM41 вЂ” СЃРјРµС€РµРЅРёРµ FIXED Рё LONG Р±РµР· >> 16. РќСѓР¶РЅРѕ
+    ((LONG)a.lM41 * b.fxM11 + (LONG)a.lM42 * b.fxM21) >> 16
+    + b.lM41. РђРЅР°Р»РѕРіРёС‡РЅРѕ lM42. РўРѕ Р¶Рµ РІ BuildTransform.
+[ ] Fs_XformState::QueryArcParameters вЂ” n/a.
 
-2.10 Fs_polygon.cpp / Fs_region.cpp / Fs_dc.cpp — включения
-[ ] Все три используют g_greDcs; ни один не подключает gre.hpp.
-[ ] Fs_dc.cpp дополнительно нужен pmddi.h (макросы
-    GreDeviceSetDCOrigin, GreNotifyClipChange).
+2.10 Fs_polygon.cpp / Fs_region.cpp / Fs_dc.cpp вЂ” РІРєР»СЋС‡РµРЅРёСЏ
+[x] Р’СЃРµ С‚СЂРё РїРѕРґРєР»СЋС‡Р°СЋС‚ gre.hpp.
+[x] Fs_dc.cpp РїРѕР»СѓС‡Р°РµС‚ pmddi.h С‡РµСЂРµР· gre.hpp.
+
+2.11 Fs_aviop.cpp / Fs_aviop.hpp
+[x] РЎРѕР·РґР°РЅ Fs_aviop.hpp СЃ РѕР±СЉСЏРІР»РµРЅРёСЏРјРё CharRect/CharStr/
+    ScrollRect/UpdateCursor.
+[x] РЎРѕР·РґР°РЅ Fs_aviop.cpp СЃ non-static РѕРїСЂРµРґРµР»РµРЅРёСЏРјРё
+    (LONG __cdecl? вЂ” СѓС‚РѕС‡РЅРёС‚СЊ СЃРѕРіР»Р°СЃРѕРІР°РЅРёРµ РІРѕР·РІСЂР°С‚РѕРІ СЃ pmddim.h).
+[x] gre.hpp РІРєР»СЋС‡Р°РµС‚ Fs_aviop.hpp.
+[x] makefile SOURCES СЃРѕРґРµСЂР¶РёС‚ Fs_aviop.
+[ ] gre.cpp: СѓР±СЂР°С‚СЊ GreDrvCharRect / GreDrvCharStr /
+    GreDrvScrollRect / GreDrvUpdateCursor (Doxygen + GRE_STUB),
+    СЃР»РѕС‚С‹ 0x3B..0x3E РЅР°РїСЂР°РІРёС‚СЊ РЅР° bare-РёРјРµРЅР°.
+[ ] F_platform.h: РґРѕР±Р°РІРёС‚СЊ #define INCL_AVIOP РґРѕ #include <os2.h>
+    РІ Р±Р»РѕРєРµ __OS2__/__OS2V2__ (РІРЅРµ INCL_DDIDEFS). РРЅР°С‡Рµ
+    VioPresentationSpace / LPGridRectRef / LPGridStringRef /
+    LPScrollRectRef РЅРµ РІРёРґРЅС‹ РёР· os2.h (СЂР°Р·РЅРёС†Р° СЃ os2tk45).
+[ ] Р•СЃР»Рё OpenWatcom 1.9 РЅРµ РїРѕРґС‚СЏРіРёРІР°РµС‚ pmavio.h РїРѕ INCL_AVIOP вЂ”
+    СЏРІРЅРѕ #include <pmavio.h> РїРѕСЃР»Рµ <os2.h>.
+
+2.12 Fs_inkpath.cpp / Fs_inkpath.hpp
+[x] Р¤Р°Р№Р»С‹ СЃРѕР·РґР°РЅС‹.
+[x] BeginInkPath/EndInkPath/StrokeInkPath вЂ” non-static, СЃРёРіРЅР°С‚СѓСЂС‹
+    СЃРѕРіР»Р°СЃРѕРІР°РЅС‹ СЃ pmddim.h (5/4/7 ULONG-РїР°СЂР°РјРµС‚СЂРѕРІ).
+[x] makefile SOURCES СЃРѕРґРµСЂР¶РёС‚ Fs_inkpath.
 
 
-3. ВТОРОЙ ЭТАП — LINKAGE
+3. Р’РўРћР РћР™ Р­РўРђРџ вЂ” LINKAGE
 ------------------------
-[x] Снять static с объявлений и определений всех диспетчеров
-    в Fs_*.hpp / Fs_*.cpp. Сейчас gre.cpp берёт их адреса через
-    (PFN)Name в g_tblDriver / g_tblInternal > internal linkage
-    не даёт адрес из другого TU > undefined reference.
-[ ] Снять static с g_greDcs, g_bDriverLoaded, LoadGre2Sdl,
-    NewDc, DestroyDc в gre.cpp; объявить в gre.hpp.
-[ ] Собрать, устранить undefined reference.
+[x] РЎРЅСЏС‚СЊ static СЃ РѕР±СЉСЏРІР»РµРЅРёР№ Рё РѕРїСЂРµРґРµР»РµРЅРёР№ РІСЃРµС… РґРёСЃРїРµС‚С‡РµСЂРѕРІ
+    РІ Fs_*.hpp / Fs_*.cpp.
+[x] g_greDcs РѕРїСЂРµРґРµР»С‘РЅ (gre.cpp), РѕР±СЉСЏРІР»РµРЅ extern РІ gre.hpp.
+[x] g_bDriverLoaded / LoadGre2Sdl / NewDc / DestroyDc РїРµСЂРµРЅРµСЃРµРЅС‹
+    РІ Fs_dc.cpp РєР°Рє static РІРЅСѓС‚СЂРё TU.
+[ ] РџРµСЂРµСЃРѕР±СЂР°С‚СЊ, СѓСЃС‚СЂР°РЅРёС‚СЊ undefined reference.
+    (РќР° OS/2 РїРѕСЃР»РµРґРЅСЏСЏ СЃР±РѕСЂРєР° Р»РёРЅРєРѕРІР°Р»Р°СЃСЊ; РѕСЃС‚Р°Р»СЃСЏ Win32-Р±РёР»Рґ.)
 
 
-4. ТРЕТИЙ ЭТАП — gre.cpp
+4. РўР Р•РўРР™ Р­РўРђРџ вЂ” gre.cpp
 -------------------------
-[ ] GreIntGetHandleStub — GRE_STUB_4, используется на слотах
-    с arity до 10. fnCode попадёт не в тот формальный параметр.
-    Развести по GRE_STUB_N.
-[ ] Gre32Entry2 — не проверяет 0x4000 и не подставляет pInstance.
-    Пока нет arity-2 драйверных функций; либо добавить проверку,
-    либо документировать в шапке.
-[ ] NewDc — жёсткие 640x480x32 в g_greDcs.Create. Заменить на
-    параметры от драйвера/системы.
-[ ] Задокументировать в шапке gre.cpp: MAXTABLEENTRIES < 256,
+[ ] GreIntGetHandleStub вЂ” GRE_STUB_4, РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РЅР° СЃР»РѕС‚Р°С…
+    СЃ arity РґРѕ 10. fnCode РїРѕРїР°РґС‘С‚ РЅРµ РІ С‚РѕС‚ С„РѕСЂРјР°Р»СЊРЅС‹Р№ РїР°СЂР°РјРµС‚СЂ.
+    Р Р°Р·РІРµСЃС‚Рё РїРѕ GRE_STUB_N.
+[ ] Gre32Entry2 вЂ” РЅРµ РїСЂРѕРІРµСЂСЏРµС‚ 0x4000 Рё РЅРµ РїРѕРґСЃС‚Р°РІР»СЏРµС‚ pInstance.
+    РџРѕРєР° РЅРµС‚ arity-2 РґСЂР°Р№РІРµСЂРЅС‹С… С„СѓРЅРєС†РёР№; Р»РёР±Рѕ РґРѕР±Р°РІРёС‚СЊ РїСЂРѕРІРµСЂРєСѓ,
+    Р»РёР±Рѕ РґРѕРєСѓРјРµРЅС‚РёСЂРѕРІР°С‚СЊ РІ С€Р°РїРєРµ.
+[ ] NewDc вЂ” Р¶С‘СЃС‚РєРёРµ 640x480x32 РІ g_greDcs.Create. Р—Р°РјРµРЅРёС‚СЊ РЅР°
+    РїР°СЂР°РјРµС‚СЂС‹ РѕС‚ РґСЂР°Р№РІРµСЂР°/СЃРёСЃС‚РµРјС‹.
+[ ] Р—Р°РґРѕРєСѓРјРµРЅС‚РёСЂРѕРІР°С‚СЊ РІ С€Р°РїРєРµ gre.cpp: MAXTABLEENTRIES < 256,
     g_tblInternal = GRE_DISPATCH_SIZE (256). SelectTable
-    возвращает таблицы разной длины; GetHandler это учитывает.
-[ ] Сверить каждое bare-имя в g_tblDriver с объявлением в
-    gre.hpp и определением в Fs_*.cpp. Таблица
+    РІРѕР·РІСЂР°С‰Р°РµС‚ С‚Р°Р±Р»РёС†С‹ СЂР°Р·РЅРѕР№ РґР»РёРЅС‹; GetHandler СЌС‚Рѕ СѓС‡РёС‚С‹РІР°РµС‚.
+[ ] РЎРІРµСЂРёС‚СЊ РєР°Р¶РґРѕРµ bare-РёРјСЏ РІ g_tblDriver СЃ РѕР±СЉСЏРІР»РµРЅРёРµРј РІ
+    gre.hpp Рё РѕРїСЂРµРґРµР»РµРЅРёРµРј РІ Fs_*.cpp. РўР°Р±Р»РёС†Р°
     slot|name|declared|defined|file.
-[ ] Свести if (!pDc) return ... к единому GPI_ERROR для
-    драйверных функций (сейчас FALSE / GPI_ERROR / RGN_ERROR /
-    0UL в разных местах).
-[ ] Сверить arity всех GRE_DRV_N / GRE_STUB_N с числом параметров
-    макросов в pmddim.h. Расхождение = порча стека.
+[ ] РЎРІРµСЃС‚Рё if (!pDc) return ... Рє РµРґРёРЅРѕРјСѓ GPI_ERROR РґР»СЏ
+    РґСЂР°Р№РІРµСЂРЅС‹С… С„СѓРЅРєС†РёР№ (СЃРµР№С‡Р°СЃ FALSE / GPI_ERROR / RGN_ERROR /
+    0UL РІ СЂР°Р·РЅС‹С… РјРµСЃС‚Р°С…).
+[ ] РЎРІРµСЂРёС‚СЊ arity РІСЃРµС… GRE_DRV_N / GRE_STUB_N СЃ С‡РёСЃР»РѕРј РїР°СЂР°РјРµС‚СЂРѕРІ
+    РјР°РєСЂРѕСЃРѕРІ РІ pmddim.h. Р Р°СЃС…РѕР¶РґРµРЅРёРµ = РїРѕСЂС‡Р° СЃС‚РµРєР°.
+
+4.1 Win32 build
+[x] Fs_DcList::Find / Fs_DcList::Destroy вЂ” РїСЂРёРЅРёРјР°СЋС‚ HDC (РЅРµ
+    ULONG); РІРЅСѓС‚СЂРё (ULONG)hdc РґР»СЏ РєР»СЋС‡Р°. РЈСЃС‚СЂР°РЅСЏРµС‚ E473 РЅР°
+    Win32, РіРґРµ HDC вЂ” void*.
+[x] OpenDC: newHdc == (ULONG)-1 в†’ newHdc == (HDC)-1.
+[ ] РџРѕСЃР»Рµ СЃРјРµРЅС‹ Fs_DcList::Find РЅР° HDC вЂ” РїРµСЂРµСЃРѕР±СЂР°С‚СЊ РІСЃРµ
+    Fs_*.cpp, РєРѕС‚РѕСЂС‹Рµ РїРµСЂРµРґР°СЋС‚ ULONG-РїР°СЂР°РјРµС‚СЂ hdc РІ Find;
+    РїСЂРёРІРµСЃС‚Рё Р»РёР±Рѕ Рє (HDC) РєР°СЃС‚Сѓ, Р»РёР±Рѕ Рє СЃРјРµРЅРµ СЃРёРіРЅР°С‚СѓСЂС‹
+    РґРёСЃРїРµС‚С‡РµСЂР° ULONG hdc в†’ HDC hdc.
+    Р¤Р°Р№Р»С‹-РєР°РЅРґРёРґР°С‚С‹: Fs_palette, Fs_xformstate, Fs_area,
+    Fs_path, Fs_clip, Fs_region, Fs_strings, Fs_polygon,
+    Fs_bitmaps, Fs_winpointers, Fs_aviop.
 
 
-5. ЧЕТВЁРТЫЙ ЭТАП — PALETTE
+5. Р§Р•РўР’РЃР РўР«Р™ Р­РўРђРџ вЂ” PALETTE
 ----------------------------
-Архитектурный блокер. 10 palette-manager функций
-(g_tblInternal 0x40–0x49) — stub; реализация невозможна без:
+РђСЂС…РёС‚РµРєС‚СѓСЂРЅС‹Р№ Р±Р»РѕРєРµСЂ. 10 palette-manager С„СѓРЅРєС†РёР№
+(g_tblInternal 0x40вЂ“0x49) вЂ” stub; СЂРµР°Р»РёР·Р°С†РёСЏ РЅРµРІРѕР·РјРѕР¶РЅР° Р±РµР·:
 
-[ ] PALETTEINFO layout из pmddi.h (поля, выравнивание, флаги
+[ ] PALETTEINFO layout РёР· pmddi.h (РїРѕР»СЏ, РІС‹СЂР°РІРЅРёРІР°РЅРёРµ, С„Р»Р°РіРё
     PC_RESERVED / PC_EXPLICIT / PC_NOCOLLAPSE).
-[ ] Макросы всех 10 функций (сейчас известен только
+[ ] РњР°РєСЂРѕСЃС‹ РІСЃРµС… 10 С„СѓРЅРєС†РёР№ (СЃРµР№С‡Р°СЃ РёР·РІРµСЃС‚РµРЅ С‚РѕР»СЊРєРѕ
     GreCreatePalette).
-[ ] Спецификация logical > device: какие поля PALETTEINFO уходят
-    в GreDeviceCreatePalette (0xD5); кто аллоцирует HDEVPAL;
-    порядок вызовов Create > Select > DeviceCreate.
-[ ] Решение по QueryDefaultPaletteInfo (источник данных).
-[ ] Класс Fs_LogicalPalette (PALETTEINFO-хранилище + HAB +
+[ ] РЎРїРµС†РёС„РёРєР°С†РёСЏ logical > device: РєР°РєРёРµ РїРѕР»СЏ PALETTEINFO СѓС…РѕРґСЏС‚
+    РІ GreDeviceCreatePalette (0xD5); РєС‚Рѕ Р°Р»Р»РѕС†РёСЂСѓРµС‚ HDEVPAL;
+    РїРѕСЂСЏРґРѕРє РІС‹Р·РѕРІРѕРІ Create > Select > DeviceCreate.
+[ ] Р РµС€РµРЅРёРµ РїРѕ QueryDefaultPaletteInfo (РёСЃС‚РѕС‡РЅРёРє РґР°РЅРЅС‹С…).
+[ ] РљР»Р°СЃСЃ Fs_LogicalPalette (PALETTEINFO-С…СЂР°РЅРёР»РёС‰Рµ + HAB +
     HDEVPAL).
-[ ] Класс Fs_PaletteList (HPAL-реестр по образцу Fs_DcList:
-    слоты, mutex, монотонный m_ulNextHpal, SetHab/GetHab,
+[ ] РљР»Р°СЃСЃ Fs_PaletteList (HPAL-СЂРµРµСЃС‚СЂ РїРѕ РѕР±СЂР°Р·С†Сѓ Fs_DcList:
+    СЃР»РѕС‚С‹, mutex, РјРѕРЅРѕС‚РѕРЅРЅС‹Р№ m_ulNextHpal, SetHab/GetHab,
     DestroyByHab).
 
-Fs_Palette — device palette (одна на DC), а 10 palette-manager
-функций работают с logical (HPAL-keyed, без HDC). Хранение в
-Fs_Palette некорректно.
+Fs_Palette вЂ” device palette (РѕРґРЅР° РЅР° DC), Р° 10 palette-manager
+С„СѓРЅРєС†РёР№ СЂР°Р±РѕС‚Р°СЋС‚ СЃ logical (HPAL-keyed, Р±РµР· HDC). РҐСЂР°РЅРµРЅРёРµ РІ
+Fs_Palette РЅРµРєРѕСЂСЂРµРєС‚РЅРѕ.
 
 
-6. ПЯТЫЙ ЭТАП — СТАБЫ В gre.cpp / Fs_*
+6. РџРЇРўР«Р™ Р­РўРђРџ вЂ” РЎРўРђР‘Р« Р’ gre.cpp / Fs_*
 ---------------------------------------
 [ ] OpenScreenChangeArea (0x12), GetScreenChangeArea (0x13),
-    CloseScreenChangeArea (0x14) — GreDrv-stub.
-[ ] SetCurrentPosition (0x18) — GreDrv-stub.
-[ ] GetScreenBits (0x1D), SetScreenBits (0x1E) — GreDrv-stub.
-[ ] GetPel (0x27), SetPel (0x28), ImageData (0x29) — GreDrv-stub.
-[ ] CharRect (0x3B), CharStr (0x3C), ScrollRect (0x3D),
-    UpdateCursor (0x3E) — GreDrv-stub.
+    CloseScreenChangeArea (0x14) вЂ” GreDrv-stub.
+[ ] SetCurrentPosition (0x18) вЂ” GreDrv-stub.
+[ ] GetScreenBits (0x1D), SetScreenBits (0x1E) вЂ” GreDrv-stub.
+[ ] GetPel (0x27), SetPel (0x28), ImageData (0x29) вЂ” GreDrv-stub.
+[x] CharRect (0x3B), CharStr (0x3C), ScrollRect (0x3D),
+    UpdateCursor (0x3E) вЂ” РїРµСЂРµРЅРµСЃРµРЅС‹ РІ Fs_aviop.cpp (stubs).
 [ ] Clip1DPath (0x52), DrawRawPath (0x53), DrawCookedPath (0x54),
-    PathToRegion (0x57), ConvertPath (0x97) — GreDrv-stub.
-[ ] DeviceGetAttributes (0x9D) … GetVisRects (0xDE) — ~50 функций
+    PathToRegion (0x57), ConvertPath (0x97) вЂ” GreDrv-stub.
+[ ] DeviceGetAttributes (0x9D) вЂ¦ GetVisRects (0xDE) вЂ” ~50 С„СѓРЅРєС†РёР№
     GreDrv-stub (attributes, fonts, color, escape, vis rects).
-[ ] GreDrvClipPathCurves (0x7D) — игнорирует pPath/pPipeline,
-    возвращает pDc ? TRUE : FALSE. Реализовать или @warning.
-[ ] DevicePolygonSet (0x59), Polygon3d (0x5C) — EDM2-страницы
-    не найдены. Реализовать или задокументировать.
+[ ] GreDrvClipPathCurves (0x7D) вЂ” РёРіРЅРѕСЂРёСЂСѓРµС‚ pPath/pPipeline,
+    РІРѕР·РІСЂР°С‰Р°РµС‚ pDc ? TRUE : FALSE. Р РµР°Р»РёР·РѕРІР°С‚СЊ РёР»Рё @warning.
+[ ] DevicePolygonSet (0x59), Polygon3d (0x5C) вЂ” EDM2-СЃС‚СЂР°РЅРёС†С‹
+    РЅРµ РЅР°Р№РґРµРЅС‹. Р РµР°Р»РёР·РѕРІР°С‚СЊ РёР»Рё Р·Р°РґРѕРєСѓРјРµРЅС‚РёСЂРѕРІР°С‚СЊ.
 [ ] Oval (0x0D), CookWholePath (0x0E), CookPathCurves (0x0F),
-    BoxExclusive (0x10), RenderPath (0x11) — EDM2-страницы
-    не найдены.
-[ ] DrawRLE (0x58) — см. 2.6.
+    BoxExclusive (0x10), RenderPath (0x11) вЂ” EDM2-СЃС‚СЂР°РЅРёС†С‹
+    РЅРµ РЅР°Р№РґРµРЅС‹.
+[ ] DrawRLE (0x58) вЂ” СЃРј. 2.6.
 [ ] CombineShortLineRegion (0x67), PaintRegion (0x69),
-    FrameRegion (0x6B), SetRegionOwner (0x6A) — см. 2.5.
+    FrameRegion (0x6B), SetRegionOwner (0x6A) вЂ” СЃРј. 2.5.
 
 
-7. ШЕСТОЙ ЭТАП — ДОКУМЕНТАЦИЯ
+7. РЁР•РЎРўРћР™ Р­РўРђРџ вЂ” Р”РћРљРЈРњР•РќРўРђР¦РРЇ
 ------------------------------
-[ ] gre.cpp — Doxygen для OpenDC, CloseDC, SetupDC,
-    NotifyClipChange, GreInt*, real-функций GreDrv* по образцу
+[ ] gre.cpp вЂ” Doxygen РґР»СЏ OpenDC, CloseDC, SetupDC,
+    NotifyClipChange, GreInt*, real-С„СѓРЅРєС†РёР№ GreDrv* РїРѕ РѕР±СЂР°Р·С†Сѓ
     gre_arcs.cpp.
-[ ] Fs_winpointers — докблоки привести к текущим сигнатурам.
-[ ] Fs_region — PaintRegion, FrameRegion, SetRegionOwner,
-    CombineShortLineRegion: @warning о неполной реализации
-    (до реализации).
+[ ] Fs_winpointers вЂ” РґРѕРєР±Р»РѕРєРё СЃРѕРіР»Р°СЃРѕРІР°РЅС‹ СЃ СЃРёРіРЅР°С‚СѓСЂР°РјРё.
+[ ] Fs_region вЂ” PaintRegion, FrameRegion, SetRegionOwner,
+    CombineShortLineRegion: @warning Рѕ РЅРµРїРѕР»РЅРѕР№ СЂРµР°Р»РёР·Р°С†РёРё.
+[x] Fs_aviop вЂ” РґРѕРєР±Р»РѕРєРё СЃ EDM2 Reference / Support / Possible
+    Errors.
+[x] Fs_inkpath вЂ” РґРѕРєР±Р»РѕРєРё РїСЂРёРІРµРґРµРЅС‹ РІ СЃРѕРѕС‚РІРµС‚СЃС‚РІРёРµ
+    (EDM2 page not found, @note).
 
 
-8. УНИФИКАЦИЯ
+8. РЈРќРР¤РРљРђР¦РРЇ
 -------------
-[ ] BOXPARAMS и BOXDATA — сверить, одна ли структура. Проверить
-    BOXDATA-функции (BoxInterior, BoxBoundary, BoxBoth) на
-    согласованность типов.
-```
+[ ] BOXPARAMS Рё BOXDATA вЂ” СЃРІРµСЂРёС‚СЊ, РѕРґРЅР° Р»Рё СЃС‚СЂСѓРєС‚СѓСЂР°. РџСЂРѕРІРµСЂРёС‚СЊ
+    BOXDATA-С„СѓРЅРєС†РёРё (BoxInterior, BoxBoundary, BoxBoth) РЅР°
+    СЃРѕРіР»Р°СЃРѕРІР°РЅРЅРѕСЃС‚СЊ С‚РёРїРѕРІ.
+[ ] Fs_bitmaps.cpp: RestoreScreenBits (ULONG) vs
+    Fs_bitmaps.hpp (BOOL) вЂ” РІРµСЂРЅСѓС‚СЊ РѕРґРёРЅ С‚РёРї.
+[ ] Fs_bitmaps.cpp: DeviceSetCursor (ULONG) vs
+    Fs_bitmaps.hpp (BOOL) вЂ” РІРµСЂРЅСѓС‚СЊ РѕРґРёРЅ С‚РёРї.
+[ ] Fs_arc.cpp: С„СѓРЅРєС†РёСЏ Arc / Box* РїСЂРёРЅРёРјР°РµС‚ HDC hdc вЂ” РЅР° Win32
+    HDC == void*, РІСЃРµ РѕР±СЂР°С‰РµРЅРёСЏ Find/Destroy РґРѕР»Р¶РЅС‹ Р±С‹С‚СЊ С‡РµСЂРµР·
+    HDC-СЃРёРіРЅР°С‚СѓСЂСѓ Fs_DcList.
+[ ] РЎРІРµСЂРёС‚СЊ РІРѕР·РІСЂР°С‚С‹ РґРёСЃРїРµС‚С‡РµСЂРѕРІ Fs_aviop СЃ pmddim.h вЂ” С‚Р°Рј
+    (ULONG) cast РѕС‚ РјР°РєСЂРѕСЃР°, Р·РЅР°С‡РёС‚ С„СѓРЅРєС†РёСЏ РјРѕР¶РµС‚ Р±С‹С‚СЊ LONG/BOOL
+    РёР»Рё ULONG; РІС‹Р±СЂР°С‚СЊ РµРґРёРЅС‹Р№ СЃС‚РёР»СЊ.
+[ ] gre.hpp: РїРѕСЂСЏРґРѕРє include Fs_*.hpp вЂ” СѓР±РµРґРёС‚СЊСЃСЏ, С‡С‚Рѕ РІСЃРµ
+    .hpp, РёСЃРїРѕР»СЊР·СѓСЋС‰РёРµ HDC / HPAL / ULONG / LONG, РёРґСѓС‚ РїРѕСЃР»Рµ
+    gre_debug.hpp / F_platform.h (С‡РµСЂРµР· gre.hpp).

@@ -202,7 +202,7 @@ BOOL Fs_Area::SetAttributes(LONG lPrimType, ULONG flDefsMask,
  * Refer to the "Error Explanations" section in the Presentation Manager
  * Programming Reference for further explanation.
  */
-ULONG __cdecl BeginArea(ULONG hdc, ULONG flOptions,
+ULONG __cdecl BeginArea(HDC hdc, ULONG flOptions,
                                       ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -249,7 +249,7 @@ ULONG __cdecl BeginArea(ULONG hdc, ULONG flOptions,
  * Refer to the "Error Explanations" section in the Presentation Manager
  * Programming Reference for further explanation.
  */
-ULONG __cdecl EndArea(ULONG hdc, ULONG flCancel,
+ULONG __cdecl EndArea(HDC hdc, ULONG flCancel,
                                     ULONG pInstance, ULONG lFunction)
 {
     Fs_Dc *pDc = g_greDcs.Find(hdc);
@@ -291,7 +291,7 @@ ULONG __cdecl EndArea(ULONG hdc, ULONG flCancel,
  * @par Possible Errors
  * No verifiable error list found; left undocumented.
  */
-ULONG __cdecl AreaSetAttributes(ULONG hdc, ULONG lPrimType,
+ULONG __cdecl AreaSetAttributes(HDC hdc, ULONG lPrimType,
                                               ULONG flDefsMask, ULONG flAttrsMask,
                                               ULONG pAttrs, ULONG pInstance,
                                               ULONG lFunction)

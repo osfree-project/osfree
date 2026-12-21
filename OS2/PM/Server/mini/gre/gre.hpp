@@ -2,6 +2,8 @@
 #define INCL_DDIDEFS
 #define INCL_WINPOINTERS
 #define INCL_AVIOP
+#define INCL_GPIREGIONS
+#define INCL_GPITRANSFORMS
 #include "F_platform.h"
 
 #include "Fs_config.hpp"

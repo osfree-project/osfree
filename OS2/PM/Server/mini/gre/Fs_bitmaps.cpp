@@ -497,16 +497,17 @@ ULONG __cdecl SaveScreenBits(HDC hdc, PRECTL prclRect,
  * "Clipping is done on the restored bits, as necessary."
  *
  */
-ULONG __cdecl RestoreScreenBits(HDC hdc, ULONG hsbBits,
+BOOL __cdecl RestoreScreenBits(HDC hdc, LHANDLE hsbBits,
                                        PRECTL prclRect, ULONG flOptions,
                                        PVOID pInstance, ULONG lFunction)
+
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE] RestoreScreenBits(fn=0x%lx)",
                              (unsigned long)lFunction);
     (void)hdc; (void)hsbBits; (void)prclRect; (void)flOptions; (void)pInstance;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return FALSE;
 }
 
 /*!
@@ -526,7 +527,7 @@ ULONG __cdecl RestoreScreenBits(HDC hdc, ULONG hsbBits,
  * @param [in] lFunction    High-order WORD=flags; low-order
  *                          WORD=NGreDeviceSetCursor.
  *
- * @return BOOLEAN success indicator.
+ * @return BOOL   success indicator.
  * @retval TRUE   Successful.
  * @retval FALSE  Error.
  *
@@ -556,7 +557,7 @@ ULONG __cdecl RestoreScreenBits(HDC hdc, ULONG hsbBits,
  * Programming Reference for further explanation.
  *
  */
-ULONG __cdecl DeviceSetCursor(HDC hdc, PPOINTL pptlHotSpot,
+BOOL __cdecl DeviceSetCursor(HDC hdc, PPOINTL pptlHotSpot,
                                      HBITMAP hbm, PVOID pInstance,
                                      ULONG lFunction)
 {
@@ -565,5 +566,5 @@ ULONG __cdecl DeviceSetCursor(HDC hdc, PPOINTL pptlHotSpot,
                              (unsigned long)lFunction);
     (void)hdc; (void)pptlHotSpot; (void)hbm; (void)pInstance;
     F_DbgCtxExitf(ctx, "GPI_ERROR (stub)");
-    return (ULONG)GPI_ERROR;
+    return FALSE;
 }

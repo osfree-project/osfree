@@ -11,6 +11,8 @@
 #define INCL_WINSYS
 #endif
 
+  #define FAR far
+
   /* ---------- Базовые типы ---------- */
   typedef unsigned long DWORD;
   typedef unsigned int  UINT;
@@ -68,6 +70,7 @@
   typedef void *HMODULE;
   typedef HMODULE  HLIB;
   typedef void *HANDLE;
+  typedef HANDLE LHANDLE;
   typedef void *HMQ;
   typedef HANDLE HMTX;
   typedef void *HINSTANCE;
@@ -100,6 +103,10 @@
   #define EXTERN extern "C" 
 
   #define WINAPI __stdcall
+
+#define FIXEDINT(fx)                 ((SHORT)HIUSHORT(fx))
+#define FIXEDFRAC(fx)                (LOUSHORT(fx))
+#define MAKEFIXED(intpart,fractpart) MAKELONG(fractpart,intpart)
 
   /* ---------- Коды ошибок GPI ---------- */
   #define GPI_ERROR 0
@@ -1001,10 +1008,6 @@ typedef struct _IMAGEBUNDLE {
   #define ABB_SYMBOL         0x0020L
   #define ABB_REF_POINT      0x0040L
 
-  #define BA_NOBOUNDARY      0L
-  #define BA_BOUNDARY        1L
-  #define BA_ALTERNATE       0L
-  #define BA_WINDING         2L
 
   #define IBB_COLOR                  0x0001L
   #define IBB_BACK_COLOR             0x0002L
@@ -2197,6 +2200,69 @@ typedef struct _POINTERINFO {
 /* Fill options for GpiFloodFill */
 #define FF_BOUNDARY                     0L
 #define FF_SURFACE                      1L
+
+#endif
+
+#if defined(INCL_GPIPRIMITIVES) || !defined(INCL_NOCOMMON)
+
+#define BA_NOBOUNDARY 0
+#define BA_BOUNDARY   1
+#define BA_ALTERNATE  0
+#define BA_WINDING    2
+#define BA_INCL       0
+#define BA_EXCL       8
+
+#endif
+
+#define DEV_ERROR                 0
+#define DEV_OK                    1
+#define DEV_BAD_PARAMETERS        2
+#define DEV_WARNING               3
+#define DEV_PROP_BUF_TOO_SMALL    4
+#define DEV_ITEM_BUF_TOO_SMALL    5
+#define DEV_INV_INP_JOBPROPERTIES 6
+
+#if defined(INCL_GPITRANSFORMS)
+
+#define CVTC_WORLD        1
+#define CVTC_MODEL        2
+#define CVTC_DEFAULTPAGE  3
+#define CVTC_PAGE         4
+#define CVTC_DEVICE       5
+
+#endif
+
+#if defined(INCL_GPIREGIONS)
+#define CRGN_OR   1
+#define CRGN_COPY 2
+#define CRGN_XOR  4
+#define CRGN_AND  6
+#define CRGN_DIFF 7
+
+#define EQRGN_ERROR    0
+#define EQRGN_NOTEQUAL 1
+#define EQRGN_EQUAL    2
+
+#define HRGN_ERROR ((HRGN)-1)
+
+#define PRGN_ERROR   0
+#define PRGN_OUTSIDE 1
+#define PRGN_INSIDE  2
+
+#define RECTDIR_LFRT_TOPBOT 1
+#define RECTDIR_RTLF_TOPBOT 2
+#define RECTDIR_LFRT_BOTTOP 3
+#define RECTDIR_RTLF_BOTTOP 4
+
+#define RGN_ERROR   0
+#define RGN_NULL    1
+#define RGN_RECT    2
+#define RGN_COMPLEX 3
+
+#define RRGN_ERROR   0
+#define RRGN_OUTSIDE 1
+#define RRGN_PARTIAL 2
+#define RRGN_INSIDE  3
 
 #endif
 
