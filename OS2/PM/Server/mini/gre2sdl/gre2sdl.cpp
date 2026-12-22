@@ -219,7 +219,6 @@ public:
  */
 typedef struct _GRE2SDL_INSTANCE
 {
-    LONG   lColor;      /*!< Foreground colour, OS/2 0x00BBGGRR layout. */
     USHORT usFgMix;     /*!< Foreground mix (FM_*). Default FM_OVERPAINT. */
     USHORT usBgMix;     /*!< Background mix (BM_*). Default BM_OVERPAINT. */
     POINTL ptlCurPos;   /*!< Current position for this DC. */
@@ -2226,7 +2225,7 @@ extern "C" ULONG EXPENTRY OS2_PM_DRV_ENABLE(ULONG ulSubFunc,
         }
         inst = (PGRE2SDL_INSTANCE)pv;
         memset(inst, 0, sizeof(*inst));
-        inst->lColor          = 0x00FFFFFF;
+//        inst->lColor          = 0x00FFFFFF;
         inst->usFgMix         = FM_OVERPAINT;
         inst->usBgMix         = BM_OVERPAINT;
         inst->ptlCurPos.x     = 0;
@@ -2363,7 +2362,7 @@ static ULONG __cdecl Gre2SdlPolyLine(ULONG hdc, ULONG pptl, ULONG cPoints,
 
     if (!inst || !pts || cPoints < 2) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentLineAttributes.lbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     for (i = 0; i < cPoints - 1; i++) {
@@ -2397,7 +2396,7 @@ static ULONG __cdecl Gre2SdlPolyMarker(ULONG hdc, ULONG pptl, ULONG cPoints,
 
     if (!inst || !pts || cPoints < 1) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentMarkerAttributes.mbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     for (i = 0; i < cPoints; i++) {
@@ -2428,7 +2427,7 @@ static ULONG __cdecl Gre2SdlBoxInterior(ULONG hdc, ULONG pBoxParams,
 
     if (!inst || !bp) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentPatternAttributes.abnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
@@ -2460,7 +2459,7 @@ static ULONG __cdecl Gre2SdlBoxBoundary(ULONG hdc, ULONG pBoxParams,
 
     if (!inst || !bp) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentPatternAttributes.abnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
@@ -2492,7 +2491,7 @@ static ULONG __cdecl Gre2SdlBoxBoth(ULONG hdc, ULONG pBoxParams,
 
     if (!inst || !bp) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentPatternAttributes.abnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
@@ -2535,7 +2534,7 @@ static ULONG __cdecl Gre2SdlFullArcBoth(ULONG hdc, ULONG fxMultiplier,
 
     if (!inst || rx <= 0) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentPatternAttributes.abnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     for (w = 0; w < rx * 2; w++) {
@@ -2622,7 +2621,7 @@ static ULONG __cdecl Gre2SdlCharString(ULONG hdc, ULONG cch, ULONG pch,
 
     if (!inst) { F_DbgCtxExitf(ctx, "-1 (no inst)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentTextAttributes.cbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     CanvasPixel(inst->ptlCurPos.x, inst->ptlCurPos.y, r, g, b, inst);
@@ -2808,26 +2807,26 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
         }
         case PRIM_CHAR: {
             PCHARBUNDLE cb = (PCHARBUNDLE)pb;
-            if (flAttrsMask & CBB_COLOR)
-                inst->lColor = cb->lColor & 0x00FFFFFF;
-            if (flAttrsMask & CBB_MIX_MODE)
-                inst->usFgMix = cb->usMixMode;
+//            if (flAttrsMask & CBB_COLOR)
+//                inst->lColor = cb->lColor & 0x00FFFFFF;
+//            if (flAttrsMask & CBB_MIX_MODE)
+//                inst->usFgMix = cb->usMixMode;
             break;
         }
         case PRIM_MARKER: {
             PMARKERBUNDLE mb = (PMARKERBUNDLE)pb;
-            if (flAttrsMask & MBB_COLOR)
-                inst->lColor = mb->lColor & 0x00FFFFFF;
-            if (flAttrsMask & MBB_MIX_MODE)
-                inst->usFgMix = mb->usMixMode;
+//            if (flAttrsMask & MBB_COLOR)
+//                inst->lColor = mb->lColor & 0x00FFFFFF;
+//            if (flAttrsMask & MBB_MIX_MODE)
+//                inst->usFgMix = mb->usMixMode;
             break;
         }
         case PRIM_AREA: {
             PAREABUNDLE ab = (PAREABUNDLE)pb;
-            if (flAttrsMask & ABB_COLOR)
-                inst->lColor = ab->lColor & 0x00FFFFFF;
-            if (flAttrsMask & ABB_MIX_MODE)
-                inst->usFgMix = ab->usMixMode;
+//            if (flAttrsMask & ABB_COLOR)
+//                inst->lColor = ab->lColor & 0x00FFFFFF;
+//            if (flAttrsMask & ABB_MIX_MODE)
+//                inst->usFgMix = ab->usMixMode;
             break;
         }
         case PRIM_IMAGE: {
@@ -2838,7 +2837,7 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
             return FALSE;
         }
     }
-    F_DbgCtxExitf(ctx, "0 (lColor=0x%06lx)", (unsigned long)(inst->lColor));
+    F_DbgCtxExitf(ctx, "TRUE");
     return TRUE;
 }
 
@@ -2864,31 +2863,31 @@ static ULONG __cdecl Gre2SdlGetAttributes(ULONG hdc, ULONG lPrimType,
     switch (lPrimType) {
         case PRIM_LINE: {
             PLINEBUNDLE lb = (PLINEBUNDLE)pb;
-            if (flAttrs & LBB_COLOR)          lb->lColor     = inst->lColor;
+//            if (flAttrs & LBB_COLOR)          lb->lColor     = inst->lColor;
             if (flAttrs & LBB_MIX_MODE)       lb->usMixMode  = inst->usFgMix;
             if (flAttrs & LBB_BACK_MIX_MODE)  lb->usBackMixMode = inst->usBgMix;
             break;
         }
         case PRIM_CHAR: {
             PCHARBUNDLE cb = (PCHARBUNDLE)pb;
-            if (flAttrs & CBB_COLOR)    cb->lColor    = inst->lColor;
+//            if (flAttrs & CBB_COLOR)    cb->lColor    = inst->lColor;
             if (flAttrs & CBB_MIX_MODE) cb->usMixMode = inst->usFgMix;
             break;
         }
         case PRIM_MARKER: {
             PMARKERBUNDLE mb = (PMARKERBUNDLE)pb;
-            if (flAttrs & MBB_COLOR)    mb->lColor    = inst->lColor;
+//            if (flAttrs & MBB_COLOR)    mb->lColor    = inst->lColor;
             if (flAttrs & MBB_MIX_MODE) mb->usMixMode = inst->usFgMix;
             break;
         }
         case PRIM_AREA: {
             PAREABUNDLE ab = (PAREABUNDLE)pb;
-            if (flAttrs & ABB_COLOR)    ab->lColor    = inst->lColor;
+//            if (flAttrs & ABB_COLOR)    ab->lColor    = inst->lColor;
             if (flAttrs & ABB_MIX_MODE) ab->usMixMode = inst->usFgMix;
             break;
         }
     }
-    F_DbgCtxExitf(ctx, "0 (lColor=0x%06lx)", (unsigned long)(inst->lColor & 0x00FFFFFF));
+    F_DbgCtxExitf(ctx, "0");
     return 0;
 }
 
@@ -3114,7 +3113,7 @@ static ULONG __cdecl Gre2SdlSetPel(ULONG hdc, ULONG pptl,
 
     if (!inst || !p) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
-    Os2ColorToRgb(inst->lColor, &r, &g, &b);
+    Os2ColorToRgb(inst->CurrentLineAttributes.lbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     CanvasPixel(p->x, p->y, r, g, b, inst);
