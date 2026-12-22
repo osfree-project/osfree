@@ -5,7 +5,7 @@
 #include "pmclient.h"
 #include <string.h>
 
-#define DBG_TAG "PMMERGE"
+#include "pmmerge.hpp"
 
 extern "C"
 {

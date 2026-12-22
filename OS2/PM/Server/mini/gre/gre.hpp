@@ -18,6 +18,7 @@
 #define INCL_GRE_PATHS
 #define INCL_DDIPATHS
 #define INCL_DDIMISC
+#define INCL_DDIBUNDLES
 #include "pmddi.h"
 
 #include "F_debug.h"

@@ -29,7 +29,7 @@ ADD_COPT = -bt=nt
 
 ADD_COPT = -i=$(SRCDIR)..$(SEP)include -i=$(SRCDIR)..$(SEP)..$(SEP)include -sg -of+
 DLLOPT  = initinstance terminstance
-OPTIONS = manyautodata, caseexact
+OPTIONS += caseexact
 
 IMPORTS = &
 # utlapi

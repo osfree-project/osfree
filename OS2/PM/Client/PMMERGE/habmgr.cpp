@@ -34,9 +34,9 @@
 #include "pmclient.h"
 #include <string.h>
 
-extern "C" {
+#include "pmmerge.hpp"
 
-#define DBG_TAG "PMMERGE"
+extern "C" {
 
 HAB APIENTRY Win32Initialize(ULONG flOptions)
 {

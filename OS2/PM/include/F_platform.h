@@ -18,7 +18,6 @@
    #define INCL_GPIPRIMITIVES
    #define INCL_GPIREGIONS
    #define INCL_GPITRANSFORMS
-
 #endif /* INCL_DDIDEFS */
 
 #endif

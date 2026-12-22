@@ -4704,61 +4704,154 @@ GRE_STUB_6 (GreIntGetAttributesStub)
 
 /*!
  * @brief Internal GRE handler for GreSetAttributes - set presentation
- *        driver attributes for a primitive type.
- *
+ *   driver attributes for a primitive type.
  * @param [in] a1         Device context handle.
  * @param [in] a2         Primitive type (lPrimType) whose attributes
- *                        are being set.
- * @param [in] a3         Attribute selector (lAttribute).
+ *                   are being set.
+ * @param [in] a3         Default attribute mask (flDefsMask). Attributes
+ *                   whose flags are set in both flDefsMask and
+ *                   flAttrsMask are set to their default values.
  * @param [in] a4         Attribute value mask (flAttrsMask) selecting
- *                        which fields of a5 are valid.
- * @param [in] a5         Pointer to a BUNDLE structure that supplies
- *                        the new attribute values.
+ *                   which fields of a5 are valid.
+ * @param [in] a5         Pointer to a plain BUNDLE structure
+ *                   (LINEBUNDLE, MARKERBUNDLE, CHARBUNDLE,
+ *                   AREABUNDLE, or IMAGEBUNDLE) that supplies the
+ *                   new attribute values. May be NULL when all
+ *                   requested attributes are being reset to defaults.
  * @param [in] a6         Reserved.  Not described by EDM2.
  * @param [in] fnCode     High-order WORD=flags; low-order
- *                        WORD=NGreSetAttributes.
- *
+ *                   WORD=NGreSetAttributes.
  * @return BOOLEAN success indicator.
  * @retval TRUE   Attributes accepted.
  * @retval FALSE  Error.
- *
  * @par EDM2 Reference
  * GreSetAttributes (INCL_GRE_DEVSUPPORT, NGre 0x00004218):
- * "GreSetAttributes sets one or more presentation driver attributes
- * for a given primitive type.  The attribute is selected by
- * lPrimType and lAttribute; the flAttrsMask identifies which fields
- * within the bundle are valid."
- *
+ * "GreSetAttributes sets the attributes for the specified primitive
+ * type according to the flags set in flDefsMask and flAttrsMask."
+ * Only attributes whose flags are set in flAttrsMask are modified.
+ * Attributes whose flags are set in both flDefsMask and flAttrsMask
+ * are set to their default values.
  * @par Support
  * | Simulated | Hooked | Chained |
- * |-----------|--------|---------|
  * |    No     |   No   |   No    |
- *
- * @par Possible Errors
- * When an error is detected, the handling routine must call
- * WinSetErrorInfo to post the condition.  Error codes for conditions
- * that the handling routine is expected to check include:
- * - PMERR_INV_HDC
- * - PMERR_INV_PRIMITIVE_TYPE
- * - PMERR_UNSUPPORTED_ATTR
- * - PMERR_UNSUPPORTED_ATTR_VALUE
- *
- * @par Remarks
- * GreSetAttributes is GRE-internal and is the generic counterpart of
- * the more specific GreDeviceSetAttributes.  The engine uses it when
- * it propagates a batch of attribute changes to the driver, for
- * example when a SaveDC or RestoreDC moves attributes through the
- * save stack.  A driver that cannot accept an attribute value must
- * reject the call as a whole and leave the previous value in place;
- * partial acceptance is not permitted.
- *
  * @note Installed in g_tblInternal slot 0x18.  The public macro
- *       GreSetAttributes(a,b,c,d,e) expands to Gre32Entry7, so the
- *       handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
- *       pmddim-inserted placeholder replaced with the instance
- *       pointer.
+ *   GreSetAttributes(a,b,c,d,e) expands to Gre32Entry7, so the
+ *   handler receives (a1, a2, a3, a4, a5, a6, fnCode); a6 is the
+ *   pmddim-inserted placeholder replaced with the instance
+ *   pointer.
+ * @note GreSetAttributes receives plain bundles (LINEBUNDLE, etc.)
+ *   while GreDeviceSetAttributes expects device bundles
+ *   (DLINEBUNDLE, etc.). This handler constructs the appropriate
+ *   device bundle on the stack before forwarding to the driver.
  */
-GRE_STUB_7 (GreIntSetAttributesStub)
+ULONG __cdecl SetAttributes(ULONG a1, ULONG a2, ULONG a3, ULONG a4, ULONG a5, ULONG a6, ULONG fnCode)
+{
+    int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
+                             "[GRE] GreSetAttributes(hdc=%lu, prim=%lu, "
+                             "defs=0x%lx, attrs=0x%lx, fn=0x%lx)",
+                             (unsigned long)a1, (unsigned long)a2,
+                             (unsigned long)a3, (unsigned long)a4,
+                             (unsigned long)fnCode);
+    HDC      hdc         = (HDC)a1;
+    ULONG    lPrimType   = a2;
+    ULONG    flDefsMask  = a3;
+    ULONG    flAttrsMask = a4;
+    PBUNDLE  pAttrs      = (PBUNDLE)a5;
+    Fs_Dc   *pDc;
+    ULONG    rc;
+
+    (void)a6;
+
+    pDc = g_greDcs.Find(hdc);
+    if (!pDc) {
+        F_DbgCtxExitf(ctx, "GPI_ERROR (no DC for hdc=%lu)",
+                      (unsigned long)a1);
+        return (ULONG)GPI_ERROR;
+    }
+
+    /* All five bundle types begin with LONG lColor at offset 0, and
+     * the color mask bit is 0x0001 for every type (LBB_COLOR,
+     * MBB_COLOR, CBB_COLOR, ABB_COLOR, IBB_COLOR). */
+    if (flAttrsMask & 0x0001UL) {
+        LONG lColor;
+        if (flDefsMask & 0x0001UL) {
+            lColor = 0L;   /* default foreground color */
+        } else if (pAttrs) {
+            lColor = *(LONG *)pAttrs;
+        } else {
+            lColor = 0L;
+        }
+        pDc->SetColor(lColor);
+    }
+
+    /* Construct the device bundle and forward to the driver. */
+    switch (lPrimType) {
+    case PRIM_LINE: {
+        DLINEBUNDLE db;
+        memset(&db, 0, sizeof(db));
+        db.cAttr = sizeof(LINEBUNDLE);
+        db.cDefs = sizeof(LINEDEFS);
+        if (pAttrs) memcpy(&db.lbnd, pAttrs, sizeof(LINEBUNDLE));
+        rc = GreDeviceSetAttributes(hdc, lPrimType,
+                                    flDefsMask, flAttrsMask,
+                                    (PBUNDLE)&db);
+        break;
+    }
+    case PRIM_CHAR: {
+        DCHARBUNDLE db;
+        memset(&db, 0, sizeof(db));
+        db.cAttr = sizeof(CHARBUNDLE);
+        db.cDefs = sizeof(CHARDEFS);
+        if (pAttrs) memcpy(&db.cbnd, pAttrs, sizeof(CHARBUNDLE));
+        rc = GreDeviceSetAttributes(hdc, lPrimType,
+                                    flDefsMask, flAttrsMask,
+                                    (PBUNDLE)&db);
+        break;
+    }
+    case PRIM_MARKER: {
+        DMARKERBUNDLE db;
+        memset(&db, 0, sizeof(db));
+        db.cAttr = sizeof(MARKERBUNDLE);
+        db.cDefs = sizeof(MARKERDEFS);
+        if (pAttrs) memcpy(&db.mbnd, pAttrs, sizeof(MARKERBUNDLE));
+        rc = GreDeviceSetAttributes(hdc, lPrimType,
+                                    flDefsMask, flAttrsMask,
+                                    (PBUNDLE)&db);
+        break;
+    }
+    case PRIM_AREA: {
+        DAREABUNDLE db;
+        memset(&db, 0, sizeof(db));
+        db.cAttr = sizeof(AREABUNDLE);
+        db.cDefs = sizeof(AREADEFS);
+        if (pAttrs) memcpy(&db.abnd, pAttrs, sizeof(AREABUNDLE));
+        rc = GreDeviceSetAttributes(hdc, lPrimType,
+                                    flDefsMask, flAttrsMask,
+                                    (PBUNDLE)&db);
+        break;
+    }
+    case PRIM_IMAGE: {
+        DIMAGEBUNDLE db;
+        memset(&db, 0, sizeof(db));
+        db.cAttr = sizeof(IMAGEBUNDLE);
+        db.cDefs = 0;
+        if (pAttrs) memcpy(&db.ibnd, pAttrs, sizeof(IMAGEBUNDLE));
+        rc = GreDeviceSetAttributes(hdc, lPrimType,
+                                    flDefsMask, flAttrsMask,
+                                    (PBUNDLE)&db);
+        break;
+    }
+    default:
+        F_DbgCtxExitf(ctx, "GPI_ERROR (bad prim type %lu)",
+                      (unsigned long)lPrimType);
+        return (ULONG)GPI_ERROR;
+    }
+
+    F_DbgCtxExitf(ctx, "%s (rc=%lu)", rc ? "TRUE" : "FALSE",
+                  (unsigned long)rc);
+    return rc ? (ULONG)TRUE : (ULONG)FALSE;
+}
+
 
 /*!
  * @brief Internal GRE handler for GreSetDefaultAttributes - set the
@@ -8030,7 +8123,7 @@ static PFN g_tblInternal[GRE_DISPATCH_SIZE] = {
     /* 0x15 */ (PFN)GreIntSetBitmapDimensionStub,
     /* 0x16 */ (PFN)GreIntSetCursorStub,
     /* 0x17 */ (PFN)GreIntGetAttributesStub,
-    /* 0x18 */ (PFN)GreIntSetAttributesStub,
+    /* 0x18 */ (PFN)SetAttributes,
     /* 0x19 */ (PFN)GreIntSetGlobalAttributeStub,
     /* 0x1A */ (PFN)GreIntSetBitmapOwnerStub,
     /* 0x1B */ (PFN)GreIntGetDefaultAttributesStub,

@@ -13,7 +13,9 @@
 
 #define INCL_BASE
 #define INCL_GPIPRIMITIVES
+#define INCL_WINSYS
 #include "F_platform.h"
+
 #define INCL_GREALL
 #define INCL_DDIPATHS
 #define INCL_DDIBUNDLES

@@ -92,6 +92,8 @@
 #define F_DBG_SEC_GPI_PROXIES   21
 /*! @brief Debug section: GPI unimplemented stubs (unimpl.cpp). */
 #define F_DBG_SEC_GPI_UNIMPL    24
+/*! @brief Debug section: PMMERGE.DLL. */
+#define F_DBG_SEC_PMMERGE      28
 /*! @brief Debug section: PMCLIENT.DLL (init, connect, reconnect, keepalive). */
 #define F_DBG_SEC_PMCLIENT      30
 /*! @brief Debug section: PMTCP transport. */

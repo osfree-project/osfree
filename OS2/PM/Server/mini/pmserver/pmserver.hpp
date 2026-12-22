@@ -29,4 +29,3 @@
  * @brief Debug subsystem tag used by F_DbgPrint in this module.
  */
 #define DBG_SECTION F_DBG_SEC_PMSERVER
-

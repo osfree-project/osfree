@@ -287,16 +287,45 @@
   #define HIGHER_PRI              1L
 
   /* ---------- Foreground/background mix modes (PMGPI.H) ---------- */
-  #define FM_OR                1L
-  #define FM_XOR               4L
-  #define FM_AND               6L
-  #define FM_OVERPAINT         2L
-  #define FM_LEAVEALONE        5L
-  #define BM_OR                1L
-  #define BM_OVERPAINT         2L
-  #define BM_XOR               4L
-  #define BM_AND               6L
-  #define BM_LEAVEALONE        5L
+#define FM_ERROR         (-1)
+#define FM_DEFAULT         0
+#define FM_OR              1
+#define FM_OVERPAINT       2
+#define FM_XOR             4
+#define FM_LEAVEALONE      5
+#define FM_AND             6
+#define FM_SUBTRACT        7
+#define FM_MASKSRCNOT      8
+#define FM_ZERO            9
+#define FM_NOTMERGESRC    10
+#define FM_NOTXORSRC      11
+#define FM_INVERT         12
+#define FM_MERGESRCNOT    13
+#define FM_NOTCOPYSRC     14
+#define FM_MERGENOTSRC    15
+#define FM_NOTMASKSRC     16
+#define FM_ONE            17
+
+#define BM_ERROR          (-1)
+#define BM_DEFAULT          0
+#define BM_OR               1
+#define BM_OVERPAINT        2
+#define BM_XOR              4
+#define BM_LEAVEALONE       5
+#define BM_AND              6
+#define BM_SUBTRACT         7
+#define BM_MASKSRCNOT       8
+#define BM_ZERO             9
+#define BM_NOTMERGESRC     10
+#define BM_NOTXORSRC       11
+#define BM_INVERT          12
+#define BM_MERGESRCNOT     13
+#define BM_NOTCOPYSRC      14
+#define BM_MERGENOTSRC     15
+#define BM_NOTMASKSRC      16
+#define BM_ONE             17
+#define BM_SRCTRANSPARENT  18
+#define BM_DESTTRANSPARENT 19
 
   /* ---------- MAKELONG (Win32) ---------- */
     #define MAKELONG(a, b) \
@@ -2266,6 +2295,52 @@ typedef struct _POINTERINFO {
 
 #endif
 
+#ifdef INCL_WINSYS
+#define SYSCLR_SHADOWHILITEBGND      (-50)
+#define SYSCLR_SHADOWHILITEFGND      (-49)
+#define SYSCLR_SHADOWTEXT            (-48)
+#define SYSCLR_ENTRYFIELD            (-47)
+#define SYSCLR_MENUDISABLEDTEXT      (-46)
+#define SYSCLR_MENUHILITE            (-45)
+#define SYSCLR_MENUHILITEBGND        (-44)
+#define SYSCLR_PAGEBACKGROUND        (-43)
+#define SYSCLR_FIELDBACKGROUND       (-42)
+#define SYSCLR_BUTTONLIGHT           (-41)
+#define SYSCLR_BUTTONMIDDLE          (-40)
+#define SYSCLR_BUTTONDARK            (-39)
+#define SYSCLR_BUTTONDEFAULT         (-38)
+#define SYSCLR_TITLEBOTTOM           (-37)
+#define SYSCLR_SHADOW                (-36)
+#define SYSCLR_ICONTEXT              (-35)
+#define SYSCLR_DIALOGBACKGROUND      (-34)
+#define SYSCLR_HILITEFOREGROUND      (-33)
+#define SYSCLR_HILITEBACKGROUND      (-32)
+#define SYSCLR_INACTIVETITLETEXTBGND (-31)
+#define SYSCLR_ACTIVETITLETEXTBGND   (-30)
+#define SYSCLR_INACTIVETITLETEXT     (-29)
+#define SYSCLR_ACTIVETITLETEXT       (-28)
+#define SYSCLR_OUTPUTTEXT            (-27)
+#define SYSCLR_WINDOWSTATICTEXT      (-26)
+#define SYSCLR_SCROLLBAR             (-25)
+#define SYSCLR_BACKGROUND            (-24)
+#define SYSCLR_ACTIVETITLE           (-23)
+#define SYSCLR_INACTIVETITLE         (-22)
+#define SYSCLR_MENU                  (-21)
+#define SYSCLR_WINDOW                (-20)
+#define SYSCLR_WINDOWFRAME           (-19)
+#define SYSCLR_MENUTEXT              (-18)
+#define SYSCLR_WINDOWTEXT            (-17)
+#define SYSCLR_TITLETEXT             (-16)
+#define SYSCLR_ACTIVEBORDER          (-15)
+#define SYSCLR_INACTIVEBORDER        (-14)
+#define SYSCLR_APPWORKSPACE          (-13)
+#define SYSCLR_HELPBACKGROUND        (-12)
+#define SYSCLR_HELPTEXT              (-11)
+#define SYSCLR_HELPHILITE            (-10)
+
+#define SYSCLR_CSYSCOLORS 41
+
+#endif
 #ifdef __cplusplus
   }
 #endif

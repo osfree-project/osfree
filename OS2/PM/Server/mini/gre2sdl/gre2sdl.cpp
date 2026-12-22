@@ -128,6 +128,33 @@ static ULONG g_devCaps[CAPS_DEVICE_POLYSET_POINTS + 1];
 /*! @brief TRUE once g_devCaps has been filled. */
 static BOOL  g_bCapsValid = FALSE;
 
+#define DEFAULT_FOREGROUND_COL SYSCLR_WINDOWTEXT
+#define DEFAULT_BACKGROUND_COL SYSCLR_WINDOW
+#define DEFAULT_FOREGROUND_MIX FM_OVERPAINT
+#define DEFAULT_BACKGROUND_MIX BM_LEAVEALONE
+
+#define NUM_OF_FOREGROUND_MIXES 18
+
+DLINEBUNDLE DefaultLineAttributes = 
+    {
+       sizeof(LINEBUNDLE),
+       sizeof(LINEDEFS),
+       {
+           DEFAULT_FOREGROUND_COL,
+           DEFAULT_BACKGROUND_COL,
+           DEFAULT_FOREGROUND_MIX,
+           DEFAULT_BACKGROUND_MIX,
+           0x00010000L,
+           0xFFFFFFFFL,
+           0x7,
+           0x1,
+           0x1
+       },
+       {
+           0L 
+       }
+    };
+
 /* ======================================================================== */
 /*  Configuration                                                         */
 /* ======================================================================== */
@@ -190,7 +217,8 @@ public:
  * mutex or the worker. Those are process-wide (see the file-scope
  * globals) and shared by all DCs from all clients served by PMSERVER.
  */
-typedef struct _GRE2SDL_INSTANCE {
+typedef struct _GRE2SDL_INSTANCE
+{
     LONG   lColor;      /*!< Foreground colour, OS/2 0x00BBGGRR layout. */
     USHORT usFgMix;     /*!< Foreground mix (FM_*). Default FM_OVERPAINT. */
     USHORT usBgMix;     /*!< Background mix (BM_*). Default BM_OVERPAINT. */
@@ -198,6 +226,13 @@ typedef struct _GRE2SDL_INSTANCE {
     POINTL ptlOrigin;   /*!< DC origin in screen coordinates. */
     RECTL  rclClip;     /*!< Clip region in screen coordinates. */
     BOOL   fClipSet;    /*!< TRUE if rclClip is valid. */
+
+    DLINEBUNDLE     CurrentLineAttributes;    /*!< Current Line Attributes Bundle. */
+    DCHARBUNDLE     CurrentTextAttributes;    /*!< Current Text Attributes Bundle. */
+    DAREABUNDLE     CurrentPatternAttributes; /*!< Current Pattern Attributes Bundle. */
+    DIMAGEBUNDLE    CurrentImageAttributes;   /*!< Current Image Attributes Bundle. */
+    DMARKERBUNDLE   CurrentMarkerAttributes;  /*!< Current Marker Attributes Bundle. */
+
 } GRE2SDL_INSTANCE, *PGRE2SDL_INSTANCE;
 
 /* ======================================================================== */
@@ -241,8 +276,10 @@ static ULONG __cdecl Gre2SdlCharStringPos(ULONG, ULONG, ULONG, ULONG,
                                            ULONG, ULONG, ULONG, ULONG,
                                            ULONG, ULONG);
 /*! @brief GreDeviceSetAttributes hook. */
-static ULONG __cdecl Gre2SdlSetAttributes(ULONG, ULONG, ULONG, ULONG,
-                                           ULONG, ULONG, ULONG);
+static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
+                                           ULONG flDefsMask, ULONG flAttrsMask,
+                                           PVOID pBundle, PVOID pInstance,
+                                           ULONG fnCode);
 /*! @brief GreDeviceGetAttributes hook. */
 static ULONG __cdecl Gre2SdlGetAttributes(ULONG, ULONG, ULONG, ULONG,
                                            ULONG, ULONG);
@@ -253,7 +290,7 @@ static ULONG __cdecl Gre2SdlNotifyClipChange(ULONG, ULONG, ULONG, ULONG,
                                               ULONG, ULONG);
 
 /* ======================================================================== */
-/*  Canvas primitives (write to g_pBuf)                                   */
+/*  Canvas primitives (write to g_pBuf)                                     */
 /* ======================================================================== */
 
 /*!
@@ -2072,7 +2109,7 @@ extern "C" ULONG EXPENTRY OS2_PM_DRV_ENABLE(ULONG ulSubFunc,
         HOOK(NGrePolyFillet,           Gre2SdlPolyFillet);
         HOOK(NGreCharString,           Gre2SdlCharString);
         HOOK(NGreCharStringPos,        Gre2SdlCharStringPos);
-        HOOK(NGreDeviceSetAttributes,  Gre2SdlSetAttributes);
+        HOOK(NGreDeviceSetAttributes,  DeviceSetAttributes);
         HOOK(NGreDeviceGetAttributes,  Gre2SdlGetAttributes);
         HOOK(NGreDeviceSetDCOrigin,    Gre2SdlDeviceSetDCOrigin);
         HOOK(NGreNotifyClipChange,     Gre2SdlNotifyClipChange);
@@ -2623,40 +2660,150 @@ static ULONG __cdecl Gre2SdlCharStringPos(ULONG hdc, ULONG pptl, ULONG prcl,
 }
 
 /*!
- * @brief GreDeviceSetAttributes: update the DC's foreground colour.
+ * @brief GreDeviceSetAttributes: update the DC's attributes.
  *
- * Accepts any of PRIM_LINE / PRIM_CHAR / PRIM_MARKER / PRIM_AREA. Only
- * the colour attribute is currently honoured; other attributes are
- * accepted and ignored until the drawing layer needs them.
+ * Accepts any of PRIM_LINE / PRIM_CHAR / PRIM_MARKER / PRIM_AREA / PRIM_IMAGE. 
  */
-static ULONG __cdecl Gre2SdlSetAttributes(ULONG hdc, ULONG lPrimType,
-                                           ULONG flDefsMask, ULONG flAttrsMask,
-                                           ULONG pBundle, ULONG pInstance,
-                                           ULONG fnCode)
+
+static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
+                                         ULONG flDefsMask, ULONG flAttrsMask,
+                                         PVOID pBundle, PVOID pInstance,
+                                         ULONG fnCode)
 {
     PGRE2SDL_INSTANCE inst = (PGRE2SDL_INSTANCE)pInstance;
     PBUNDLE pb = (PBUNDLE)pBundle;
 
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
-                             "[GRE2SDL] Gre2SdlSetAttributes(fn=0x%lx, hdc=%lu, lPrimType=0x%lx, flDefs=0x%lx, flAttrs=0x%lx)",
-                             (unsigned long)fnCode, (unsigned long)hdc,
-                             (unsigned long)lPrimType,
-                             (unsigned long)flDefsMask,
-                             (unsigned long)flAttrsMask);
+                             "[GRE2SDL] DeviceSetAttributes(fn=0x%lx, hdc=%lu, lPrimType=0x%lx, flDefs=0x%lx, flAttrs=0x%lx)",
+                             fnCode, (unsigned long)hdc,
+                             lPrimType,
+                             flDefsMask,
+                             flAttrsMask);
 
-    (void)hdc; (void)flDefsMask; (void)fnCode;
+    (void)hdc;
 
-    if (!inst || !pb) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
+    if (!inst || !pb)
+    {
+        F_DbgCtxExitf(ctx, "FALSE");
+        return FALSE;
+    }
+
+    if (!flAttrsMask)
+    {
+        F_DbgCtxExitf(ctx, "TRUE"); 
+        return TRUE;
+    }
 
     switch (lPrimType) {
         case PRIM_LINE: {
-            PLINEBUNDLE lb = (PLINEBUNDLE)pb;
+            PDLINEBUNDLE lb = (PDLINEBUNDLE)pb;
+            inst->CurrentLineAttributes.ldef = lb->ldef;
+
             if (flAttrsMask & LBB_COLOR)
-                inst->lColor = lb->lColor & 0x00FFFFFF;
+            {
+                inst->CurrentLineAttributes.lbnd.lColor = (flDefsMask & LBB_COLOR) ?
+                                        DefaultLineAttributes.lbnd.lColor :
+                                        lb->lbnd.lColor;
+            }
+
+            if (flAttrsMask & LBB_BACK_COLOR)
+            {
+                inst->CurrentLineAttributes.lbnd.lBackColor = (flDefsMask & LBB_BACK_COLOR) ?
+                                         DefaultLineAttributes.lbnd.lBackColor :
+                                         lb->lbnd.lBackColor;
+            }
+
+            if (flAttrsMask & LBB_WIDTH)
+            {
+                inst->CurrentLineAttributes.lbnd.fxWidth = (flDefsMask & LBB_WIDTH) ?
+                                 DefaultLineAttributes.lbnd.fxWidth :
+                                 lb->lbnd.fxWidth;
+            }
+            if (flAttrsMask & LBB_TYPE)
+            {
+                inst->CurrentLineAttributes.lbnd.usType = (flDefsMask & LBB_TYPE) ?
+                                DefaultLineAttributes.lbnd.usType :
+                                lb->lbnd.usType;
+            }
+
+            if (flAttrsMask & LBB_END)
+            {
+                inst->CurrentLineAttributes.lbnd.usEnd = (flDefsMask & LBB_END) ?
+                               DefaultLineAttributes.lbnd.usEnd :
+                               lb->lbnd.usEnd;
+            }
+
+            if (flAttrsMask & LBB_JOIN)
+            {
+                inst->CurrentLineAttributes.lbnd.usJoin = (flDefsMask & LBB_JOIN) ?
+                                DefaultLineAttributes.lbnd.usJoin :
+                                lb->lbnd.usJoin;
+            }
+
             if (flAttrsMask & LBB_MIX_MODE)
-                inst->usFgMix = lb->usMixMode;
+            {
+                USHORT MixMode = (flDefsMask & LBB_MIX_MODE) ?
+                      DefaultLineAttributes.lbnd.usMixMode :
+                      lb->lbnd.usMixMode;
+
+                if (MixMode == 0)
+                {
+                    inst->CurrentLineAttributes.lbnd.usMixMode = DEFAULT_FOREGROUND_MIX;
+                } else if (MixMode > 0 &&
+                    MixMode < NUM_OF_FOREGROUND_MIXES &&
+                    MixMode != (USHORT)3) //No such mix code in pmgpi
+                {
+                    inst->CurrentLineAttributes.lbnd.usMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE");
+                    return FALSE;
+                }
+
+            }
             if (flAttrsMask & LBB_BACK_MIX_MODE)
-                inst->usBgMix = lb->usBackMixMode;
+            {
+                USHORT MixMode = (flDefsMask & LBB_BACK_MIX_MODE) ?
+                      DefaultLineAttributes.lbnd.usBackMixMode :
+                      lb->lbnd.usBackMixMode;
+
+                switch (MixMode)
+                {
+                    case BM_DEFAULT:
+                    case BM_OR:
+                    case BM_OVERPAINT:
+                    case BM_XOR:
+                    case BM_LEAVEALONE:
+                    case BM_SRCTRANSPARENT:
+                    case BM_DESTTRANSPARENT:
+                    {
+                        inst->CurrentLineAttributes.lbnd.usBackMixMode = MixMode;
+                        break;
+                    }
+                    default:
+                    {
+                        F_DbgCtxExitf(ctx, "FALSE");
+                        return FALSE;
+                    }
+                }
+            }
+
+            if (flAttrsMask & LBB_GEOM_WIDTH)
+            {
+                LONG GeomWidth = (flDefsMask & LBB_GEOM_WIDTH) ?
+                        DefaultLineAttributes.lbnd.lGeomWidth :
+                        lb->lbnd.lGeomWidth;
+
+                if (GeomWidth < 0)
+                {
+                    F_DbgCtxExitf(ctx, "FALSE");
+                    return FALSE;
+                } else {
+                    inst->CurrentLineAttributes.lbnd.lGeomWidth = GeomWidth;
+                }
+            }
+
             break;
         }
         case PRIM_CHAR: {
@@ -2683,9 +2830,16 @@ static ULONG __cdecl Gre2SdlSetAttributes(ULONG hdc, ULONG lPrimType,
                 inst->usFgMix = ab->usMixMode;
             break;
         }
+        case PRIM_IMAGE: {
+        }
+        default: 
+        {
+            F_DbgCtxExitf(ctx, "Unknown bundle");
+            return FALSE;
+        }
     }
-    F_DbgCtxExitf(ctx, "0 (lColor=0x%06lx)", (unsigned long)(inst->lColor & 0x00FFFFFF));
-    return 0;
+    F_DbgCtxExitf(ctx, "0 (lColor=0x%06lx)", (unsigned long)(inst->lColor));
+    return TRUE;
 }
 
 /*!
