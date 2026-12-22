@@ -34,6 +34,7 @@
 #include <string.h>
 
 #define DBG_TAG "PMMERGE"
+#define DBG_SECTION 10
 
 HAB APIENTRY WinInitialize(ULONG flOptions)
 {
