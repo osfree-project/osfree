@@ -303,7 +303,8 @@ typedef struct _GRE2SDL_INSTANCE
 {
     POINTL ptlCurPos;   /*!< Current position for this DC. */
     POINTL ptlOrigin;   /*!< DC origin in screen coordinates. */
-    RECTL  rclClip;     /*!< Clip region in screen coordinates. */
+    RECTL  rclClip;     /*!< Clip bounding box in SDL surface coordinates (Y down), converted
+                             from the PM RECTL by Gre2SdlNotifyClipChange. */
     BOOL   fClipSet;    /*!< TRUE if rclClip is valid. */
 
     DLINEBUNDLE     CurrentLineAttributes;    /*!< Current Line Attributes Bundle. */
@@ -389,10 +390,12 @@ static void CanvasClear(Uint8 r, Uint8 g, Uint8 b)
 /*!
  * @brief Write one pixel into g_pBuf, applying DC origin and clip.
  *
- * Coordinates are device coordinates (as received by Gre* hooks).
- * Screen coordinates are computed as device + DC origin.  If a clip
- * region has been set by GreNotifyClipChange, pixels outside it are
- * dropped.
+ * Coordinates are device coordinates (as received by Gre* hooks), with Y
+ * increasing upwards. Surface coordinates are sx = x + origin.x and
+ * sy = (screen height - 1) - (origin.y + y), mapping the PM bottom-left
+ * origin onto the SDL top-left origin. If a clip region has been set by
+ * GreNotifyClipChange, pixels outside it are dropped; rclClip is already
+ * in surface coordinates.
  *
  * @param [in] usMix  Foreground mix (FM_*) applied to the pixel.
  *
@@ -414,7 +417,7 @@ static void CanvasPixel(LONG x, LONG y, Uint8 r, Uint8 g, Uint8 b,
     if (!inst)   { F_DbgCtxExitf(ctx, "no inst");  return; }
 
     sx = x + inst->ptlOrigin.x;
-    sy = y + inst->ptlOrigin.y;
+    sy = (g_cyScreen - 1) - (inst->ptlOrigin.y + y);
 
     if (inst->fClipSet) {
         if (sx < inst->rclClip.xLeft   || sx >= inst->rclClip.xRight ||
@@ -508,7 +511,7 @@ static void CanvasRect(LONG x, LONG y, LONG w, LONG h,
             LONG     sx0, sy0, sx1, sy1;
 
             sx0 = x + inst->ptlOrigin.x;
-            sy0 = y + inst->ptlOrigin.y;
+            sy0 = (g_cyScreen - 1) - (inst->ptlOrigin.y + y + h - 1);
             sx1 = sx0 + w;
             sy1 = sy0 + h;
 
@@ -3368,11 +3371,13 @@ static ULONG __cdecl Gre2SdlDeviceSetDCOrigin(ULONG hdc, ULONG pptlDC,
 }
 
 /*!
- * @brief GreNotifyClipChange: cache the new clip region (screen coords).
+ * @brief GreNotifyClipChange: cache the new clip region in surface coords.
  *
- * Mandatory for all drivers.  The rectangle is inclusive on left and
- * bottom, exclusive on right and top.  Only the bounding rectangle is
- * cached; the full region (cRect rects) is not enumerated.
+ * Mandatory for all drivers. The incoming PM rectangle is inclusive on
+ * left and bottom, exclusive on right and top, with Y increasing upwards.
+ * It is converted to SDL surface coordinates on storage: x is unchanged,
+ * yBottom = height - yTop and yTop = height - yBottom. Only the bounding
+ * rectangle is cached; the full region (cRect rects) is not enumerated.
  *
  * On completion re-dispatches to the default (GRE-side) entry saved
  * in FillLogicalDeviceBlock, per OS/2 PM Ref Vol. 2.
@@ -3406,7 +3411,10 @@ static ULONG __cdecl Gre2SdlNotifyClipChange(ULONG hdc, ULONG prclBound,
         F_DbgCtxExitf(ctx, "-1 (bad args)");
         rc = (ULONG)-1;
     } else {
-        inst->rclClip  = *p;
+        inst->rclClip.xLeft   = p->xLeft;
+        inst->rclClip.xRight  = p->xRight;
+        inst->rclClip.yBottom = g_cyScreen - p->yTop;
+        inst->rclClip.yTop    = g_cyScreen - p->yBottom;
         inst->fClipSet = TRUE;
         F_DbgCtxExitf(ctx, "GPI_OK (clip=(%ld,%ld)-(%ld,%ld))",
                       (long)p->xLeft, (long)p->yBottom,
@@ -3593,7 +3601,7 @@ static ULONG __cdecl Gre2SdlGetPel(ULONG hdc, ULONG pptl,
     }
 
     sx = p->x + inst->ptlOrigin.x;
-    sy = p->y + inst->ptlOrigin.y;
+    sy = (g_cyScreen - 1) - (inst->ptlOrigin.y + p->y);
 
     if (sx < 0 || sx >= g_pBuf->w || sy < 0 || sy >= g_pBuf->h) {
         F_DbgCtxExitf(ctx, "-1 (out of bounds)");
