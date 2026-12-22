@@ -1,6 +1,6 @@
 PROJECT = pmserver
 DESCRIPTION = tests
-DIRS = gre2sdl
+DIRS = win32
 #_InitServerConnection PMTCP.1,       &
 #           _CloseServerConnection PMTCP.2,     &
 #           _startServerThreads PMTCP.3,        &

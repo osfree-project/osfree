@@ -2422,6 +2422,10 @@ static ULONG __cdecl Gre2SdlGetCurrentPosition(ULONG hdc, ULONG pptl,
 /*!
  * @brief GrePolyLine: draw a polyline in the DC's foreground colour.
  *
+ * The current position supplies the first vertex: cPoints counts segments
+ * and pptl holds their end points. Zero segments is a successful no-op
+ * that leaves the current position unchanged.
+ *
  * Each segment is drawn with Bresenham into g_pBuf under g_hmtxDraw.
  * The current position is updated to the last point.
  */
@@ -2440,11 +2444,16 @@ static ULONG __cdecl Gre2SdlPolyLine(ULONG hdc, ULONG pptl, ULONG cPoints,
 
     (void)hdc; (void)fnCode;
 
-    if (!inst || !pts || cPoints < 2) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
+    if (!inst) { F_DbgCtxExitf(ctx, "-1 (no inst)"); return (ULONG)-1; }
+    if (cPoints == 0) { F_DbgCtxExitf(ctx, "0 (no segments)"); return 0; }
+    if (!pts) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
 
     Os2ColorToRgb(inst->CurrentLineAttributes.lbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
+    CanvasLine(inst->ptlCurPos.x, inst->ptlCurPos.y,
+               pts[0].x, pts[0].y, r, g, b, inst,
+               inst->CurrentLineAttributes.lbnd.usMixMode);
     for (i = 0; i < cPoints - 1; i++) {
         CanvasLine(pts[i].x,   pts[i].y,
                    pts[i+1].x, pts[i+1].y, r, g, b, inst,
