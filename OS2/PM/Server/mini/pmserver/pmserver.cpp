@@ -74,13 +74,15 @@ static HMTX g_hmtx = 0;
  */
 static void CleanupServer(void)
 {
-    int ctx = F_DbgCtxEnterf(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO, "CleanupServer");
-    F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO, "PMSERVER: cleaning up");
+    F_DbgEnterContext("Cleaning up");
+
     if (g_hmtx != 0) {
+        DosReleaseMutexSem(g_hmtx);
         DosCloseMutexSem(g_hmtx);
         g_hmtx = 0;
     }
-    F_DbgCtxExitf(ctx, "done");
+
+    F_DbgExitContext("done");
 }
 
 /*!
@@ -291,7 +293,7 @@ int main(int argc, char *argv[])
 
     /* 9. Start listener */
     rc = pStartSrv((void*)pm_handler, (void*)pm_disconnect);
-    F_DbgExitContext("_startServerThreads returned %u", rc);
+    F_DbgExitContext("main %u", rc);
 
     return rc;
 }

@@ -1254,17 +1254,17 @@ EXTERN BOOL APIENTRY16 GPISETARCPARAMS(HPS a, PARCPARAMS b)
  * are public (saved in segments) or private (affecting only the
  * current presentation space).
  *
- * @param [in] a  Presentation-space handle (HPS).
- * @param [in] b  Attribute mode (LONG). Valid values: AM_NOPUB (attributes
- *                are not public), AM_PUB (attributes are public).
+ * @param [in] hps    Presentation-space handle (HPS).
+ * @param [in] lMode  Attribute mode (LONG). Valid values: AM_NOPUB (attributes
+ *                    are not public), AM_PUB (attributes are public).
  * @return Success indicator.
  * @retval TRUE   Successful completion.
  * @retval FALSE  Error occurred.
  */
-EXTERN BOOL APIENTRY16 GPISETATTRMODE(HPS a, LONG b)
+EXTERN BOOL APIENTRY16 GPISETATTRMODE(HPS hps, LONG lMode)
 {
 #ifdef BIT32
-	return GpiSetAttrMode(a, b);
+	return GpiSetAttrMode(hps, lMode);
 #else
 	return unimplemented(__FUNCTION__);
 #endif
