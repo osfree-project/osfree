@@ -133,27 +133,109 @@ static BOOL  g_bCapsValid = FALSE;
 #define DEFAULT_FOREGROUND_MIX FM_OVERPAINT
 #define DEFAULT_BACKGROUND_MIX BM_LEAVEALONE
 
+#define ALL_DEFAULTS    0xFFFFFFFF
+
 #define NUM_OF_FOREGROUND_MIXES 18
 
 DLINEBUNDLE DefaultLineAttributes = 
+{
+    sizeof(LINEBUNDLE),
+    sizeof(LINEDEFS),
     {
-       sizeof(LINEBUNDLE),
-       sizeof(LINEDEFS),
-       {
-           DEFAULT_FOREGROUND_COL,
-           DEFAULT_BACKGROUND_COL,
-           DEFAULT_FOREGROUND_MIX,
-           DEFAULT_BACKGROUND_MIX,
-           0x00010000L,
-           0xFFFFFFFFL,
-           0x7,
-           0x1,
-           0x1
-       },
-       {
-           0L 
-       }
-    };
+        DEFAULT_FOREGROUND_COL,
+        DEFAULT_BACKGROUND_COL,
+        DEFAULT_FOREGROUND_MIX,
+        DEFAULT_BACKGROUND_MIX,
+        0x00010000L,
+        0xFFFFFFFFL,
+        0x7,
+        0x1,
+        0x1
+    },
+    {
+        0L 
+    }
+};
+
+DCHARBUNDLE DefaultTextAttributes =
+{
+    sizeof(CHARBUNDLE),
+    sizeof(CHARDEFS),
+    {
+        DEFAULT_FOREGROUND_COL,
+        DEFAULT_BACKGROUND_COL,
+        DEFAULT_FOREGROUND_MIX,
+        DEFAULT_BACKGROUND_MIX,
+        0,
+        0x1,
+        {0x0L,0x0L},
+        {0x1L,0x0L},
+        {0x0L,0x1L},
+        0x1,
+        TA_NORMAL_HORIZ | TA_NORMAL_VERT,
+        0L,
+        0L
+    },
+    {
+        NULL,
+        0,
+        0,
+        0
+    }
+};
+
+DMARKERBUNDLE DefaultMarkerAttributes =
+{
+    sizeof(MARKERBUNDLE),
+    sizeof(MARKERDEFS),
+    {
+        DEFAULT_FOREGROUND_COL,
+        DEFAULT_BACKGROUND_COL,
+        DEFAULT_FOREGROUND_MIX,
+        DEFAULT_BACKGROUND_MIX,
+        0,
+        0,
+        0x00090000,
+        0x00090000,
+    },
+    {
+        NULL,
+        0,
+        0
+    }
+};
+
+DAREABUNDLE DefaultPatternAttributes =
+{
+    sizeof(AREABUNDLE),
+    sizeof(AREADEFS),
+    {
+        DEFAULT_FOREGROUND_COL,
+        DEFAULT_BACKGROUND_COL,
+        DEFAULT_FOREGROUND_MIX,
+        DEFAULT_BACKGROUND_MIX,
+        0x00,
+        0x10,
+        {0x0L,0x0L},
+    },
+    {
+        NULL,
+        0,
+        0
+    }
+};
+
+DIMAGEBUNDLE DefaultImageAttributes =
+{
+    sizeof(IMAGEBUNDLE),
+    0,
+    {
+        DEFAULT_FOREGROUND_COL,
+        DEFAULT_BACKGROUND_COL,
+        DEFAULT_FOREGROUND_MIX,
+        DEFAULT_BACKGROUND_MIX
+    }
+};
 
 /* ======================================================================== */
 /*  Configuration                                                         */
@@ -219,8 +301,6 @@ public:
  */
 typedef struct _GRE2SDL_INSTANCE
 {
-    USHORT usFgMix;     /*!< Foreground mix (FM_*). Default FM_OVERPAINT. */
-    USHORT usBgMix;     /*!< Background mix (BM_*). Default BM_OVERPAINT. */
     POINTL ptlCurPos;   /*!< Current position for this DC. */
     POINTL ptlOrigin;   /*!< DC origin in screen coordinates. */
     RECTL  rclClip;     /*!< Clip region in screen coordinates. */
@@ -314,10 +394,12 @@ static void CanvasClear(Uint8 r, Uint8 g, Uint8 b)
  * region has been set by GreNotifyClipChange, pixels outside it are
  * dropped.
  *
+ * @param [in] usMix  Foreground mix (FM_*) applied to the pixel.
+ *
  * @note Caller must hold g_hmtxDraw.
  */
 static void CanvasPixel(LONG x, LONG y, Uint8 r, Uint8 g, Uint8 b,
-                        PGRE2SDL_INSTANCE inst)
+                        PGRE2SDL_INSTANCE inst, USHORT usMix)
 {
     LONG    sx, sy;
     Uint32 *row;
@@ -351,13 +433,13 @@ static void CanvasPixel(LONG x, LONG y, Uint8 r, Uint8 g, Uint8 b,
     fg   = SDL_MapRGB(g_pBuf->format, r, g, b);
     dest = row[sx];
 
-    switch (inst->usFgMix) {
-    case FM_OR:          row[sx] = dest | fg; break;
-    case FM_OVERPAINT:   row[sx] = fg;        break;
-    case FM_XOR:         row[sx] = dest ^ fg; break;
-    case FM_AND:         row[sx] = dest & fg; break;
-    case FM_LEAVEALONE:                       break;
-    default:             row[sx] = fg;        break;
+    switch (usMix) {
+        case FM_OR:          row[sx] = dest | fg; break;
+        case FM_OVERPAINT:   row[sx] = fg;        break;
+        case FM_XOR:         row[sx] = dest ^ fg; break;
+        case FM_AND:         row[sx] = dest & fg; break;
+        case FM_LEAVEALONE:                       break;
+        default:             row[sx] = fg;        break;
     }
     F_DbgCtxExitf(ctx, "ok");
 }
@@ -366,15 +448,12 @@ static void CanvasPixel(LONG x, LONG y, Uint8 r, Uint8 g, Uint8 b,
 
 /*!
  * @brief Bresenham line from (x0,y0) to (x1,y1), endpoints inclusive.
- * @note Caller must hold g_hmtxDraw.
- */
-/*!
- * @brief Bresenham line from (x0,y0) to (x1,y1), endpoints inclusive.
+ * @param [in] usMix  Foreground mix (FM_*) passed through to CanvasPixel.
  * @note Caller must hold g_hmtxDraw.
  */
 static void CanvasLine(LONG x0, LONG y0, LONG x1, LONG y1,
                        Uint8 r, Uint8 g, Uint8 b,
-                       PGRE2SDL_INSTANCE inst)
+                       PGRE2SDL_INSTANCE inst, USHORT usMix)
 {
     LONG dx =  labs(x1 - x0), sx = (x0 < x1) ? 1 : -1;
     LONG dy = -labs(y1 - y0), sy = (y0 < y1) ? 1 : -1;
@@ -385,7 +464,7 @@ static void CanvasLine(LONG x0, LONG y0, LONG x1, LONG y1,
                              (long)x0, (long)y0, (long)x1, (long)y1);
 
     for (;;) {
-        CanvasPixel(x0, y0, r, g, b, inst);
+        CanvasPixel(x0, y0, r, g, b, inst, usMix);
         if (x0 == x1 && y0 == y1) break;
         e2 = 2 * err;
         if (e2 >= dy) { err += dy; x0 += sx; }
@@ -396,15 +475,14 @@ static void CanvasLine(LONG x0, LONG y0, LONG x1, LONG y1,
 
 /*!
  * @brief Axis-aligned rectangle, filled or outlined.
- * @note Caller must hold g_hmtxDraw.
- */
-/*!
- * @brief Axis-aligned rectangle, filled or outlined.
+ *
+ * @param [in] usMix  Foreground mix (FM_*) applied to the fill or outline.
+ *
  * @note Caller must hold g_hmtxDraw.
  */
 static void CanvasRect(LONG x, LONG y, LONG w, LONG h,
                        Uint8 r, Uint8 g, Uint8 b, BOOL bFill,
-                       PGRE2SDL_INSTANCE inst)
+                       PGRE2SDL_INSTANCE inst, USHORT usMix)
 {
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE2SDL] CanvasRect(%ld,%ld %ldx%ld fill=%d)",
@@ -414,11 +492,11 @@ static void CanvasRect(LONG x, LONG y, LONG w, LONG h,
     if (!inst) { F_DbgCtxExitf(ctx, "no inst"); return; }
 
     if (bFill) {
-        if (inst->usFgMix != FM_OVERPAINT) {
+        if (usMix != FM_OVERPAINT) {
             /* Per-pixel path: honours mix. Slower but correct. */
             LONG yy;
             for (yy = 0; yy < h; yy++) {
-                CanvasLine(x, y + yy, x + w - 1, y + yy, r, g, b, inst);
+                CanvasLine(x, y + yy, x + w - 1, y + yy, r, g, b, inst, usMix);
             }
         } else {
         /* Fast path: fill via SDL_FillRect on the clipped screen-space
@@ -457,10 +535,10 @@ static void CanvasRect(LONG x, LONG y, LONG w, LONG h,
             SDL_FillRect(g_pBuf, &rc, SDL_MapRGB(g_pBuf->format, r, g, b));
         }
     } else {
-        CanvasLine(x,         y,         x + w - 1, y,         r, g, b, inst);
-        CanvasLine(x,         y + h - 1, x + w - 1, y + h - 1, r, g, b, inst);
-        CanvasLine(x,         y,         x,         y + h - 1, r, g, b, inst);
-        CanvasLine(x + w - 1, y,         x + w - 1, y + h - 1, r, g, b, inst);
+        CanvasLine(x,         y,         x + w - 1, y,         r, g, b, inst, usMix);
+        CanvasLine(x,         y + h - 1, x + w - 1, y + h - 1, r, g, b, inst, usMix);
+        CanvasLine(x,         y,         x,         y + h - 1, r, g, b, inst, usMix);
+        CanvasLine(x + w - 1, y,         x + w - 1, y + h - 1, r, g, b, inst, usMix);
     }
     F_DbgCtxExitf(ctx, "ok");
 }
@@ -2225,9 +2303,11 @@ extern "C" ULONG EXPENTRY OS2_PM_DRV_ENABLE(ULONG ulSubFunc,
         }
         inst = (PGRE2SDL_INSTANCE)pv;
         memset(inst, 0, sizeof(*inst));
-//        inst->lColor          = 0x00FFFFFF;
-        inst->usFgMix         = FM_OVERPAINT;
-        inst->usBgMix         = BM_OVERPAINT;
+        inst->CurrentLineAttributes    = DefaultLineAttributes;
+        inst->CurrentTextAttributes    = DefaultTextAttributes;
+        inst->CurrentMarkerAttributes  = DefaultMarkerAttributes;
+        inst->CurrentPatternAttributes = DefaultPatternAttributes;
+        inst->CurrentImageAttributes   = DefaultImageAttributes;
         inst->ptlCurPos.x     = 0;
         inst->ptlCurPos.y     = 0;
         inst->ptlOrigin.x     = 0;
@@ -2367,7 +2447,8 @@ static ULONG __cdecl Gre2SdlPolyLine(ULONG hdc, ULONG pptl, ULONG cPoints,
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     for (i = 0; i < cPoints - 1; i++) {
         CanvasLine(pts[i].x,   pts[i].y,
-                   pts[i+1].x, pts[i+1].y, r, g, b, inst);
+                   pts[i+1].x, pts[i+1].y, r, g, b, inst,
+                   inst->CurrentLineAttributes.lbnd.usMixMode);
     }
     DosReleaseMutexSem(g_hmtxDraw);
 
@@ -2400,7 +2481,8 @@ static ULONG __cdecl Gre2SdlPolyMarker(ULONG hdc, ULONG pptl, ULONG cPoints,
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
     for (i = 0; i < cPoints; i++) {
-        CanvasPixel(pts[i].x, pts[i].y, r, g, b, inst);
+        CanvasPixel(pts[i].x, pts[i].y, r, g, b, inst,
+                    inst->CurrentMarkerAttributes.mbnd.usMixMode);
     }
     DosReleaseMutexSem(g_hmtxDraw);
 
@@ -2433,7 +2515,8 @@ static ULONG __cdecl Gre2SdlBoxInterior(ULONG hdc, ULONG pBoxParams,
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
                bp->ptl.x - inst->ptlCurPos.x,
                bp->ptl.y - inst->ptlCurPos.y,
-               r, g, b, TRUE, inst);
+               r, g, b, TRUE, inst,
+               inst->CurrentPatternAttributes.abnd.usMixMode);
     DosReleaseMutexSem(g_hmtxDraw);
 
     inst->ptlCurPos = bp->ptl;
@@ -2465,7 +2548,8 @@ static ULONG __cdecl Gre2SdlBoxBoundary(ULONG hdc, ULONG pBoxParams,
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
                bp->ptl.x - inst->ptlCurPos.x,
                bp->ptl.y - inst->ptlCurPos.y,
-               r, g, b, FALSE, inst);
+               r, g, b, FALSE, inst,
+               inst->CurrentPatternAttributes.abnd.usMixMode);
     DosReleaseMutexSem(g_hmtxDraw);
 
     inst->ptlCurPos = bp->ptl;
@@ -2497,11 +2581,13 @@ static ULONG __cdecl Gre2SdlBoxBoth(ULONG hdc, ULONG pBoxParams,
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
                bp->ptl.x - inst->ptlCurPos.x,
                bp->ptl.y - inst->ptlCurPos.y,
-               r, g, b, TRUE, inst);
+               r, g, b, TRUE, inst,
+               inst->CurrentPatternAttributes.abnd.usMixMode);
     CanvasRect(inst->ptlCurPos.x, inst->ptlCurPos.y,
                bp->ptl.x - inst->ptlCurPos.x,
                bp->ptl.y - inst->ptlCurPos.y,
-               r, g, b, FALSE, inst);
+               r, g, b, FALSE, inst,
+               inst->CurrentPatternAttributes.abnd.usMixMode);
     DosReleaseMutexSem(g_hmtxDraw);
 
     inst->ptlCurPos = bp->ptl;
@@ -2540,9 +2626,11 @@ static ULONG __cdecl Gre2SdlFullArcBoth(ULONG hdc, ULONG fxMultiplier,
     for (w = 0; w < rx * 2; w++) {
         int h = (int)sqrt((double)(rx * rx - (w - rx) * (w - rx)));
         CanvasPixel(inst->ptlCurPos.x + w - rx, inst->ptlCurPos.y + h,
-                    r, g, b, inst);
+                    r, g, b, inst,
+                    inst->CurrentPatternAttributes.abnd.usMixMode);
         CanvasPixel(inst->ptlCurPos.x + w - rx, inst->ptlCurPos.y - h,
-                    r, g, b, inst);
+                    r, g, b, inst,
+                    inst->CurrentPatternAttributes.abnd.usMixMode);
     }
     DosReleaseMutexSem(g_hmtxDraw);
 
@@ -2624,7 +2712,8 @@ static ULONG __cdecl Gre2SdlCharString(ULONG hdc, ULONG cch, ULONG pch,
     Os2ColorToRgb(inst->CurrentTextAttributes.cbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
-    CanvasPixel(inst->ptlCurPos.x, inst->ptlCurPos.y, r, g, b, inst);
+    CanvasPixel(inst->ptlCurPos.x, inst->ptlCurPos.y, r, g, b, inst,
+                inst->CurrentTextAttributes.cbnd.usMixMode);
     DosReleaseMutexSem(g_hmtxDraw);
 
     F_DbgCtxExitf(ctx, "0");
@@ -2696,6 +2785,12 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
     switch (lPrimType) {
         case PRIM_LINE: {
             PDLINEBUNDLE lb = (PDLINEBUNDLE)pb;
+
+            if (flDefsMask == ALL_DEFAULTS && flAttrsMask == ALL_DEFAULTS)
+            {
+                inst->CurrentLineAttributes = DefaultLineAttributes;
+                break;
+            }
             inst->CurrentLineAttributes.ldef = lb->ldef;
 
             if (flAttrsMask & LBB_COLOR)
@@ -2769,7 +2864,7 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
 
                 switch (MixMode)
                 {
-                    case BM_DEFAULT:
+                    case BM_DEFAULT: MixMode = DEFAULT_BACKGROUND_MIX;
                     case BM_OR:
                     case BM_OVERPAINT:
                     case BM_XOR:
@@ -2806,30 +2901,368 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
             break;
         }
         case PRIM_CHAR: {
-            PCHARBUNDLE cb = (PCHARBUNDLE)pb;
-//            if (flAttrsMask & CBB_COLOR)
-//                inst->lColor = cb->lColor & 0x00FFFFFF;
-//            if (flAttrsMask & CBB_MIX_MODE)
-//                inst->usFgMix = cb->usMixMode;
+            PDCHARBUNDLE cb = (PDCHARBUNDLE)pb;
+
+            if (flDefsMask == ALL_DEFAULTS && flAttrsMask == ALL_DEFAULTS)
+            {
+                inst->CurrentTextAttributes = DefaultTextAttributes;
+                break;
+            }
+            inst->CurrentTextAttributes.cdef = cb->cdef;
+
+            if (flAttrsMask & CBB_COLOR)
+            {
+                inst->CurrentTextAttributes.cbnd.lColor = (flDefsMask & CBB_COLOR) ?
+                                    DefaultTextAttributes.cbnd.lColor :
+                                    cb->cbnd.lColor;
+            }
+            if (flAttrsMask & CBB_BACK_COLOR)
+            {
+                inst->CurrentTextAttributes.cbnd.lBackColor = (flDefsMask & CBB_BACK_COLOR) ?
+                                    DefaultTextAttributes.cbnd.lBackColor :
+                                    cb->cbnd.lBackColor;
+            }
+            if (flAttrsMask & CBB_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & CBB_MIX_MODE) ?
+                                    DefaultTextAttributes.cbnd.usMixMode :
+                                    cb->cbnd.usMixMode;
+                if (MixMode == 0)
+                {
+                    inst->CurrentTextAttributes.cbnd.usMixMode = DEFAULT_FOREGROUND_MIX;
+                }
+                else if (MixMode > 0 &&
+                         MixMode < NUM_OF_FOREGROUND_MIXES &&
+                         MixMode != (USHORT)3)
+                {
+                    inst->CurrentTextAttributes.cbnd.usMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (char fg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & CBB_BACK_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & CBB_BACK_MIX_MODE) ?
+                                    DefaultTextAttributes.cbnd.usBackMixMode :
+                                    cb->cbnd.usBackMixMode;
+                if (MixMode == BM_DEFAULT)
+                {
+                    inst->CurrentTextAttributes.cbnd.usBackMixMode = DEFAULT_BACKGROUND_MIX;
+                }
+                else if (MixMode == BM_OR || MixMode == BM_OVERPAINT ||
+                         MixMode == BM_XOR || MixMode == BM_LEAVEALONE ||
+                         MixMode == BM_SRCTRANSPARENT ||
+                         MixMode == BM_DESTTRANSPARENT)
+                {
+                    inst->CurrentTextAttributes.cbnd.usBackMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (char bg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & CBB_SET)
+            {
+                inst->CurrentTextAttributes.cbnd.usSet = (flDefsMask & CBB_SET) ?
+                                    DefaultTextAttributes.cbnd.usSet :
+                                    cb->cbnd.usSet;
+            }
+            if (flAttrsMask & CBB_MODE)
+            {
+                inst->CurrentTextAttributes.cbnd.usPrecision = (flDefsMask & CBB_MODE) ?
+                                    DefaultTextAttributes.cbnd.usPrecision :
+                                    cb->cbnd.usPrecision;
+            }
+            if (flAttrsMask & CBB_BOX)
+            {
+                inst->CurrentTextAttributes.cbnd.sizfxCell = (flDefsMask & CBB_BOX) ?
+                                    DefaultTextAttributes.cbnd.sizfxCell :
+                                    cb->cbnd.sizfxCell;
+            }
+            if (flAttrsMask & CBB_ANGLE)
+            {
+                inst->CurrentTextAttributes.cbnd.ptlAngle = (flDefsMask & CBB_ANGLE) ?
+                                    DefaultTextAttributes.cbnd.ptlAngle :
+                                    cb->cbnd.ptlAngle;
+            }
+            if (flAttrsMask & CBB_SHEAR)
+            {
+                inst->CurrentTextAttributes.cbnd.ptlShear = (flDefsMask & CBB_SHEAR) ?
+                                    DefaultTextAttributes.cbnd.ptlShear :
+                                    cb->cbnd.ptlShear;
+            }
+            if (flAttrsMask & CBB_DIRECTION)
+            {
+                inst->CurrentTextAttributes.cbnd.usDirection = (flDefsMask & CBB_DIRECTION) ?
+                                    DefaultTextAttributes.cbnd.usDirection :
+                                    cb->cbnd.usDirection;
+            }
+            if (flAttrsMask & CBB_TEXT_ALIGN)
+            {
+                inst->CurrentTextAttributes.cbnd.usTextAlign = (flDefsMask & CBB_TEXT_ALIGN) ?
+                                    DefaultTextAttributes.cbnd.usTextAlign :
+                                    cb->cbnd.usTextAlign;
+            }
+            if (flAttrsMask & CBB_EXTRA)
+            {
+                inst->CurrentTextAttributes.cbnd.fxExtra = (flDefsMask & CBB_EXTRA) ?
+                                    DefaultTextAttributes.cbnd.fxExtra :
+                                    cb->cbnd.fxExtra;
+            }
+            if (flAttrsMask & CBB_BREAK_EXTRA)
+            {
+                inst->CurrentTextAttributes.cbnd.fxBreakExtra = (flDefsMask & CBB_BREAK_EXTRA) ?
+                                    DefaultTextAttributes.cbnd.fxBreakExtra :
+                                    cb->cbnd.fxBreakExtra;
+            }
             break;
         }
         case PRIM_MARKER: {
-            PMARKERBUNDLE mb = (PMARKERBUNDLE)pb;
-//            if (flAttrsMask & MBB_COLOR)
-//                inst->lColor = mb->lColor & 0x00FFFFFF;
-//            if (flAttrsMask & MBB_MIX_MODE)
-//                inst->usFgMix = mb->usMixMode;
+            PDMARKERBUNDLE mb = (PDMARKERBUNDLE)pb;
+
+            if (flDefsMask == ALL_DEFAULTS && flAttrsMask == ALL_DEFAULTS)
+            {
+                inst->CurrentMarkerAttributes = DefaultMarkerAttributes;
+                break;
+            }
+            inst->CurrentMarkerAttributes.mdef = mb->mdef;
+
+            if (flAttrsMask & MBB_COLOR)
+            {
+                inst->CurrentMarkerAttributes.mbnd.lColor = (flDefsMask & MBB_COLOR) ?
+                                    DefaultMarkerAttributes.mbnd.lColor :
+                                    mb->mbnd.lColor;
+            }
+            if (flAttrsMask & MBB_BACK_COLOR)
+            {
+                inst->CurrentMarkerAttributes.mbnd.lBackColor = (flDefsMask & MBB_BACK_COLOR) ?
+                                    DefaultMarkerAttributes.mbnd.lBackColor :
+                                    mb->mbnd.lBackColor;
+            }
+            if (flAttrsMask & MBB_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & MBB_MIX_MODE) ?
+                                    DefaultMarkerAttributes.mbnd.usMixMode :
+                                    mb->mbnd.usMixMode;
+                if (MixMode == 0)
+                {
+                    inst->CurrentMarkerAttributes.mbnd.usMixMode = DEFAULT_FOREGROUND_MIX;
+                }
+                else if (MixMode > 0 &&
+                         MixMode < NUM_OF_FOREGROUND_MIXES &&
+                         MixMode != (USHORT)3)
+                {
+                    inst->CurrentMarkerAttributes.mbnd.usMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (marker fg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & MBB_BACK_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & MBB_BACK_MIX_MODE) ?
+                                    DefaultMarkerAttributes.mbnd.usBackMixMode :
+                                    mb->mbnd.usBackMixMode;
+                if (MixMode == BM_DEFAULT)
+                {
+                    inst->CurrentMarkerAttributes.mbnd.usBackMixMode = DEFAULT_BACKGROUND_MIX;
+                }
+                else if (MixMode == BM_OR || MixMode == BM_OVERPAINT ||
+                         MixMode == BM_XOR || MixMode == BM_LEAVEALONE ||
+                         MixMode == BM_SRCTRANSPARENT ||
+                         MixMode == BM_DESTTRANSPARENT)
+                {
+                    inst->CurrentMarkerAttributes.mbnd.usBackMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (marker bg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & MBB_SET)
+            {
+                inst->CurrentMarkerAttributes.mbnd.usSet = (flDefsMask & MBB_SET) ?
+                                    DefaultMarkerAttributes.mbnd.usSet :
+                                    mb->mbnd.usSet;
+            }
+            if (flAttrsMask & MBB_SYMBOL)
+            {
+                 inst->CurrentMarkerAttributes.mbnd.usSymbol = (flDefsMask & MBB_SYMBOL) ?
+                                    DefaultMarkerAttributes.mbnd.usSymbol :
+                                    mb->mbnd.usSymbol;
+            }
+            if (flAttrsMask & MBB_BOX)
+            {
+                inst->CurrentMarkerAttributes.mbnd.sizfxCell = (flDefsMask & MBB_BOX) ?
+                                    DefaultMarkerAttributes.mbnd.sizfxCell :
+                                    mb->mbnd.sizfxCell;
+            }
             break;
         }
         case PRIM_AREA: {
-            PAREABUNDLE ab = (PAREABUNDLE)pb;
-//            if (flAttrsMask & ABB_COLOR)
-//                inst->lColor = ab->lColor & 0x00FFFFFF;
-//            if (flAttrsMask & ABB_MIX_MODE)
-//                inst->usFgMix = ab->usMixMode;
+            PDAREABUNDLE ab = (PDAREABUNDLE)pb;
+
+            if (flDefsMask == ALL_DEFAULTS && flAttrsMask == ALL_DEFAULTS)
+            {
+                inst->CurrentPatternAttributes = DefaultPatternAttributes;
+                break;
+            }
+
+            if (flAttrsMask & ABB_COLOR)
+            {
+                inst->CurrentPatternAttributes.abnd.lColor = (flDefsMask & ABB_COLOR) ?
+                                    DefaultPatternAttributes.abnd.lColor :
+                                    ab->abnd.lColor;
+            }
+            if (flAttrsMask & ABB_BACK_COLOR)
+            {
+                inst->CurrentPatternAttributes.abnd.lBackColor = (flDefsMask & ABB_BACK_COLOR) ?
+                                    DefaultPatternAttributes.abnd.lBackColor :
+                                    ab->abnd.lBackColor;
+            }
+            if (flAttrsMask & ABB_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & ABB_MIX_MODE) ?
+                                    DefaultPatternAttributes.abnd.usMixMode :
+                                    ab->abnd.usMixMode;
+                if (MixMode == 0)
+                {
+                    inst->CurrentPatternAttributes.abnd.usMixMode = DEFAULT_FOREGROUND_MIX;
+                }
+                else if (MixMode > 0 &&
+                         MixMode < NUM_OF_FOREGROUND_MIXES &&
+                         MixMode != (USHORT)3)
+                {
+                    inst->CurrentPatternAttributes.abnd.usMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (area fg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & ABB_BACK_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & ABB_BACK_MIX_MODE) ?
+                                    DefaultPatternAttributes.abnd.usBackMixMode :
+                                    ab->abnd.usBackMixMode;
+                if (MixMode == BM_DEFAULT)
+                {
+                    inst->CurrentPatternAttributes.abnd.usBackMixMode = DEFAULT_BACKGROUND_MIX;
+                }
+                else if (MixMode == BM_OR || MixMode == BM_OVERPAINT ||
+                         MixMode == BM_XOR || MixMode == BM_LEAVEALONE ||
+                         MixMode == BM_SRCTRANSPARENT ||
+                         MixMode == BM_DESTTRANSPARENT)
+                {
+                    inst->CurrentPatternAttributes.abnd.usBackMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (area bg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & ABB_SET)
+            {
+                if (flDefsMask & ABB_SET)
+                {
+                    inst->CurrentPatternAttributes.abnd.usSet = DefaultPatternAttributes.abnd.usSet;
+                    inst->CurrentPatternAttributes.adef       = DefaultPatternAttributes.adef;
+                }
+                else if (inst->CurrentPatternAttributes.abnd.usSet != ab->abnd.usSet)
+                {
+                    inst->CurrentPatternAttributes.abnd.usSet = ab->abnd.usSet;
+                    inst->CurrentPatternAttributes.adef       = ab->adef;
+                }
+            }
+            if (flAttrsMask & ABB_SYMBOL)
+            {
+                inst->CurrentPatternAttributes.abnd.usSymbol = (flDefsMask & ABB_SYMBOL) ?
+                                    DefaultPatternAttributes.abnd.usSymbol :
+                                    ab->abnd.usSymbol;
+            }
+            if (flAttrsMask & ABB_REF_POINT)
+            {
+                inst->CurrentPatternAttributes.abnd.ptlRefPoint = (flDefsMask & ABB_REF_POINT) ?
+                                    DefaultPatternAttributes.abnd.ptlRefPoint :
+                                    ab->abnd.ptlRefPoint;
+            }
             break;
         }
+        
         case PRIM_IMAGE: {
+            PDIMAGEBUNDLE ib = (PDIMAGEBUNDLE)pb;
+
+            if (flDefsMask == ALL_DEFAULTS && flAttrsMask == ALL_DEFAULTS)
+            {
+                inst->CurrentImageAttributes = DefaultImageAttributes;
+                break;
+            }
+
+            if (flAttrsMask & IBB_COLOR)
+            {
+                inst->CurrentImageAttributes.ibnd.lColor = (flDefsMask & IBB_COLOR) ?
+                                    DefaultImageAttributes.ibnd.lColor :
+                                    ib->ibnd.lColor;
+            }
+            if (flAttrsMask & IBB_BACK_COLOR)
+            {
+                inst->CurrentImageAttributes.ibnd.lBackColor = (flDefsMask & IBB_BACK_COLOR) ?
+                                    DefaultImageAttributes.ibnd.lBackColor :
+                                    ib->ibnd.lBackColor;
+            }
+            if (flAttrsMask & IBB_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & IBB_MIX_MODE) ?
+                                    DefaultImageAttributes.ibnd.usMixMode :
+                                    ib->ibnd.usMixMode;
+                if (MixMode == 0)
+                {
+                    inst->CurrentImageAttributes.ibnd.usMixMode = DEFAULT_FOREGROUND_MIX;
+                }
+                else if (MixMode > 0 &&
+                         MixMode < NUM_OF_FOREGROUND_MIXES &&
+                         MixMode != (USHORT)3)
+                {
+                    inst->CurrentImageAttributes.ibnd.usMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (image fg mix)");
+                    return FALSE;
+                }
+            }
+            if (flAttrsMask & IBB_BACK_MIX_MODE)
+            {
+                USHORT MixMode = (flDefsMask & IBB_BACK_MIX_MODE) ?
+                                    DefaultImageAttributes.ibnd.usBackMixMode :
+                                    ib->ibnd.usBackMixMode;
+                if (MixMode == BM_DEFAULT)
+                {
+                    inst->CurrentImageAttributes.ibnd.usBackMixMode = DEFAULT_BACKGROUND_MIX;
+                }
+                else if (MixMode == BM_OR || MixMode == BM_OVERPAINT ||
+                         MixMode == BM_XOR || MixMode == BM_LEAVEALONE ||
+                         MixMode == BM_SRCTRANSPARENT ||
+                         MixMode == BM_DESTTRANSPARENT)
+                {
+                    inst->CurrentImageAttributes.ibnd.usBackMixMode = MixMode;
+                }
+                else
+                {
+                    F_DbgCtxExitf(ctx, "FALSE (image bg mix)");
+                    return FALSE;
+                }
+            }
+            break;
         }
         default: 
         {
@@ -2864,26 +3297,26 @@ static ULONG __cdecl Gre2SdlGetAttributes(ULONG hdc, ULONG lPrimType,
         case PRIM_LINE: {
             PLINEBUNDLE lb = (PLINEBUNDLE)pb;
 //            if (flAttrs & LBB_COLOR)          lb->lColor     = inst->lColor;
-            if (flAttrs & LBB_MIX_MODE)       lb->usMixMode  = inst->usFgMix;
-            if (flAttrs & LBB_BACK_MIX_MODE)  lb->usBackMixMode = inst->usBgMix;
+            if (flAttrs & LBB_MIX_MODE)       lb->usMixMode = inst->CurrentLineAttributes.lbnd.usMixMode;
+            if (flAttrs & LBB_BACK_MIX_MODE)  lb->usBackMixMode = inst->CurrentLineAttributes.lbnd.usBackMixMode;
             break;
         }
         case PRIM_CHAR: {
             PCHARBUNDLE cb = (PCHARBUNDLE)pb;
 //            if (flAttrs & CBB_COLOR)    cb->lColor    = inst->lColor;
-            if (flAttrs & CBB_MIX_MODE) cb->usMixMode = inst->usFgMix;
+            if (flAttrs & CBB_MIX_MODE) cb->usMixMode = inst->CurrentTextAttributes.cbnd.usMixMode;
             break;
         }
         case PRIM_MARKER: {
             PMARKERBUNDLE mb = (PMARKERBUNDLE)pb;
 //            if (flAttrs & MBB_COLOR)    mb->lColor    = inst->lColor;
-            if (flAttrs & MBB_MIX_MODE) mb->usMixMode = inst->usFgMix;
+            if (flAttrs & MBB_MIX_MODE) mb->usMixMode = inst->CurrentMarkerAttributes.mbnd.usMixMode;
             break;
         }
         case PRIM_AREA: {
             PAREABUNDLE ab = (PAREABUNDLE)pb;
 //            if (flAttrs & ABB_COLOR)    ab->lColor    = inst->lColor;
-            if (flAttrs & ABB_MIX_MODE) ab->usMixMode = inst->usFgMix;
+            if (flAttrs & ABB_MIX_MODE) ab->usMixMode = inst->CurrentPatternAttributes.abnd.usMixMode;
             break;
         }
     }
@@ -3116,7 +3549,8 @@ static ULONG __cdecl Gre2SdlSetPel(ULONG hdc, ULONG pptl,
     Os2ColorToRgb(inst->CurrentLineAttributes.lbnd.lColor, &r, &g, &b);
 
     DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
-    CanvasPixel(p->x, p->y, r, g, b, inst);
+    CanvasPixel(p->x, p->y, r, g, b, inst,
+                inst->CurrentLineAttributes.lbnd.usMixMode);
     DosReleaseMutexSem(g_hmtxDraw);
 
     F_DbgCtxExitf(ctx, "0");
