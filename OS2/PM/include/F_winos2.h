@@ -327,6 +327,18 @@
 #define BM_SRCTRANSPARENT  18
 #define BM_DESTTRANSPARENT 19
 
+#define TA_NORMAL_HORIZ     0x0001
+#define TA_LEFT             0x0002
+#define TA_CENTER           0x0003
+#define TA_RIGHT            0x0004
+#define TA_STANDARD_HORIZ   0x0005
+#define TA_NORMAL_VERT      0x0100
+#define TA_TOP              0x0200
+#define TA_HALF             0x0300
+#define TA_BASE             0x0400
+#define TA_BOTTOM           0x0500
+#define TA_STANDARD_VERT    0x0600
+
   /* ---------- MAKELONG (Win32) ---------- */
     #define MAKELONG(a, b) \
         ((LONG)(((USHORT)(a)) | ((ULONG)((USHORT)(b)) << 16)))
