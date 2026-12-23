@@ -69,11 +69,23 @@ static Fs_Server *g_pServer = NULL;
 /*! @brief Transport mutex handle; also the presence marker. */
 static HMTX g_hmtx = 0;
 
+/*!
+ * @brief Create the named presence mutex semaphore.
+ *
+ * Used to ensure only a single instance of the PM server is running.
+ *
+ * @return APIRET status code from DosCreateMutexSem.
+ * @retval NO_ERROR              Mutex created successfully.
+ * @retval ERROR_DUPLICATE_NAME  Server instance is already running.
+ */
 int SetupSemaphore(void)
 {
     return DosCreateMutexSem((PSZ)FREEPM_MUTEX_NAME, &g_hmtx, 0, FALSE);
 }
 
+/*!
+ * @brief Close and release the presence mutex semaphore if open.
+ */
 void CleanupSemaphore(void)
 {
     HMTX hmtx = g_hmtx;
@@ -132,6 +144,16 @@ static void PMCAPIENTRY pm_disconnect(void *recvobj)
     F_DbgCtxExitf(ctx, "done");
 }
 
+/*!
+ * @brief Install SignalHandler for standard termination and fault signals.
+ *
+ * Registers handlers for SIGINT, SIGTERM, SIGABRT, SIGBREAK, SIGFPE,
+ * SIGSEGV, and SIGILL.
+ *
+ * @return Status code.
+ * @retval NO_ERROR      All signal handlers installed successfully.
+ * @retval EXIT_FAILURE  Failed to register one or more signal handlers.
+ */
 int SetupSignals(void)
 {
     if (SIG_ERR == signal(SIGINT, SignalHandler))
