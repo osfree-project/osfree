@@ -1,5 +1,5 @@
 /*! @file pmserver.cpp
-    @brief Minimal FreePM test server with session management.
+    @brief osFree PM server with session management.
 
     The server itself lives in Fs_Server. main() reads fpmsrv.ini,
     initialises the debug subsystem with the config-derived levels,
@@ -69,31 +69,39 @@ static Fs_Server *g_pServer = NULL;
 /*! @brief Transport mutex handle; also the presence marker. */
 static HMTX g_hmtx = 0;
 
+int SetupSemaphore(void)
+{
+    return DosCreateMutexSem((PSZ)FREEPM_MUTEX_NAME, &g_hmtx, 0, FALSE);
+}
+
+void CleanupSemaphore(void)
+{
+    HMTX hmtx = g_hmtx;
+    if (hmtx != 0) {
+        g_hmtx = 0;
+        DosCloseMutexSem(hmtx);
+    }
+}
+
 /*!
  * @brief atexit/signal cleanup: close the presence mutex.
  */
 static void CleanupServer(void)
 {
     F_DbgEnterContext("Cleaning up");
-
-    if (g_hmtx != 0) {
-        DosReleaseMutexSem(g_hmtx);
-        DosCloseMutexSem(g_hmtx);
-        g_hmtx = 0;
-    }
-
+    CleanupSemaphore();
     F_DbgExitContext("done");
 }
 
 /*!
- * @brief SIGINT/SIGTERM/etc handler: cleanup and exit(1).
+ * @brief SIGINT/SIGTERM/etc handler: cleanup and _exit(1).
  * @param [in] sig  Signal number (unused).
  */
 static void SignalHandler(int sig)
 {
-    (void)sig;
-    CleanupServer();
-    exit(EXIT_FAILURE);
+    signal(sig, SIG_DFL);
+    CleanupSemaphore();
+    _exit(EXIT_FAILURE);
 }
 
 /*!
@@ -212,22 +220,29 @@ int main(int argc, char *argv[])
     /* 3. Enter to PMSERVER debug context */
     F_DbgEnterContext("arg=%d", argc);
 
-    /* 4. Create semaphore */
-    rc = DosCreateMutexSem((PSZ)FREEPM_MUTEX_NAME, &g_hmtx, 0, FALSE);
-    if (rc != NO_ERROR) {
-        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                   DBG_TAG ": failed to create mutex '%s', rc=%u",
-                   FREEPM_MUTEX_NAME, rc);
-        F_DbgExitContext("failed mutex creation, rc=%u", rc);
-        return EXIT_FAILURE;
-    }
-
-    /* 5. Setup signals handler */
+    /* 4. Setup signals handler */
     atexit(CleanupServer);
     rc = SetupSignals();
     if (rc != NO_ERROR) 
     {
         F_DbgExitContext("failed signal setup, rc=%u", rc);
+        return EXIT_FAILURE;
+    }
+
+    /* 5. Create semaphore */
+    rc = SetupSemaphore();
+    if (rc == ERROR_DUPLICATE_NAME) {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO,
+                   DBG_TAG ": server is already running ('%s' exists)",
+                   FREEPM_MUTEX_NAME);
+        F_DbgExitContext("already running");
+        return NO_ERROR;
+    }
+    if (rc != NO_ERROR) {
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                   DBG_TAG ": failed to create mutex '%s', rc=%u",
+                   FREEPM_MUTEX_NAME, rc);
+        F_DbgExitContext("failed mutex creation, rc=%u", rc);
         return EXIT_FAILURE;
     }
 
