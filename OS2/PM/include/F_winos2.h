@@ -383,9 +383,10 @@
   #define FILE_MAP_ALL_ACCESS 0xF001F
 
   /* ---------- Error codes used by the client/server ---------- */
-  #define ERROR_OPEN_FAILED   110L
-  #define ERROR_BROKEN_PIPE   109L
+  #define ERROR_OPEN_FAILED    110L
+  #define ERROR_BROKEN_PIPE    109L
   #define ERROR_ALREADY_EXISTS 183L
+  #define ERROR_DUPLICATE_NAME 285
 
   #define ERROR_QUE_PROC_NOT_OWNED      330L
   #define ERROR_QUE_DUPLICATE       332L
