@@ -9,6 +9,7 @@
 
 #ifdef INCL_PM
 #define INCL_WINSYS
+#define INCL_WINBUTTONS
 #endif
 
   #define FAR far
@@ -103,6 +104,12 @@
   #define EXTERN extern "C" 
 
   #define WINAPI __stdcall
+
+
+#define SEARCH_PATH          0
+#define SEARCH_CUR_DIRECTORY 1
+#define SEARCH_ENVIRONMENT   2
+#define SEARCH_IGNORENETERRS 4
 
 #define FIXEDINT(fx)                 ((SHORT)HIUSHORT(fx))
 #define FIXEDFRAC(fx)                (LOUSHORT(fx))
@@ -355,6 +362,7 @@
   __declspec(dllimport) HANDLE __stdcall OpenMutexA(DWORD dwDesiredAccess, BOOL bInheritHandle, const char *lpName);
   __declspec(dllimport) BOOL __stdcall CloseHandle(HANDLE hObject);
   __declspec(dllimport) DWORD __stdcall GetEnvironmentVariableA(const char *lpName, char *lpBuffer, DWORD nSize);
+  __declspec(dllimport) DWORD __stdcall SearchPathA(const char *lpPath, const char *lpFileName, const char *lpExtension, DWORD nBufferLength, char *lpBuffer, char **lpFilePart);
   __declspec(dllimport) void __stdcall Sleep(DWORD dwMilliseconds);
   __declspec(dllimport) DWORD __stdcall GetLastError(void);
 
@@ -762,6 +770,23 @@ static inline APIRET DosGetNamedSharedMem(PVOID *ppv, const char *pszName,
       *ppszValue = szBuf;
       return 0;
   }
+
+
+  static inline APIRET DosSearchPath(ULONG ulFlags, const char *pszPath,
+               const char *pszFilename, unsigned char *pBuf, ULONG cbBuf) 
+  {
+      char *pszPathValue = NULL;
+      DWORD dwLen;
+      (void)ulFlags;
+      if (ulFlags & SEARCH_ENVIRONMENT) {
+          if (DosScanEnv(pszPath, &pszPathValue) != 0 || pszPathValue == NULL)
+              return 1;
+      }
+      dwLen = SearchPathA(pszPathValue, pszFilename, NULL, cbBuf, (char *)pBuf, NULL);
+      if (dwLen == 0) return 1;
+      return 0;
+  }
+
   static inline APIRET DosSleep(ULONG msec) {
       Sleep(msec);
       return 0;
@@ -2027,15 +2052,234 @@ static inline APIRET DosCloseEventSem(HEV hev)
   #define SWP_SHOW     0x0008UL
   #define SWP_HIDE     0x0010UL
 
-  /* Window messages (subset used by the server-side default window
-   * procedure; the full set comes from <os2.h> on OS/2). */
-  #define WM_CREATE    0x0001UL
-  #define WM_DESTROY   0x0002UL
-  #define WM_PAINT     0x0023UL
-  #define WM_SIZE      0x0007UL
-  #define WM_CLOSE     0x0029UL
-  #define WM_QUIT      0x002aUL
-  #define WM_USER      0x1000UL
+#define CMDSRC_PUSHBUTTON  1
+#define CMDSRC_MENU        2
+#define CMDSRC_ACCELERATOR 3
+#define CMDSRC_FONTDLG     4
+#define CMDSRC_FILEDLG     5
+#define CMDSRC_PRINTDLG    6
+#define CMDSRC_COLORDLG    7
+#define CMDSRC_OTHER       0
+
+#define WM_NULL                 0x0000
+#define WM_CREATE               0x0001
+#define WM_DESTROY              0x0002
+#define WM_ENABLE               0x0004
+#define WM_SHOW                 0x0005
+#define WM_MOVE                 0x0006
+#define WM_SIZE                 0x0007
+#define WM_ADJUSTWINDOWPOS      0x0008
+#define WM_CALCVALIDRECTS       0x0009
+#define WM_SETWINDOWPARAMS      0x000a
+#define WM_QUERYWINDOWPARAMS    0x000b
+#define WM_HITTEST              0x000c
+#define WM_ACTIVATE             0x000d
+#define WM_SETFOCUS             0x000f
+#define WM_SETSELECTION         0x0010
+#define WM_PPAINT               0x0011
+#define WM_PSETFOCUS            0x0012
+#define WM_PSYSCOLORCHANGE      0x0013
+#define WM_PSIZE                0x0014
+#define WM_PACTIVATE            0x0015
+#define WM_PCONTROL             0x0016
+#define WM_COMMAND              0x0020
+#define WM_SYSCOMMAND           0x0021
+#define WM_HELP                 0x0022
+#define WM_PAINT                0x0023
+#define WM_TIMER                0x0024
+#define WM_SEM1                 0x0025
+#define WM_SEM2                 0x0026
+#define WM_SEM3                 0x0027
+#define WM_SEM4                 0x0028
+#define WM_CLOSE                0x0029
+#define WM_QUIT                 0x002a
+#define WM_SYSCOLORCHANGE       0x002b
+#define WM_SYSVALUECHANGED      0x002d
+#define WM_APPTERMINATENOTIFY   0x002e
+#define WM_PRESPARAMCHANGED     0x002f
+#define WM_CONTROL              0x0030
+#define WM_VSCROLL              0x0031
+#define WM_HSCROLL              0x0032
+#define WM_INITMENU             0x0033
+#define WM_MENUSELECT           0x0034
+#define WM_MENUEND              0x0035
+#define WM_DRAWITEM             0x0036
+#define WM_MEASUREITEM          0x0037
+#define WM_CONTROLPOINTER       0x0038
+#define WM_QUERYDLGCODE         0x003a
+#define WM_INITDLG              0x003b
+#define WM_SUBSTITUTESTRING     0x003c
+#define WM_MATCHMNEMONIC        0x003d
+#define WM_SAVEAPPLICATION      0x003e
+#define WM_SEMANTICEVENT        0x0490
+#define WM_HELPBASE             0x0F00
+#define WM_HELPTOP              0x0FFF
+#define WM_USER                 0x1000
+
+//mouse msg
+#define WM_MOUSEFIRST         0x0070
+#define WM_MOUSELAST          0x0079
+#define WM_BUTTONCLICKFIRST   0x0071
+#define WM_BUTTONCLICKLAST    0x0079
+#define WM_MOUSEMOVE          0x0070
+#define WM_BUTTON1DOWN        0x0071
+#define WM_BUTTON1UP          0x0072
+#define WM_BUTTON1DBLCLK      0x0073
+#define WM_BUTTON2DOWN        0x0074
+#define WM_BUTTON2UP          0x0075
+#define WM_BUTTON2DBLCLK      0x0076
+#define WM_BUTTON3DOWN        0x0077
+#define WM_BUTTON3UP          0x0078
+#define WM_BUTTON3DBLCLK      0x0079
+#define WM_JOURNALNOTIFY      0x007C
+#define WM_MOUSEMAP           0x007D
+#define WM_EXTMOUSEFIRST      0x0410
+#define WM_EXTMOUSELAST       0x0419
+#define WM_CHORD              0x0410
+#define WM_BUTTON1MOTIONSTART 0x0411
+#define WM_BUTTON1MOTIONEND   0x0412
+#define WM_BUTTON1CLICK       0x0413
+#define WM_BUTTON2MOTIONSTART 0x0414
+#define WM_BUTTON2MOTIONEND   0x0415
+#define WM_BUTTON2CLICK       0x0416
+#define WM_BUTTON3MOTIONSTART 0x0417
+#define WM_BUTTON3MOTIONEND   0x0418
+#define WM_BUTTON3CLICK       0x0419
+#define WM_BEGINDRAG          0x0420
+#define WM_ENDDRAG            0x0421
+#define WM_SINGLESELECT       0x0422
+#define WM_OPEN               0x0423
+#define WM_CONTEXTMENU        0x0424
+#define WM_CONTEXTHELP        0x0425
+#define WM_TEXTEDIT           0x0426
+#define WM_BEGINSELECT        0x0427
+#define WM_ENDSELECT          0x0428
+#define WM_PICKUP             0x0429
+#define WM_PENFIRST           0x04C0
+#define WM_PENLAST            0x04FF
+#define WM_MMPMFIRST          0x0500
+#define WM_MMPMLAST           0x05FF
+#define WM_STDDLGFIRST        0x0600
+#define WM_STDDLGLAST         0x065F
+#define WM_BIDI_FIRST         0x0BD0
+#define WM_BIDI_LAST          0x0BFF
+#define WM_CHAR               0x007A
+#define WM_VIOCHAR            0x007B
+
+// keys
+#define KC_NONE        0x0000
+#define KC_CHAR        0x0001
+#define KC_VIRTUALKEY  0x0002
+#define KC_SCANCODE    0x0004
+#define KC_SHIFT       0x0008
+#define KC_CTRL        0x0010
+#define KC_ALT         0x0020
+#define KC_KEYUP       0x0040
+#define KC_PREVDOWN    0x0080
+#define KC_LONEKEY     0x0100
+#define KC_DEADKEY     0x0200
+#define KC_COMPOSITE   0x0400
+#define KC_INVALIDCOMP 0x0800
+#define KC_TOGGLE      0x1000
+#define KC_INVALIDCHAR 0x2000
+#define KC_DBCSRSRVD1  0x4000
+#define KC_DBCSRSRVD2  0x8000
+
+// vkeys
+#define VK_BUTTON1   0x01
+#define VK_BUTTON2   0x02
+#define VK_BUTTON3   0x03
+#define VK_BREAK     0x04
+#define VK_BACKSPACE 0x05
+#define VK_TAB       0x06
+#define VK_BACKTAB   0x07
+#define VK_NEWLINE   0x08
+#define VK_SHIFT     0x09
+#define VK_CTRL      0x0a
+#define VK_ALT       0x0b
+#define VK_ALTGRAF   0x0c
+#define VK_PAUSE     0x0d
+#define VK_CAPSLOCK  0x0e
+#define VK_ESC       0x0f
+#define VK_SPACE     0x10
+#define VK_PAGEUP    0x11
+#define VK_PAGEDOWN  0x12
+#define VK_END       0x13
+#define VK_HOME      0x14
+#define VK_LEFT      0x15
+#define VK_UP        0x16
+#define VK_RIGHT     0x17
+#define VK_DOWN      0x18
+#define VK_PRINTSCRN 0x19
+#define VK_INSERT    0x1a
+#define VK_DELETE    0x1b
+#define VK_SCRLLOCK  0x1c
+#define VK_NUMLOCK   0x1d
+#define VK_ENTER     0x1e
+#define VK_SYSRQ     0x1f
+#define VK_F1        0x20
+#define VK_F2        0x21
+#define VK_F3        0x22
+#define VK_F4        0x23
+#define VK_F5        0x24
+#define VK_F6        0x25
+#define VK_F7        0x26
+#define VK_F8        0x27
+#define VK_F9        0x28
+#define VK_F10       0x29
+#define VK_F11       0x2a
+#define VK_F12       0x2b
+#define VK_F13       0x2c
+#define VK_F14       0x2d
+#define VK_F15       0x2e
+#define VK_F16       0x2f
+#define VK_F17       0x30
+#define VK_F18       0x31
+#define VK_F19       0x32
+#define VK_F20       0x33
+#define VK_F21       0x34
+#define VK_F22       0x35
+#define VK_F23       0x36
+#define VK_F24       0x37
+#define VK_ENDDRAG   0x38
+#define VK_CLEAR     0x39
+#define VK_EREOF     0x3a
+#define VK_PA1       0x3b
+#define VK_ATTN      0x3c
+#define VK_CRSEL     0x3d
+#define VK_EXSEL     0x3e
+#define VK_COPY      0x3f
+#define VK_BLK1      0x40
+#define VK_BLK2      0x41
+#define VK_MENU      VK_F10
+#define VK_USERFIRST 0x0100
+#define VK_USERLAST  0x01ff
+
+#define MPVOID              ((MPARAM)0)
+#define MPFROMP(p)          ((MPARAM)(VOID *)(p))
+#define MPFROMHWND(hwnd)    ((MPARAM)(HWND)(hwnd))
+#define MPFROMCHAR(ch)      ((MPARAM)(USHORT)(ch))
+#define MPFROMSHORT(s)      ((MPARAM)(USHORT)(s))
+#define MPFROM2SHORT(s1, s2)((MPARAM)MAKELONG(s1, s2))
+#define MPFROMSH2CH(s, uch1, uch2)   ((MPARAM)MAKELONG(s, MAKESHORT(uch1, uch2)))
+#define MPFROMLONG(l)       ((MPARAM)(ULONG)(l))
+#define PVOIDFROMMP(mp)     ((VOID *)(mp))
+#define HWNDFROMMP(mp)      ((HWND)(mp))
+#define CHAR1FROMMP(mp)     ((UCHAR)(mp))
+#define CHAR2FROMMP(mp)     ((UCHAR)((ULONG)mp >> 8))
+#define CHAR3FROMMP(mp)     ((UCHAR)((ULONG)mp >> 16))
+#define CHAR4FROMMP(mp)     ((UCHAR)((ULONG)mp >> 24))
+#define SHORT1FROMMP(mp)    ((USHORT)(ULONG)(mp))
+#define SHORT2FROMMP(mp)    ((USHORT)((ULONG)mp >> 16))
+#define LONGFROMMP(mp)      ((ULONG)(mp))
+#define MRFROMP(p)          ((MRESULT)(VOID *)(p))
+#define MRFROMSHORT(s)      ((MRESULT)(USHORT)(s))
+#define MRFROM2SHORT(s1, s2)((MRESULT)MAKELONG(s1, s2))
+#define MRFROMLONG(l)       ((MRESULT)(ULONG)(l))
+#define PVOIDFROMMR(mr)     ((VOID *)(mr))
+#define SHORT1FROMMR(mr)    ((USHORT)((ULONG)mr))
+#define SHORT2FROMMR(mr)    ((USHORT)((ULONG)mr >> 16))
+#define LONGFROMMR(mr)      ((ULONG)(mr))
 
 #define CLR_FALSE        (-5)
 #define CLR_TRUE         (-4)
@@ -2354,6 +2598,73 @@ typedef struct _POINTERINFO {
 #define SYSCLR_CSYSCOLORS 41
 
 #endif
+
+#ifdef INCL_WINBUTTONS
+
+#define BS_PUSHBUTTON          0
+#define BS_CHECKBOX            1
+#define BS_AUTOCHECKBOX        2
+#define BS_RADIOBUTTON         3
+#define BS_AUTORADIOBUTTON     4
+#define BS_3STATE              5
+#define BS_AUTO3STATE          6
+#define BS_USERBUTTON          7
+#define BS_NOTEBOOKBUTTON      8
+#define BS_PRIMARYSTYLES  0x000F
+
+#define BS_TEXT           0x0010
+#define BS_MINIICON       0x0020
+#define BS_BITMAP         0x0040
+#define BS_ICON           0x0080
+#define BS_HELP           0x0100
+#define BS_SYSCOMMAND     0x0200
+#define BS_DEFAULT        0x0400
+#define BS_NOPOINTERFOCUS 0x0800
+#define BS_NOBORDER       0x1000
+#define BS_NOCURSORSELECT 0x2000
+#define BS_AUTOSIZE       0x4000
+
+#define BN_CLICKED    1
+#define BN_DBLCLICKED 2
+#define BN_PAINT      3
+
+#define BDS_HILITED  0x0100
+#define BDS_DISABLED 0x0200
+#define BDS_DEFAULT  0x0400
+
+#define BM_CLICK           0x0120
+#define BM_QUERYCHECKINDEX 0x0121
+#define BM_QUERYHILITE     0x0122
+#define BM_SETHILITE       0x0123
+#define BM_QUERYCHECK      0x0124
+#define BM_SETCHECK        0x0125
+#define BM_SETDEFAULT      0x0126
+#define BM_AUTOSIZE        0x0128
+
+#pragma pack(2)
+
+typedef struct _BTNCDATA {
+    USHORT  cb;
+    USHORT  fsCheckState;
+    USHORT  fsHiliteState;
+    LHANDLE hImage;
+} BTNCDATA, *PBTNCDATA;
+
+#pragma pack()
+
+typedef struct _USERBUTTON {
+    HWND  hwnd;
+    HPS   hps;
+    ULONG fsState;
+    ULONG fsStateOld;
+} USERBUTTON, *PUSERBUTTON;
+
+#endif
+
+#define WS_GROUP           0x00010000
+#define WS_TABSTOP         0x00020000
+#define WS_MULTISELECT     0x00040000
+
 #ifdef __cplusplus
   }
 #endif

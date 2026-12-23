@@ -186,6 +186,10 @@ public:
     MRESULT TitleBarWndProc(Fs_WndList *pOwner, ULONG msg,
                             MPARAM mp1, MPARAM mp2);
 
+
+    MRESULT ButtonWndProc(Fs_WndList *pOwner, ULONG msg,
+                            MPARAM mp1, MPARAM mp2);
+
     /*!
      * @brief Server-side default window procedure (leaf).
      *
@@ -212,7 +216,28 @@ public:
     MRESULT DefWindowProc(Fs_WndList *pOwner, ULONG msg,
                           MPARAM mp1, MPARAM mp2);
 
+    ULONG GetOwner() const { return m_iOwner; }
+    void  SetOwner(ULONG o) { m_iOwner = o; }
+
+    /* State of WC_BUTTON */
+    BOOL   BtnIsHilited()    const { return m_ctl.btn.bHilited; }
+    void   BtnSetHilited(BOOL b)   { m_ctl.btn.bHilited = b; }
+    USHORT BtnGetCheck()     const { return m_ctl.btn.usCheck; }
+    void   BtnSetCheck(USHORT u)   { m_ctl.btn.usCheck = u; }
+    BOOL   BtnIsCaptured()   const { return m_ctl.btn.bCaptured; }
+    void   BtnSetCaptured(BOOL b)  { m_ctl.btn.bCaptured = b; }
+
 private:
+    ULONG m_iOwner;
+
+    union {
+        struct {
+            BOOL   bHilited;
+            USHORT usCheck;    /* 0 = unchecked, 1 = checked, 2 = indeterminate */
+            BOOL   bCaptured;
+        } btn;
+    } m_ctl;
+
     BOOL  m_bUsed;
     ULONG m_iHwnd;
     ULONG m_iHab;
@@ -364,6 +389,10 @@ public:
      * @retval 0  hwnd unknown, or the handler returned 0.
      */
     MRESULT DispatchMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2);
+
+    BOOL PostMsg(ULONG hwnd, ULONG msg, MPARAM mp1, MPARAM mp2);
+    void UncheckRadioGroup(ULONG hwndRadio);
+    LONG QueryRadioCheckIndex(ULONG hwndRadio);
 
 private:
     void Lock();

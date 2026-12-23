@@ -129,7 +129,9 @@ int main(void)
                       rcl.xRight == 300 && rcl.yTop == 200,
                       "  rcl == {0,0,300,200}");
 
-                check(GpiSetColor(hps, 0x000000FF), "  GpiSetColor(red)");
+                check(GpiErase(hps), "  GpiErase(hps)");
+
+                check(GpiSetColor(hps, CLR_RED), "  GpiSetColor(red)");
 
                 pt1.x = 10; pt1.y = 10;
                 check(GpiMove(hps, &pt1), "  GpiMove({10,10})");

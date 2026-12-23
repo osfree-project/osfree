@@ -27,6 +27,10 @@
 */
 
 #define INCL_PM
+#define INCL_WINWINDOWMGR
+#define INCL_GPICONTROL
+#define INCL_GPIPRIMITIVES
+#define INCL_DOSPROCESS
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "F_debug.h"

@@ -22,6 +22,9 @@
  */
 
 #define INCL_PM
+#define INCL_WINWINDOWMGR
+#define INCL_WINMESSAGEMGR
+#define INCL_DOSPROCESS
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "F_debug.h"

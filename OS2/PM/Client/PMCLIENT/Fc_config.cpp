@@ -31,9 +31,5 @@ int F_ClientConfig::AnalizeRecodrRead(char *name, char *par)
         sscanf(par, "%s", ExternMachineName);
         return 0;
     }
-    if (!strcmp(name, "backend")) {
-        sscanf(par, "%s", BackendName);
-        return 0;
-    }
     return F_Config::AnalizeRecodrRead(name, par);
 }

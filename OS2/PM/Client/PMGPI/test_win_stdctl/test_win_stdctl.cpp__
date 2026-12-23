@@ -1,0 +1,198 @@
+/*!
+ * @file test_win_stdctl.cpp
+ * @brief S3: standard window-class procedures (WC_FRAME, WC_TITLEBAR,
+ *        WC_BUTTON) and DefWindowProc fallback.
+ *
+ * Checks that:
+ *   - WM_PAINT for WC_FRAME / WC_TITLEBAR / WC_BUTTON / TestClass does
+ *     not destroy the window;
+ *   - WM_CLOSE for WC_FRAME destroys the window (via FrameWndProc);
+ *   - WM_CLOSE for TestClass / WC_BUTTON destroys the window (via
+ *     DefWindowProc fallback);
+ *   - WM_PAINT for TestClass leaves the window alive (DefWindowProc -> 0).
+ *
+ * The actual drawing is verified from the server log
+ * ([GRE2SDL] Gre2SdlBoxBoundary for frame; Gre2SdlBoxInterior plus two
+ * Gre2SdlPolyLine calls for titlebar; Gre2SdlBoxInterior,
+ * Gre2SdlBoxBoundary plus four Gre2SdlPolyLine calls for button).
+ */
+#define INCL_PM
+#define INCL_WINWINDOWMGR
+#define INCL_WINMESSAGEMGR
+#define INCL_WINBUTTONS
+#define INCL_DOSPROCESS
+#include <F_platform.h>
+
+#include <stdio.h>
+
+
+static int g_fail = 0;
+
+static void check(int ok, const char *msg) {
+    printf("[%s] %s\n", ok ? "PASS" : "FAIL", msg);
+    if (!ok) g_fail++;
+}
+
+static HWND create(HWND parent, const char *cls, const char *title,
+                   LONG x, LONG y, LONG cx, LONG cy)
+{
+    return WinCreateWindow(parent, cls, title,
+                           WS_VISIBLE,
+                           x, y, cx, cy,
+                           NULLHANDLE, HWND_TOP, 0, NULL, NULL);
+}
+
+static void post_and_dispatch(HAB hab, HWND hwnd, ULONG msg)
+{
+    QMSG qmsg;
+    BOOL rc;
+
+    rc = WinPostMsg(hwnd, msg, 0, 0);
+    check(rc, "WinPostMsg");
+    if (!rc) return;
+
+    rc = WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0);
+    check(rc, "WinGetMsg");
+    if (!rc) return;
+
+    (void)WinDispatchMsg(hab, &qmsg);
+}
+
+int main(void)
+{
+    HAB   hab;
+    HMQ   hmq;
+    HWND  hwnd;
+
+    hab = WinInitialize(0);
+    check(hab != 0, "WinInitialize");
+    if (!hab) return 1;
+
+    hmq = WinCreateMsgQueue(hab, 0);
+    check(hmq != NULLHANDLE, "WinCreateMsgQueue");
+    if (hmq == NULLHANDLE) goto terminate;
+
+    /* S3-1: WC_FRAME + WM_PAINT -> window stays alive. */
+    hwnd = create(HWND_DESKTOP, "WC_FRAME", "Frame", 50, 50, 200, 100);
+    check(hwnd != NULLHANDLE, "S3-1: create WC_FRAME");
+    if (hwnd) {
+        check(WinOpenWindowDC(hwnd) != NULLHANDLE, "S3-1: WinOpenWindowDC");
+        post_and_dispatch(hab, hwnd, WM_PAINT);
+        check(WinDestroyWindow(hwnd), "S3-1: window alive after WM_PAINT");
+    }
+
+    /* S3-2: WC_TITLEBAR + WM_PAINT -> window stays alive. */
+    hwnd = create(HWND_DESKTOP, "WC_TITLEBAR", "Bar", 50, 50, 200, 20);
+    check(hwnd != NULLHANDLE, "S3-2: create WC_TITLEBAR");
+    if (hwnd) {
+        check(WinOpenWindowDC(hwnd) != NULLHANDLE, "S3-2: WinOpenWindowDC");
+        post_and_dispatch(hab, hwnd, WM_PAINT);
+        check(WinDestroyWindow(hwnd), "S3-2: window alive after WM_PAINT");
+    }
+
+    /* S3-3: WC_FRAME + WM_CLOSE -> window destroyed (FrameWndProc). */
+    hwnd = create(HWND_DESKTOP, "WC_FRAME", "FrameClose", 50, 50, 200, 100);
+    check(hwnd != NULLHANDLE, "S3-3: create WC_FRAME");
+    if (hwnd) {
+        post_and_dispatch(hab, hwnd, WM_CLOSE);
+        check(!WinDestroyWindow(hwnd), "S3-3: window gone after WM_CLOSE");
+    }
+
+    /* S3-4: TestClass + WM_CLOSE -> window destroyed (DefWindowProc). */
+    hwnd = create(HWND_DESKTOP, "TestClass", "DefClose", 50, 50, 200, 100);
+    check(hwnd != NULLHANDLE, "S3-4: create TestClass");
+    if (hwnd) {
+        post_and_dispatch(hab, hwnd, WM_CLOSE);
+        check(!WinDestroyWindow(hwnd), "S3-4: window gone after WM_CLOSE");
+    }
+
+    /* S3-5: TestClass + WM_PAINT -> window stays alive (DefWindowProc). */
+    hwnd = create(HWND_DESKTOP, "TestClass", "DefPaint", 50, 50, 200, 100);
+    check(hwnd != NULLHANDLE, "S3-5: create TestClass");
+    if (hwnd) {
+        post_and_dispatch(hab, hwnd, WM_PAINT);
+        check(WinDestroyWindow(hwnd), "S3-5: window alive after WM_PAINT");
+    }
+
+    /* S3-6: WC_BUTTON + WM_PAINT -> window stays alive. */
+    hwnd = create(HWND_DESKTOP, "WC_BUTTON", "OK", 50, 50, 80, 25);
+    check(hwnd != NULLHANDLE, "S3-6: create WC_BUTTON");
+    if (hwnd) {
+        check(WinOpenWindowDC(hwnd) != NULLHANDLE, "S3-6: WinOpenWindowDC");
+        post_and_dispatch(hab, hwnd, WM_PAINT);
+        check(WinDestroyWindow(hwnd), "S3-6: window alive after WM_PAINT");
+    }
+
+    /* S3-7: WC_BUTTON + BM_CLICK / WM_CLOSE -> DefWindowProc destroys. */
+    hwnd = create(HWND_DESKTOP, "WC_BUTTON", "Cancel", 50, 50, 80, 25);
+    check(hwnd != NULLHANDLE, "S3-7: create WC_BUTTON");
+    if (hwnd) {
+        post_and_dispatch(hab, hwnd, BM_CLICK);
+        post_and_dispatch(hab, hwnd, WM_CLOSE);
+        check(!WinDestroyWindow(hwnd), "S3-7: window gone after WM_CLOSE");
+    }
+
+    check(WinDestroyMsgQueue(hmq), "WinDestroyMsgQueue");
+
+    /* S3-8: BM_SETHILITE / BM_QUERYHILITE */
+    hwnd = create(HWND_DESKTOP, "WC_BUTTON", "HiliteBtn", 160, 50, 80, 25);
+    check(hwnd != NULLHANDLE, "S3-8: create WC_BUTTON");
+    if (hwnd) {
+        MRESULT mr;
+        mr = WinSendMsg(hwnd, BM_SETHILITE, MPFROMSHORT(TRUE), 0);
+        check(LONGFROMMR(mr) == FALSE, "S3-8: BM_SETHILITE returns old FALSE");
+        mr = WinSendMsg(hwnd, BM_QUERYHILITE, 0, 0);
+        check(LONGFROMMR(mr) == TRUE, "S3-8: BM_QUERYHILITE returns TRUE");
+        check(WinDestroyWindow(hwnd), "S3-8: destroy");
+    }
+
+    /* S3-9: BS_AUTOCHECKBOX + BM_CLICK / BM_QUERYCHECK */
+    hwnd = WinCreateWindow(HWND_DESKTOP, "WC_BUTTON", "Check",
+                           WS_VISIBLE | BS_AUTOCHECKBOX,
+                           160, 85, 90, 20,
+                           NULLHANDLE, HWND_TOP, 101, NULL, NULL);
+    check(hwnd != NULLHANDLE, "S3-9: create BS_AUTOCHECKBOX");
+    if (hwnd) {
+        MRESULT mr;
+        WinOpenWindowDC(hwnd);
+        mr = WinSendMsg(hwnd, BM_QUERYCHECK, 0, 0);
+        check(SHORT1FROMMR(mr) == 0, "S3-9: initial check == 0");
+
+        WinSendMsg(hwnd, BM_CLICK, 0, 0);
+        mr = WinSendMsg(hwnd, BM_QUERYCHECK, 0, 0);
+        check(SHORT1FROMMR(mr) == 1, "S3-9: after BM_CLICK check == 1");
+        check(WinDestroyWindow(hwnd), "S3-9: destroy");
+    }
+
+    /* S3-10: BS_AUTORADIOBUTTON group + BM_QUERYCHECKINDEX */
+    {
+        HWND hFrame = create(HWND_DESKTOP, "WC_FRAME", "RadioHost", 50, 150, 220, 100);
+        HWND hR1 = WinCreateWindow(hFrame, "WC_BUTTON", "R1",
+                                   WS_VISIBLE | WS_GROUP | BS_AUTORADIOBUTTON,
+                                   10, 50, 80, 20,
+                                   hFrame, HWND_TOP, 201, NULL, NULL);
+        HWND hR2 = WinCreateWindow(hFrame, "WC_BUTTON", "R2",
+                                   WS_VISIBLE | BS_AUTORADIOBUTTON,
+                                   10, 20, 80, 20,
+                                   hFrame, HWND_TOP, 202, NULL, NULL);
+        check(hR1 != NULLHANDLE && hR2 != NULLHANDLE, "S3-10: create radio group");
+        if (hR1 && hR2) {
+            MRESULT mr;
+            WinSendMsg(hR2, BM_CLICK, 0, 0);
+            mr = WinSendMsg(hR1, BM_QUERYCHECKINDEX, 0, 0);
+            check(LONGFROMMR(mr) == 1, "S3-10: BM_QUERYCHECKINDEX == 1");
+            check(SHORT1FROMMR(WinSendMsg(hR1, BM_QUERYCHECK, 0, 0)) == 0,
+                  "S3-10: R1 unchecked");
+            check(SHORT1FROMMR(WinSendMsg(hR2, BM_QUERYCHECK, 0, 0)) == 1,
+                  "S3-10: R2 checked");
+        }
+        if (hFrame) WinDestroyWindow(hFrame);
+    }
+
+terminate:
+    WinTerminate(hab);
+
+    printf("\n%s (%d)\n", g_fail ? "FAIL" : "PASS", g_fail);
+    return g_fail ? 1 : 0;
+}
+

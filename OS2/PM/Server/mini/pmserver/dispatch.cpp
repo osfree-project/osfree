@@ -3887,6 +3887,24 @@ ULONG Fs_Server::DispatchGpi(void *pRecvobj, ULONG ulFnCode, ULONG ulHandle,
         DISPATCH_RETURN((ULONG)hdc);
     }
 
+ case NGpiErase: {
+     PGPI_PS ps;
+     HDC hdc;
+     int ctx;
+     ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                          "[PMSERVER] NGpiErase(hps=%p)",
+                          (void*)hps);
+     ps = GpiPsGet(hps);
+     if (!ps) {
+         F_DbgCtxExitf(ctx, "GPI_ERROR (no ps)");
+         DISPATCH_RETURN(GPI_ERROR);
+     }
+     hdc = (HDC)ps->goca.hdc;
+     GreErasePS(hdc);
+     F_DbgCtxExitf(ctx, "1 (hdc=%p)", (void*)hdc);
+     DISPATCH_RETURN(1);
+ }
+
     /* ==================================================================== */
     /*  Everything else: stub                                               */
     /* ==================================================================== */
@@ -3894,7 +3912,6 @@ ULONG Fs_Server::DispatchGpi(void *pRecvobj, ULONG ulFnCode, ULONG ulHandle,
     DISPATCH_STUB(NGpiAssociate)
     DISPATCH_STUB(NGpiRestorePS)
     DISPATCH_STUB(NGpiSavePS)
-    DISPATCH_STUB(NGpiErase)
     DISPATCH_STUB(NGpiQueryDevice)
     DISPATCH_STUB(NGpiResetPS)
     DISPATCH_STUB(NGpiQueryPS)

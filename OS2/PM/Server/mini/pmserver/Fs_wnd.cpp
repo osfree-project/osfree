@@ -18,12 +18,13 @@ Fs_Wnd::Fs_Wnd()
     : m_bUsed(FALSE), m_iHwnd(0), m_iHab(0), /* m_hPS(NULL),*/ m_hdc(NULL),
       m_x(0), m_y(0), m_cx(0), m_cy(0),
       m_bVisible(FALSE), m_flStyle(0),
-      m_iParent(0), m_lZOrder(0), m_ulId(0),
+      m_iParent(0), m_iOwner(0), m_lZOrder(0), m_ulId(0),
       m_pCtlData(NULL), m_cbCtlData(0),
       m_pPresParams(NULL), m_cbPresParams(0)
 {
     m_szTitle[0] = '\0';
     m_szClass[0] = '\0';
+    memset(&m_ctl, 0, sizeof(m_ctl));
 }
 
 /*!
@@ -51,6 +52,7 @@ BOOL Fs_Wnd::Init(ULONG iHwnd, ULONG iHab)
     m_szTitle[0] = '\0';
     m_szClass[0] = '\0';
     m_iParent  = 0;
+    m_iOwner   = 0;
     m_lZOrder  = 0;
     m_ulId     = 0;
     m_pCtlData = NULL;    m_cbCtlData    = 0;
@@ -665,4 +667,160 @@ MRESULT Fs_WndList::DispatchMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
     F_DbgCtxExitf(ctx, "0x%lx (class=%s)",
                   (unsigned long)mres, pWnd->GetClass());
     return mres;
+}
+
+/*! @brief Global server instance defined in pmserver.cpp. */
+extern Fs_Server *g_pServer;
+
+/*!
+ * @brief Post a message asynchronously to a window's owning HAB queue.
+ *
+ * @param [in] hwnd  Target window handle.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return TRUE if the message was queued, FALSE otherwise.
+ * @retval TRUE   Message added to the target HAB's queue.
+ * @retval FALSE  Window, HAB, or message queue not found.
+ */
+BOOL Fs_WndList::PostMsg(ULONG hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
+{
+    Fs_Wnd   *pWnd = Find(hwnd);
+    ULONG     iHab;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    QMSG      qmsg;
+
+    if (!pWnd || !g_pServer) return FALSE;
+
+    iHab = pWnd->GetHab();
+    if (iHab == 0) return FALSE;
+
+    pHab = g_pServer->GetHabs()->FindByIHab(iHab);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) return FALSE;
+
+    memset(&qmsg, 0, sizeof(qmsg));
+    qmsg.hwnd = (HWND)hwnd;
+    qmsg.msg  = msg;
+    qmsg.mp1  = mp1;
+    qmsg.mp2  = mp2;
+
+    return pQ->Add(&qmsg);
+}
+
+/*!
+ * @brief Uncheck all sibling radio buttons in the same WS_GROUP as hwndRadio.
+ *
+ * @param [in] hwndRadio  Handle of the radio button being selected.
+ */
+void Fs_WndList::UncheckRadioGroup(ULONG hwndRadio)
+{
+    Fs_Wnd *pTarget = Find(hwndRadio);
+    ULONG   parent;
+    int     i, targetIdx = -1, startIdx = 0, endIdx = F_MAX_WINDOWS;
+
+    if (!pTarget) return;
+    parent = pTarget->GetParent();
+
+    Lock();
+    for (i = 0; i < F_MAX_WINDOWS; i++) {
+        if (m_aWnds[i].IsUsed() && m_aWnds[i].GetHwnd() == hwndRadio) {
+            targetIdx = i;
+            break;
+        }
+    }
+    if (targetIdx < 0) { Unlock(); return; }
+
+    /* Search backward for group start (WS_GROUP inclusive). */
+    for (i = targetIdx; i >= 0; i--) {
+        if (!m_aWnds[i].IsUsed() || m_aWnds[i].GetParent() != parent) continue;
+        startIdx = i;
+        if (m_aWnds[i].GetStyle() & WS_GROUP) break;
+    }
+    /* Search forward for next group start (WS_GROUP exclusive). */
+    for (i = targetIdx + 1; i < F_MAX_WINDOWS; i++) {
+        if (!m_aWnds[i].IsUsed() || m_aWnds[i].GetParent() != parent) continue;
+        if (m_aWnds[i].GetStyle() & WS_GROUP) {
+            endIdx = i;
+            break;
+        }
+    }
+
+    for (i = startIdx; i < endIdx; i++) {
+        ULONG btnType;
+        if (!m_aWnds[i].IsUsed() || m_aWnds[i].GetParent() != parent) continue;
+        if (m_aWnds[i].GetHwnd() == hwndRadio) continue;
+        if (strcmp(m_aWnds[i].GetClass(), "WC_BUTTON") != 0) continue;
+
+        btnType = m_aWnds[i].GetStyle() & 0x000FL;
+        if (btnType == BS_RADIOBUTTON || btnType == BS_AUTORADIOBUTTON) {
+            if (m_aWnds[i].BtnGetCheck() != 0) {
+                ULONG h = m_aWnds[i].GetHwnd();
+                m_aWnds[i].BtnSetCheck(0);
+                Unlock();
+                PostMsg(h, WM_PAINT, 0, 0);
+                Lock();
+            }
+        }
+    }
+    Unlock();
+}
+
+/*!
+ * @brief Return the 0-based index of the checked radio button in hwndRadio's group.
+ *
+ * @param [in] hwndRadio  Handle of any radio button in the group.
+ * @return Zero-based index of the checked button, or -1 if none is checked.
+ * @retval >=0  Index of the checked radio button.
+ * @retval -1   No button checked or window not found.
+ */
+LONG Fs_WndList::QueryRadioCheckIndex(ULONG hwndRadio)
+{
+    Fs_Wnd *pTarget = Find(hwndRadio);
+    ULONG   parent;
+    int     i, targetIdx = -1, startIdx = 0, endIdx = F_MAX_WINDOWS;
+    LONG    idx = 0, foundIdx = -1;
+
+    if (!pTarget) return -1;
+    parent = pTarget->GetParent();
+
+    Lock();
+    for (i = 0; i < F_MAX_WINDOWS; i++) {
+        if (m_aWnds[i].IsUsed() && m_aWnds[i].GetHwnd() == hwndRadio) {
+            targetIdx = i;
+            break;
+        }
+    }
+    if (targetIdx < 0) { Unlock(); return -1; }
+
+    for (i = targetIdx; i >= 0; i--) {
+        if (!m_aWnds[i].IsUsed() || m_aWnds[i].GetParent() != parent) continue;
+        startIdx = i;
+        if (m_aWnds[i].GetStyle() & WS_GROUP) break;
+    }
+    for (i = targetIdx + 1; i < F_MAX_WINDOWS; i++) {
+        if (!m_aWnds[i].IsUsed() || m_aWnds[i].GetParent() != parent) continue;
+        if (m_aWnds[i].GetStyle() & WS_GROUP) {
+            endIdx = i;
+            break;
+        }
+    }
+
+    for (i = startIdx; i < endIdx; i++) {
+        ULONG btnType;
+        if (!m_aWnds[i].IsUsed() || m_aWnds[i].GetParent() != parent) continue;
+        if (strcmp(m_aWnds[i].GetClass(), "WC_BUTTON") != 0) continue;
+
+        btnType = m_aWnds[i].GetStyle() & 0x000FL;
+        if (btnType == BS_RADIOBUTTON || btnType == BS_AUTORADIOBUTTON) {
+            if (m_aWnds[i].BtnGetCheck() == 1) {
+                foundIdx = idx;
+                break;
+            }
+            idx++;
+        }
+    }
+    Unlock();
+    return foundIdx;
 }

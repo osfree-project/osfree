@@ -361,7 +361,7 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
                                            PVOID pBundle, PVOID pInstance,
                                            ULONG fnCode);
 /*! @brief GreDeviceGetAttributes hook. */
-static ULONG __cdecl Gre2SdlGetAttributes(ULONG, ULONG, ULONG, ULONG,
+static ULONG __cdecl DeviceGetAttributes(ULONG, ULONG, ULONG, ULONG,
                                            ULONG, ULONG);
 /*! @brief GreDeviceSetDCOrigin hook (mandatory for drivers). */
 static ULONG __cdecl Gre2SdlDeviceSetDCOrigin(ULONG, ULONG, ULONG, ULONG);
@@ -547,13 +547,127 @@ static void CanvasRect(LONG x, LONG y, LONG w, LONG h,
 }
 
 /*!
+ * @brief One row of the system-color resolution table.
+ *
+ * Maps a negative SYSCLR_* index (pmwin.h) to its default 0x00BBGGRR
+ * value. This is a stand-in for the reference driver's
+ * DirectSpecialColorTable: on real OS/2 PM pushes the values down via
+ * GreCreateLogColorTable with LCOL_SYSCOLORS, which GRE2SDL does not
+ * receive yet.
+ */
+typedef struct _GRE2SDL_SYSCLR_ENTRY {
+    LONG  lSysClr; /*!< Negative SYSCLR_* index, e.g. SYSCLR_WINDOWTEXT. */
+    ULONG ulRgb;   /*!< Default colour in OS/2 0x00BBGGRR layout. */
+} GRE2SDL_SYSCLR_ENTRY;
+
+/*!
+ * @brief Default PM system colours used to resolve negative SYSCLR_* values.
+ *
+ * Provenance per row: [INI] default string rewritten by EDDEFPDB.C
+ * AdjustDefaultSysCols; [W] usual Warp default; [?] placeholder to be
+ * confirmed against OS2.INI PM_Colors / PM_Default_Colors.
+ */
+static const GRE2SDL_SYSCLR_ENTRY g_SysClrDefaults[] = {
+    { SYSCLR_SHADOWHILITEBGND,   0x00C0C0C0 }, /* -45: 192,192,192 */
+    { SYSCLR_SHADOWHILITEFGND,   0x00808080 }, /* -44: 128,128,128 */
+    { SYSCLR_SHADOWTEXT,         0x00808080 }, /* -43: 128,128,128 */
+    { SYSCLR_ENTRYFIELD,         0x00FFFFFF }, /* -42: 255,255,255 */
+    { SYSCLR_MENUDISABLEDTEXT,   0x00808080 }, /* -41: 128,128,128 */
+    { SYSCLR_MENUHILITE,         0x00800000 }, /* -40:   0,  0,128 */
+    { SYSCLR_MENUHILITEBGND,     0x00C0C0C0 }, /* -39: 192,192,192 */
+    { SYSCLR_PAGEBACKGROUND,     0x00FFFFFF }, /* -38: 255,255,255 */
+    { SYSCLR_FIELDBACKGROUND,    0x00C0C0C0 }, /* -37: 192,192,192 */
+    { SYSCLR_BUTTONLIGHT,        0x00FFFFFF }, /* -36 / -41 (depends on header) */
+    { SYSCLR_BUTTONMIDDLE,       0x00CCCCCC }, /* 204,204,204 */
+    { SYSCLR_BUTTONDARK,         0x00808080 }, /* 128,128,128 */
+    { SYSCLR_BUTTONDEFAULT,      0x00000000 }, /*   0,  0,  0 */
+    { SYSCLR_TITLEBOTTOM,        0x00808080 }, /* 128,128,128 */
+    { SYSCLR_SHADOW,             0x00808080 }, /* 128,128,128 */
+    { SYSCLR_ICONTEXT,           0x00FFFFFF }, /* 255,255,255 */
+    { SYSCLR_DIALOGBACKGROUND,   0x00CCCCCC }, /* 204,204,204 */
+    { SYSCLR_HILITEFOREGROUND,   0x00FFFFFF }, /* 255,255,255 */
+    { SYSCLR_HILITEBACKGROUND,   0x00800000 }, /*   0,  0,128 */
+    { SYSCLR_INACTIVETITLETEXTBGND, 0x00808080 }, /* 128,128,128 */
+    { SYSCLR_ACTIVETITLETEXTBGND,   0x00800000 }, /*   0,  0,128 */
+    { SYSCLR_INACTIVETITLETEXT,  0x00C0C0C0 }, /* 192,192,192 */
+    { SYSCLR_OUTPUTTEXT,         0x00000000 }, /*   0,  0,  0 */
+    { SYSCLR_WINDOWSTATICTEXT,   0x00800000 }, /*   0,  0,128 */
+    { SYSCLR_SCROLLBAR,          0x00E0E0E0 }, /* [INI] 224,224,224 */
+    { SYSCLR_BACKGROUND,         0x00808000 }, /* [W]     0,128,128 */
+    { SYSCLR_ACTIVETITLE,        0x00800000 }, /* [W]     0,  0,128 */
+    { SYSCLR_INACTIVETITLE,      0x00808080 }, /* [W]   128,128,128 */
+    { SYSCLR_MENU,               0x00FFFFFF }, /* [W]   255,255,255 */
+    { SYSCLR_WINDOW,             0x00FFFFFF }, /* [W]   255,255,255 */
+    { SYSCLR_WINDOWFRAME,        0x00808080 }, /* [?]   128,128,128 */
+    { SYSCLR_MENUTEXT,           0x00000000 }, /* [W]     0,  0,  0 */
+    { SYSCLR_WINDOWTEXT,         0x00000000 }, /* [W]     0,  0,  0 */
+    { SYSCLR_TITLETEXT,          0x00FFFFFF }, /* [W]   255,255,255 */
+    { SYSCLR_ACTIVEBORDER,       0x00C0C0C0 }, /* [?]   192,192,192 */
+    { SYSCLR_INACTIVEBORDER,     0x00C0C0C0 }, /* [?]   192,192,192 */
+    { SYSCLR_APPWORKSPACE,       0x00E2FBFF }, /* [INI] 255,251,226 */
+    { SYSCLR_HELPBACKGROUND,     0x00FFFFFF }, /* [W]   255,255,255 */
+    { SYSCLR_HELPTEXT,           0x00000000 }, /* [W]     0,  0,  0 */
+    { SYSCLR_HELPHILITE,         0x0000FFFF }  /* [?]   255,255,  0 */
+};
+
+/*!
+ * @brief Number of rows in g_SysClrDefaults.
+ */
+#define GRE2SDL_SYSCLR_COUNT \
+    (sizeof(g_SysClrDefaults) / sizeof(g_SysClrDefaults[0]))
+
+/*!
+ * @brief Resolve a negative SYSCLR_* index to its default RGB value.
+ *
+ * Linear scan over g_SysClrDefaults; the table is small and is
+ * consulted only when a draw hook meets an unresolved system colour.
+ *
+ * @param [in]  lSysClr  Negative system colour index.
+ * @param [out] pulRgb   Receives the 0x00BBGGRR value on success.
+ * @return TRUE if the index is known, FALSE otherwise.
+ * @retval TRUE   *pulRgb holds the default colour for lSysClr.
+ * @retval FALSE  Unknown index; *pulRgb left untouched.
+ */
+static BOOL ResolveSysColor(LONG lSysClr, ULONG *pulRgb)
+{
+    size_t i;
+    for (i = 0; i < GRE2SDL_SYSCLR_COUNT; i++) {
+        if (g_SysClrDefaults[i].lSysClr == lSysClr) {
+            *pulRgb = g_SysClrDefaults[i].ulRgb;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/*!
  * @brief Split an OS/2 0x00BBGGRR colour into SDL_MapRGB components.
+ *
+ * Negative values are SYSCLR_* system colour indices and are resolved
+ * through g_SysClrDefaults first; an unknown index resolves to black.
+ * The logical (negative) value stored in attribute bundles is never
+ * modified by this function.
+ *
+ * @param [in]  lColor  Colour in OS/2 0x00BBGGRR layout, or SYSCLR_*.
+ * @param [out] r       Receives the red component.
+ * @param [out] g       Receives the green component.
+ * @param [out] b       Receives the blue component.
  */
 static void Os2ColorToRgb(LONG lColor, Uint8 *r, Uint8 *g, Uint8 *b)
 {
+    ULONG ulRgb;
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE2SDL] Os2ColorToRgb(lColor=0x%08lx)",
                              (unsigned long)lColor);
+    if (lColor < 0) {
+        if (!ResolveSysColor(lColor, &ulRgb)) {
+            F_DbgPrint(F_DBG_SEC_GRE, F_DBG_LVL_WARNING,
+                       "[GRE2SDL] Os2ColorToRgb: unknown SYSCLR %ld, "
+                       "using black", (long)lColor);
+            ulRgb = 0x00000000;
+        }
+        lColor = (LONG)ulRgb;
+    }
     *r = (Uint8)( lColor        & 0xFF);
     *g = (Uint8)((lColor >>  8) & 0xFF);
     *b = (Uint8)((lColor >> 16) & 0xFF);
@@ -1260,20 +1374,76 @@ static ULONG __cdecl Gre2SdlDrawBorder(ULONG hdc, ULONG prcl, ULONG lThick,
 }
 
 /*!
- @brief NGreErasePS stub (Gre32Entry3).
- @param [in] hdc       Device context handle.
- @param [in] pInstance Per-DC instance data.
- @param [in] fnCode    NGreErasePS.
- @return TRUE.
- @retval TRUE  Stub; surface not erased.
-*/
+ * @brief NGreErasePS: clear the presentation space to the background colour.
+ *
+ * Per the PDRREF contract, GreErasePS fills the presentation space of the
+ * device context with CLR_BACKGROUND (which maps to SYSCLR_WINDOW when no
+ * explicit logical colour table entry 0 is defined). The fill is subject
+ * to all clipping; only the cached bounding clip rectangle is erased.
+ *
+ * @param [in] hdc       Device context handle.
+ * @param [in] pInstance Per-DC instance data.
+ * @param [in] fnCode    NGreErasePS.
+ * @return TRUE on success, FALSE on error.
+ * @retval TRUE   Presentation space erased, or empty clip region.
+ * @retval FALSE  Bad arguments (NULL inst or no surface).
+ */
 static ULONG __cdecl Gre2SdlErasePS(ULONG hdc, ULONG pInstance, ULONG fnCode)
 {
+    PGRE2SDL_INSTANCE inst = (PGRE2SDL_INSTANCE)pInstance;
+    LONG sx0, sy0, sx1, sy1;
+    SDL_Rect rc;
+    Uint8 r, g, b;
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE2SDL] Gre2SdlErasePS(fn=0x%lx, hdc=%lu)",
                              (unsigned long)fnCode, (unsigned long)hdc);
-    (void)hdc; (void)pInstance;
-    F_DbgCtxExitf(ctx, "TRUE (stub)");
+    (void)hdc; (void)fnCode;
+
+    if (!inst || !g_pBuf) {
+        F_DbgCtxExitf(ctx, "FALSE (bad args)");
+        return (ULONG)FALSE;
+    }
+
+    /* Resolve the background colour. Without full LCT tracking we
+       default to SYSCLR_WINDOW, matching the reference driver's
+       fallback when DCIBackgndDefined is false. */
+    Os2ColorToRgb(DEFAULT_BACKGROUND_COL, &r, &g, &b);
+
+    if (inst->fClipSet) {
+        sx0 = inst->rclClip.xLeft;
+        sy0 = inst->rclClip.yBottom;
+        sx1 = inst->rclClip.xRight;
+        sy1 = inst->rclClip.yTop;
+    } else {
+        /* Fallback to full surface if no clip region is cached */
+        sx0 = 0;
+        sy0 = 0;
+        sx1 = g_pBuf->w;
+        sy1 = g_pBuf->h;
+    }
+
+    /* Clamp to surface bounds */
+    if (sx0 < 0)         sx0 = 0;
+    if (sy0 < 0)         sy0 = 0;
+    if (sx1 > g_pBuf->w) sx1 = g_pBuf->w;
+    if (sy1 > g_pBuf->h) sy1 = g_pBuf->h;
+
+    if (sx1 <= sx0 || sy1 <= sy0) {
+        F_DbgCtxExitf(ctx, "TRUE (empty clip)");
+        return (ULONG)TRUE;
+    }
+
+    rc.x = (Sint16)sx0;
+    rc.y = (Sint16)sy0;
+    rc.w = (Uint16)(sx1 - sx0);
+    rc.h = (Uint16)(sy1 - sy0);
+
+    DosRequestMutexSem(g_hmtxDraw, SEM_INDEFINITE_WAIT);
+    SDL_FillRect(g_pBuf, &rc, SDL_MapRGB(g_pBuf->format, r, g, b));
+    DosReleaseMutexSem(g_hmtxDraw);
+
+    F_DbgCtxExitf(ctx, "TRUE (fill %d,%d %dx%d)",
+                  (int)rc.x, (int)rc.y, (int)rc.w, (int)rc.h);
     return (ULONG)TRUE;
 }
 
@@ -1753,24 +1923,40 @@ static ULONG __cdecl Gre2SdlQueryRealColors(ULONG hdc, ULONG lStart,
 }
 
 /*!
- @brief NGreQueryRGBColor stub (Gre32Entry5).
- @param [in] hdc       Device context handle.
- @param [in] lOptions  Query options.
- @param [in] clr       Colour index to translate.
- @param [in] pInstance Per-DC instance data.
- @param [in] fnCode    NGreQueryRGBColor.
- @return The input value unchanged.
- @retval clr  Stub; index treated as an RGB value.
-*/
+ * @brief NGreQueryRGBColor: translate a colour index to RGB.
+ *
+ * Negative indices are SYSCLR_* system colours and are resolved through
+ * the default system-color table (g_SysClrDefaults); an unknown negative
+ * index yields GPI_ALTERROR. Non-negative indices pass through unchanged
+ * because the driver stays in RGB mode and every 0x00BBGGRR value is
+ * representable on the 32-bit surface.
+ *
+ * @param [in] hdc        Device context handle.
+ * @param [in] lOptions   Query options (LCOLOPT_REALIZED, LCOLOPT_INDEX).
+ * @param [in] clr        Colour index to translate, or a SYSCLR_* value.
+ * @param [in] pInstance  Per-DC instance data.
+ * @param [in] fnCode     NGreQueryRGBColor.
+ * @return The resolved 0x00BBGGRR value, or GPI_ALTERROR on error.
+ * @retval GPI_ALTERROR  Unknown negative system-color index.
+ */
 static ULONG __cdecl Gre2SdlQueryRGBColor(ULONG hdc, ULONG lOptions, ULONG clr,
                                           ULONG pInstance, ULONG fnCode)
 {
+    ULONG ulRgb;
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE2SDL] Gre2SdlQueryRGBColor(fn=0x%lx, hdc=%lu, clr=0x%lx)",
                              (unsigned long)fnCode, (unsigned long)hdc,
                              (unsigned long)clr);
     (void)hdc; (void)lOptions; (void)pInstance;
-    F_DbgCtxExitf(ctx, "0x%lx (stub, passthrough)", (unsigned long)clr);
+    if ((LONG)clr < 0) {
+        if (!ResolveSysColor((LONG)clr, &ulRgb)) {
+            F_DbgCtxExitf(ctx, "GPI_ALTERROR (unknown SYSCLR %ld)", (long)clr);
+            return (ULONG)GPI_ALTERROR;
+        }
+        F_DbgCtxExitf(ctx, "0x%lx (SYSCLR resolved)", (unsigned long)ulRgb);
+        return ulRgb;
+    }
+    F_DbgCtxExitf(ctx, "0x%lx (passthrough, RGB mode)", (unsigned long)clr);
     return clr;
 }
 
@@ -2190,7 +2376,7 @@ extern "C" ULONG EXPENTRY OS2_PM_DRV_ENABLE(ULONG ulSubFunc,
         HOOK(NGreCharString,           Gre2SdlCharString);
         HOOK(NGreCharStringPos,        Gre2SdlCharStringPos);
         HOOK(NGreDeviceSetAttributes,  DeviceSetAttributes);
-        HOOK(NGreDeviceGetAttributes,  Gre2SdlGetAttributes);
+        HOOK(NGreDeviceGetAttributes,  DeviceGetAttributes);
         HOOK(NGreDeviceSetDCOrigin,    Gre2SdlDeviceSetDCOrigin);
         HOOK(NGreNotifyClipChange,     Gre2SdlNotifyClipChange);
         HOOK(NGreQueryDeviceCaps,      Gre2SdlQueryDeviceCaps);
@@ -3286,54 +3472,83 @@ static BOOL __cdecl DeviceSetAttributes(HDC hdc, ULONG lPrimType,
     return TRUE;
 }
 
+#define GET_FORE_COLOR    0x0001L
+#define GET_BACK_COLOR    0x0002L
+
 /*!
- * @brief GreDeviceGetAttributes: return the DC's foreground colour.
+ * @brief GreDeviceGetAttributes: return the DC's colour attributes.
+ *
+ * Per the DDI contract (EDDAGETB.C, EDDACONE.H) the only attributes this
+ * function reports are the foreground and background colours, selected
+ * by GET_FORE_COLOR and GET_BACK_COLOR. The values written are the
+ * logical colours stored in the per-prim bundles; SYSCLR_* indices are
+ * returned unresolved, exactly as stored. Mix modes are not reported
+ * here: the engine keeps them itself.
+ *
+ * @param [in]  hdc        Device context handle.
+ * @param [in]  lPrimType  PRIM_LINE / PRIM_CHAR / PRIM_MARKER /
+ *                         PRIM_AREA / PRIM_IMAGE.
+ * @param [in]  flAttrs    Mask of GET_FORE_COLOR / GET_BACK_COLOR.
+ * @param [in]  pBundle    Pointer to the logical bundle (P*BUNDLE)
+ *                         receiving the requested colours.
+ * @param [in]  pInstance  Per-DC instance data.
+ * @param [in]  fnCode     NGreDeviceGetAttributes.
+ * @return TRUE on success, FALSE on error (numerically OK / ERROR_ZERO).
+ * @retval TRUE   Requested colours written to pBundle.
+ * @retval FALSE  Bad arguments or unknown primitive type.
  */
-static ULONG __cdecl Gre2SdlGetAttributes(ULONG hdc, ULONG lPrimType,
-                                           ULONG flAttrs, ULONG pBundle,
-                                           ULONG pInstance, ULONG fnCode)
+static ULONG __cdecl DeviceGetAttributes(ULONG hdc, ULONG lPrimType,
+                                          ULONG flAttrs, ULONG pBundle,
+                                          ULONG pInstance, ULONG fnCode)
 {
     PGRE2SDL_INSTANCE inst = (PGRE2SDL_INSTANCE)pInstance;
     PBUNDLE pb = (PBUNDLE)pBundle;
-
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
-                             "[GRE2SDL] Gre2SdlGetAttributes(fn=0x%lx, hdc=%lu, lPrimType=0x%lx, flAttrs=0x%lx)",
+                             "[GRE2SDL] GetAttributes(fn=0x%lx, hdc=%lu, lPrimType=0x%lx, flAttrs=0x%lx)",
                              (unsigned long)fnCode, (unsigned long)hdc,
                              (unsigned long)lPrimType, (unsigned long)flAttrs);
-
     (void)hdc; (void)fnCode;
-
-    if (!inst || !pb) { F_DbgCtxExitf(ctx, "-1 (bad args)"); return (ULONG)-1; }
-
-    switch (lPrimType) {
-        case PRIM_LINE: {
-            PLINEBUNDLE lb = (PLINEBUNDLE)pb;
-//            if (flAttrs & LBB_COLOR)          lb->lColor     = inst->lColor;
-            if (flAttrs & LBB_MIX_MODE)       lb->usMixMode = inst->CurrentLineAttributes.lbnd.usMixMode;
-            if (flAttrs & LBB_BACK_MIX_MODE)  lb->usBackMixMode = inst->CurrentLineAttributes.lbnd.usBackMixMode;
-            break;
-        }
-        case PRIM_CHAR: {
-            PCHARBUNDLE cb = (PCHARBUNDLE)pb;
-//            if (flAttrs & CBB_COLOR)    cb->lColor    = inst->lColor;
-            if (flAttrs & CBB_MIX_MODE) cb->usMixMode = inst->CurrentTextAttributes.cbnd.usMixMode;
-            break;
-        }
-        case PRIM_MARKER: {
-            PMARKERBUNDLE mb = (PMARKERBUNDLE)pb;
-//            if (flAttrs & MBB_COLOR)    mb->lColor    = inst->lColor;
-            if (flAttrs & MBB_MIX_MODE) mb->usMixMode = inst->CurrentMarkerAttributes.mbnd.usMixMode;
-            break;
-        }
-        case PRIM_AREA: {
-            PAREABUNDLE ab = (PAREABUNDLE)pb;
-//            if (flAttrs & ABB_COLOR)    ab->lColor    = inst->lColor;
-            if (flAttrs & ABB_MIX_MODE) ab->usMixMode = inst->CurrentPatternAttributes.abnd.usMixMode;
-            break;
-        }
+    if (!inst || !pb) {
+        F_DbgCtxExitf(ctx, "FALSE (bad args)");
+        return (ULONG)FALSE;
     }
-    F_DbgCtxExitf(ctx, "0");
-    return 0;
+    switch (lPrimType) {
+    case PRIM_LINE: {
+        PLINEBUNDLE lb = (PLINEBUNDLE)pb;
+        if (flAttrs & GET_FORE_COLOR) lb->lColor     = inst->CurrentLineAttributes.lbnd.lColor;
+        if (flAttrs & GET_BACK_COLOR) lb->lBackColor = inst->CurrentLineAttributes.lbnd.lBackColor;
+        break;
+    }
+    case PRIM_CHAR: {
+        PCHARBUNDLE cb = (PCHARBUNDLE)pb;
+        if (flAttrs & GET_FORE_COLOR) cb->lColor     = inst->CurrentTextAttributes.cbnd.lColor;
+        if (flAttrs & GET_BACK_COLOR) cb->lBackColor = inst->CurrentTextAttributes.cbnd.lBackColor;
+        break;
+    }
+    case PRIM_MARKER: {
+        PMARKERBUNDLE mb = (PMARKERBUNDLE)pb;
+        if (flAttrs & GET_FORE_COLOR) mb->lColor     = inst->CurrentMarkerAttributes.mbnd.lColor;
+        if (flAttrs & GET_BACK_COLOR) mb->lBackColor = inst->CurrentMarkerAttributes.mbnd.lBackColor;
+        break;
+    }
+    case PRIM_AREA: {
+        PAREABUNDLE ab = (PAREABUNDLE)pb;
+        if (flAttrs & GET_FORE_COLOR) ab->lColor     = inst->CurrentPatternAttributes.abnd.lColor;
+        if (flAttrs & GET_BACK_COLOR) ab->lBackColor = inst->CurrentPatternAttributes.abnd.lBackColor;
+        break;
+    }
+    case PRIM_IMAGE: {
+        PIMAGEBUNDLE ib = (PIMAGEBUNDLE)pb;
+        if (flAttrs & GET_FORE_COLOR) ib->lColor     = inst->CurrentImageAttributes.ibnd.lColor;
+        if (flAttrs & GET_BACK_COLOR) ib->lBackColor = inst->CurrentImageAttributes.ibnd.lBackColor;
+        break;
+    }
+    default:
+        F_DbgCtxExitf(ctx, "FALSE (unknown bundle 0x%lx)", (unsigned long)lPrimType);
+        return (ULONG)FALSE;
+    }
+    F_DbgCtxExitf(ctx, "TRUE");
+    return (ULONG)TRUE;
 }
 
 /*!

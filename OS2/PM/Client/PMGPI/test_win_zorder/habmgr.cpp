@@ -27,6 +27,9 @@
 */
 
 #define INCL_PM
+#define INCL_WINWINDOWMGR
+#define INCL_WINMESSAGEMGR
+#define INCL_DOSPROCESS
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "F_debug.h"
@@ -34,6 +37,7 @@
 #include <string.h>
 
 #define DBG_TAG "PMMERGE"
+#define DBG_SECTION 10
 
 HAB APIENTRY WinInitialize(ULONG flOptions)
 {

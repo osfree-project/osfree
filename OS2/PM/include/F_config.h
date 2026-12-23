@@ -29,6 +29,12 @@
 /*! @brief Server -> client handshake magic (9 bytes, incl. NUL). */
 #define HAND_SHAKE_OUT         "PiPeTeSt"
 
+#if defined(__OS2__) || defined(__OS2V2__)
+#define FREEPM_TRANSPORT "PMPIPE"
+#else
+#define FREEPM_TRANSPORT "PMTCP"
+#endif
+
 /*! @def FREEPM_TCP_DEFAULT_HOST
     @brief Default peer host (loopback). */
 #define FREEPM_TCP_DEFAULT_HOST  "127.0.0.1"
@@ -130,8 +136,13 @@
 class F_Config {
 public:
     char debugOptions[256];
+    char BackendName[_MAX_FNAME];
 
-    F_Config() { strcpy(debugOptions, F_DBG_DEFAULT_LEVELS); }
+    F_Config()
+    {
+        strcpy(debugOptions, F_DBG_DEFAULT_LEVELS); 
+        BackendName[0] = 0;
+    }
 
     int Read(char *fname);
     int ReadStr(FILE *fp, char *str,
@@ -208,6 +219,10 @@ inline int F_Config::AnalizeRecodrRead(char *name, char *par)
 {
     if (!strcmp(name, "debugOptions")) {
         sscanf(par, "%s", debugOptions);
+        return 0;
+    }
+    if (!strcmp(name, "backend")) {
+        sscanf(par, "%s", BackendName);
         return 0;
     }
     return 1;

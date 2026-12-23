@@ -41,11 +41,16 @@
 static void SrvSetColor(HDC hdc, LONG lColor)
 {
     LINEBUNDLE lb;
+    AREABUNDLE ab;
+
     memset(&lb, 0, sizeof(lb));
     lb.lColor = lColor;
-    GreDeviceSetAttributes(hdc, PRIM_LINE, LBB_COLOR, 0L, &lb);
-}
+    GreSetAttributes(hdc, PRIM_LINE, 0L, LBB_COLOR, &lb);
 
+    memset(&ab, 0, sizeof(ab));
+    ab.lColor = lColor;
+    GreSetAttributes(hdc, PRIM_AREA, 0L, ABB_COLOR, &ab);
+}
 /*!
  * @brief Fill the whole window rectangle with lColor.
  *
@@ -101,6 +106,10 @@ static void SrvFrameWindow(HDC hdc, LONG cx, LONG cy, LONG lColor)
 /*!
  * @brief Draw one straight line, colour already set by the caller.
  *
+ * GrePolyLine draws starting from the DC's current position, so we
+ * move to (x0, y0) via GreSetCurrentPosition first and pass the single
+ * endpoint (x1, y1) to GrePolyLine.
+ *
  * @param [in] hdc  Device context.
  * @param [in] x0   Start X.
  * @param [in] y0   Start Y.
@@ -109,11 +118,13 @@ static void SrvFrameWindow(HDC hdc, LONG cx, LONG cy, LONG lColor)
  */
 static void SrvDrawLine(HDC hdc, LONG x0, LONG y0, LONG x1, LONG y1)
 {
-    POINTL a[2];
+    POINTL pt0, pt1;
 
-    a[0].x = x0; a[0].y = y0;
-    a[1].x = x1; a[1].y = y1;
-    GrePolyLine(hdc, a, 2);
+    pt0.x = x0; pt0.y = y0;
+    GreSetCurrentPosition(hdc, &pt0);
+
+    pt1.x = x1; pt1.y = y1;
+    GrePolyLine(hdc, &pt1, 1);
 }
 
 /* ======================================================================== */
@@ -152,6 +163,11 @@ MRESULT Fs_Wnd::DispatchMsg(Fs_WndList *pOwner, ULONG msg,
     if (strcmp(m_szClass, "WC_TITLEBAR") == 0) {
         MRESULT mres = TitleBarWndProc(pOwner, msg, mp1, mp2);
         F_DbgCtxExitf(ctx, "0x%lx (titlebar)", (unsigned long)mres);
+        return mres;
+    }
+    if (strcmp(m_szClass, "WC_BUTTON") == 0) {
+        MRESULT mres = ButtonWndProc(pOwner, msg, mp1, mp2);
+        F_DbgCtxExitf(ctx, "0x%lx (button)", (unsigned long)mres);
         return mres;
     }
 
@@ -309,6 +325,382 @@ MRESULT Fs_Wnd::TitleBarWndProc(Fs_WndList *pOwner, ULONG msg,
                       (long)cx, (long)cy,
                       (long)x0, (long)x1, (long)y0, (long)y1);
         return 0;
+    }
+
+    default:
+        break;
+    }
+
+    {
+        MRESULT mres = DefWindowProc(pOwner, msg, mp1, mp2);
+        F_DbgCtxExitf(ctx, "0x%lx (default)", (unsigned long)mres);
+        return mres;
+    }
+}
+
+/* ======================================================================== */
+/*  Fs_Wnd::ButtonWndProc                                                   */
+/* ======================================================================== */
+
+/*!
+ * @brief Helper: trigger a button click action (toggle auto-states and
+ *        notify owner via WM_COMMAND / WM_SYSCOMMAND / WM_CONTROL).
+ */
+static void SrvButtonPerformClick(Fs_Wnd *pBtn, Fs_WndList *pOwner)
+{
+    ULONG  flStyle = pBtn->GetStyle();
+    ULONG  btnType = flStyle & 0x000FL;
+    ULONG  hwndNotify = pBtn->GetOwner() ? pBtn->GetOwner() : pBtn->GetParent();
+    USHORT usId = (USHORT)pBtn->GetId();
+
+    /* Auto state transitions */
+    if (btnType == BS_AUTOCHECKBOX) {
+        USHORT next = (pBtn->BtnGetCheck() == 0) ? 1 : 0;
+        pBtn->BtnSetCheck(next);
+        if (pOwner) pOwner->PostMsg(pBtn->GetHwnd(), WM_PAINT, 0, 0);
+    } else if (btnType == BS_AUTO3STATE) {
+        USHORT next = (USHORT)((pBtn->BtnGetCheck() + 1) % 3);
+        pBtn->BtnSetCheck(next);
+        if (pOwner) pOwner->PostMsg(pBtn->GetHwnd(), WM_PAINT, 0, 0);
+    } else if (btnType == BS_AUTORADIOBUTTON) {
+        if (pOwner) pOwner->UncheckRadioGroup(pBtn->GetHwnd());
+        pBtn->BtnSetCheck(1);
+        if (pOwner) pOwner->PostMsg(pBtn->GetHwnd(), WM_PAINT, 0, 0);
+    }
+
+    if (!pOwner || hwndNotify == 0) return;
+
+    /* Owner notifications per OS/2 PM specification */
+    if (btnType == BS_PUSHBUTTON) {
+        ULONG cmdMsg = (flStyle & BS_SYSCOMMAND) ? WM_SYSCOMMAND : WM_COMMAND;
+        pOwner->PostMsg(hwndNotify, cmdMsg,
+                        MPFROM2SHORT(usId, 0),
+                        MPFROM2SHORT(CMDSRC_PUSHBUTTON, TRUE));
+    } else {
+        pOwner->PostMsg(hwndNotify, WM_CONTROL,
+                        MPFROM2SHORT(usId, BN_CLICKED),
+                        MPFROMLONG(pBtn->GetHwnd()));
+    }
+}
+
+/*!
+ * @brief Button (WC_BUTTON) window procedure.
+ *
+ * WM_PAINT  draws a standard 3D push-button bevel (unless BS_NOBORDER
+ *           is set) using SYSCLR_BUTTON* indices directly via GRE.
+ * All other messages fall through to DefWindowProc.
+ *
+ * @param [in] pOwner  Owning registry.
+ * @param [in] msg     Message id.
+ * @param [in] mp1     First message parameter.
+ * @param [in] mp2     Second message parameter.
+ * @return Message result (MRESULT).
+ * @retval 0  Handled with a zero result, or not handled.
+ */
+
+MRESULT Fs_Wnd::ButtonWndProc(Fs_WndList *pOwner, ULONG msg,
+                              MPARAM mp1, MPARAM mp2)
+{
+    int   ctx;
+    ULONG btnType = m_flStyle & 0x000FL;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
+                         "[WND] ButtonWndProc(hwnd=%lu, msg=0x%lx)",
+                         (unsigned long)m_iHwnd, (unsigned long)msg);
+
+    switch (msg) {
+
+    case WM_PAINT: {
+        HDC   hdc;
+        LONG  cx, cy;
+        BOOL  bHilited = m_ctl.btn.bHilited;
+        USHORT usCheck = m_ctl.btn.usCheck;
+
+        hdc = EnsureDC();
+        if (hdc == NULLHANDLE) {
+            F_DbgCtxExitf(ctx, "0 (no DC)");
+            return 0;
+        }
+        cx = m_cx;
+        cy = m_cy;
+
+        if (btnType == BS_USERBUTTON) {
+            ULONG hwndNotify = m_iOwner ? m_iOwner : m_iParent;
+            if (pOwner && hwndNotify != 0) {
+                pOwner->PostMsg(hwndNotify, WM_CONTROL,
+                                MPFROM2SHORT((USHORT)m_ulId, BN_PAINT),
+                                MPFROMLONG(m_iHwnd));
+            }
+            F_DbgCtxExitf(ctx, "0 (BS_USERBUTTON BN_PAINT)");
+            return 0;
+        }
+
+        if (btnType == BS_CHECKBOX || btnType == BS_AUTOCHECKBOX ||
+            btnType == BS_3STATE   || btnType == BS_AUTO3STATE) {
+            /* Dialog/window background + 12x12 check box on the left */
+            LONG boxSize = 12;
+            LONG bx = 2;
+            LONG by = (cy - boxSize) / 2;
+            if (by < 1) by = 1;
+
+            SrvFillWindow(hdc, cx, cy, SYSCLR_DIALOGBACKGROUND);
+
+            if (cx > bx + boxSize && cy >= boxSize) {
+                POINTL p0;
+                BOXPARAMS bp;
+
+                /* Box interior */
+                SrvSetColor(hdc, bHilited ? SYSCLR_BUTTONMIDDLE : SYSCLR_WINDOW);
+                p0.x = bx; p0.y = by;
+                GreSetCurrentPosition(hdc, &p0);
+                bp.ptl.x = bx + boxSize; bp.ptl.y = by + boxSize;
+                bp.sizl.cx = 0; bp.sizl.cy = 0;
+                GreBoxInterior(hdc, &bp);
+
+                /* 3D sunken border around the box */
+                SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                SrvDrawLine(hdc, bx, by, bx, by + boxSize - 1);
+                SrvDrawLine(hdc, bx, by + boxSize - 1, bx + boxSize - 1, by + boxSize - 1);
+
+                SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+                SrvDrawLine(hdc, bx, by, bx + boxSize - 1, by);
+                SrvDrawLine(hdc, bx + boxSize - 1, by, bx + boxSize - 1, by + boxSize - 1);
+
+                /* Checkmark (state 1) or indeterminate hatch (state 2) */
+                if (usCheck == 1) {
+                    SrvSetColor(hdc, SYSCLR_WINDOWTEXT);
+                    SrvDrawLine(hdc, bx + 2, by + 5, bx + 5, by + 2);
+                    SrvDrawLine(hdc, bx + 5, by + 2, bx + 9, by + 9);
+                    SrvDrawLine(hdc, bx + 2, by + 6, bx + 5, by + 3);
+                    SrvDrawLine(hdc, bx + 5, by + 3, bx + 9, by + 10);
+                } else if (usCheck == 2) {
+                    LONG ix, iy;
+                    SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                    for (iy = by + 2; iy < by + boxSize - 2; iy += 2) {
+                        for (ix = bx + 2 + (iy & 1); ix < bx + boxSize - 2; ix += 2) {
+                            SrvDrawLine(hdc, ix, iy, ix, iy);
+                        }
+                    }
+                }
+            }
+            F_DbgCtxExitf(ctx, "0 (painted checkbox %ldx%ld, check=%u)",
+                          (long)cx, (long)cy, (unsigned)usCheck);
+            return 0;
+        }
+
+        if (btnType == BS_RADIOBUTTON || btnType == BS_AUTORADIOBUTTON) {
+            /* Dialog background + 12x12 diamond radio indicator on the left */
+            LONG rSize = 12;
+            LONG rx = 2;
+            LONG ry = (cy - rSize) / 2;
+            if (ry < 1) ry = 1;
+
+            SrvFillWindow(hdc, cx, cy, SYSCLR_DIALOGBACKGROUND);
+
+            if (cx > rx + rSize && cy >= rSize) {
+                LONG midX = rx + rSize / 2;
+                LONG midY = ry + rSize / 2;
+                LONG half = rSize / 2 - 1;
+
+                /* Top-left dark arc (diamond) */
+                SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                SrvDrawLine(hdc, rx + 1, midY, midX, ry + rSize - 1);
+                SrvDrawLine(hdc, midX, ry + rSize - 1, rx + rSize - 1, midY);
+
+                /* Bottom-right light arc (diamond) */
+                SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+                SrvDrawLine(hdc, rx + 1, midY, midX, ry + 1);
+                SrvDrawLine(hdc, midX, ry + 1, rx + rSize - 1, midY);
+
+                if (usCheck == 1) {
+                    SrvSetColor(hdc, SYSCLR_WINDOWTEXT);
+                    SrvDrawLine(hdc, midX - 2, midY, midX + 2, midY);
+                    SrvDrawLine(hdc, midX, midY - 2, midX, midY + 2);
+                    SrvDrawLine(hdc, midX - 1, midY - 1, midX + 1, midY + 1);
+                    SrvDrawLine(hdc, midX - 1, midY + 1, midX + 1, midY - 1);
+                }
+                (void)half;
+            }
+            F_DbgCtxExitf(ctx, "0 (painted radiobutton %ldx%ld, check=%u)",
+                          (long)cx, (long)cy, (unsigned)usCheck);
+            return 0;
+        }
+
+        /* Default: BS_PUSHBUTTON */
+        SrvFillWindow(hdc, cx, cy, SYSCLR_BUTTONMIDDLE);
+
+        if (!(m_flStyle & BS_NOBORDER) && cx > 4 && cy > 4) {
+            LONG inset = 0;
+            LONG clrTopLeft     = bHilited ? SYSCLR_BUTTONDARK  : SYSCLR_BUTTONLIGHT;
+            LONG clrBottomRight = bHilited ? SYSCLR_BUTTONLIGHT : SYSCLR_BUTTONDARK;
+
+            /* Thick black border for BS_DEFAULT */
+            if (m_flStyle & BS_DEFAULT) {
+                SrvFrameWindow(hdc, cx, cy, SYSCLR_BUTTONDEFAULT);
+                inset = 1;
+            }
+
+            /* Outer frame */
+            SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
+            SrvDrawLine(hdc, inset, inset, cx - 1 - inset, inset);
+            SrvDrawLine(hdc, inset, cy - 1 - inset, cx - 1 - inset, cy - 1 - inset);
+            SrvDrawLine(hdc, inset, inset, inset, cy - 1 - inset);
+            SrvDrawLine(hdc, cx - 1 - inset, inset, cx - 1 - inset, cy - 1 - inset);
+
+            /* 3D inner bevel (PM origin (0,0) is bottom-left) */
+            SrvSetColor(hdc, clrTopLeft);
+            SrvDrawLine(hdc, inset + 1, inset + 1, inset + 1, cy - 2 - inset);
+            SrvDrawLine(hdc, inset + 1, cy - 2 - inset, cx - 2 - inset, cy - 2 - inset);
+
+            SrvSetColor(hdc, clrBottomRight);
+            SrvDrawLine(hdc, inset + 1, inset + 1, cx - 2 - inset, inset + 1);
+            SrvDrawLine(hdc, cx - 2 - inset, inset + 1, cx - 2 - inset, cy - 2 - inset);
+        }
+
+        F_DbgCtxExitf(ctx, "0 (painted pushbutton %ldx%ld, hilite=%d)",
+                      (long)cx, (long)cy, (int)bHilited);
+        return 0;
+    }
+
+    case BM_SETHILITE: {
+        BOOL bOld = m_ctl.btn.bHilited;
+        BOOL bNew = (SHORT1FROMMP(mp1) != 0);
+        m_ctl.btn.bHilited = bNew;
+        if (bOld != bNew && pOwner) {
+            pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+        }
+        F_DbgCtxExitf(ctx, "0x%lx (BM_SETHILITE -> %d)",
+                      (unsigned long)bOld, (int)bNew);
+        return MRFROMLONG(bOld);
+    }
+
+    case BM_QUERYHILITE: {
+        BOOL bCur = m_ctl.btn.bHilited;
+        F_DbgCtxExitf(ctx, "0x%lx (BM_QUERYHILITE)", (unsigned long)bCur);
+        return MRFROMLONG(bCur);
+    }
+
+    case BM_SETCHECK: {
+        USHORT usOld = m_ctl.btn.usCheck;
+        USHORT usNew = SHORT1FROMMP(mp1);
+        if (btnType == BS_3STATE || btnType == BS_AUTO3STATE) {
+            if (usNew > 2) usNew = 2;
+        } else {
+            usNew = (usNew != 0) ? 1 : 0;
+        }
+        m_ctl.btn.usCheck = usNew;
+        if (usOld != usNew && pOwner) {
+            pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+        }
+        F_DbgCtxExitf(ctx, "0x%lx (BM_SETCHECK -> %u)",
+                      (unsigned long)usOld, (unsigned)usNew);
+        return MRFROMSHORT(usOld);
+    }
+
+    case BM_QUERYCHECK: {
+        USHORT usCur = m_ctl.btn.usCheck;
+
+        F_DbgCtxExitf(ctx, "0x%lx (BM_QUERYCHECK)", (unsigned long)usCur);
+        return MRFROMSHORT(usCur);
+    }
+
+    case BM_QUERYCHECKINDEX: {
+        LONG idx = pOwner ? pOwner->QueryRadioCheckIndex(m_iHwnd) : -1;
+        F_DbgCtxExitf(ctx, "%ld (BM_QUERYCHECKINDEX)", (long)idx);
+        return MRFROMLONG(idx);
+    }
+
+    case BM_SETDEFAULT: {
+        BOOL bDef = (SHORT1FROMMP(mp1) != 0);
+        ULONG flOld = m_flStyle;
+        if (bDef) m_flStyle |= BS_DEFAULT;
+        else      m_flStyle &= ~BS_DEFAULT;
+        if (flOld != m_flStyle && pOwner) {
+            pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+        }
+        F_DbgCtxExitf(ctx, "1 (BM_SETDEFAULT -> %d)", (int)bDef);
+        return MRFROMLONG(TRUE);
+    }
+
+    case BM_CLICK: {
+        SrvButtonPerformClick(this, pOwner);
+        F_DbgCtxExitf(ctx, "0 (BM_CLICK)");
+        return 0;
+    }
+
+    case WM_BUTTON1DOWN: {
+        m_ctl.btn.bCaptured = TRUE;
+        if (!m_ctl.btn.bHilited) {
+            m_ctl.btn.bHilited = TRUE;
+            if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+        }
+        F_DbgCtxExitf(ctx, "1 (WM_BUTTON1DOWN)");
+        return MRFROMLONG(TRUE);
+    }
+
+    case WM_MOUSEMOVE: {
+        if (m_ctl.btn.bCaptured) {
+            SHORT mx = SHORT1FROMMP(mp1);
+            SHORT my = SHORT2FROMMP(mp1);
+            BOOL bInside = (mx >= 0 && mx < m_cx && my >= 0 && my < m_cy);
+            if (m_ctl.btn.bHilited != bInside) {
+                m_ctl.btn.bHilited = bInside;
+                if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+            }
+        }
+        break;
+    }
+
+    case WM_BUTTON1UP: {
+        if (m_ctl.btn.bCaptured) {
+            SHORT mx = SHORT1FROMMP(mp1);
+            SHORT my = SHORT2FROMMP(mp1);
+            BOOL bInside = (mx >= 0 && mx < m_cx && my >= 0 && my < m_cy);
+            m_ctl.btn.bCaptured = FALSE;
+            if (m_ctl.btn.bHilited) {
+                m_ctl.btn.bHilited = FALSE;
+                if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+            }
+            if (bInside) {
+                SrvButtonPerformClick(this, pOwner);
+            }
+            F_DbgCtxExitf(ctx, "1 (WM_BUTTON1UP inside=%d)", (int)bInside);
+            return MRFROMLONG(TRUE);
+        }
+        break;
+    }
+
+    case WM_BUTTON1DBLCLK: {
+        if (btnType == BS_USERBUTTON || btnType == BS_RADIOBUTTON ||
+            btnType == BS_AUTORADIOBUTTON) {
+            ULONG hwndNotify = m_iOwner ? m_iOwner : m_iParent;
+            if (pOwner && hwndNotify != 0) {
+                pOwner->PostMsg(hwndNotify, WM_CONTROL,
+                MPFROM2SHORT((USHORT)m_ulId, BN_DBLCLICKED),
+                MPFROMLONG(m_iHwnd));
+            }
+        }
+        F_DbgCtxExitf(ctx, "1 (WM_BUTTON1DBLCLK)");
+        return MRFROMLONG(TRUE);
+    }
+
+    case WM_CHAR: {
+        USHORT fsFlags = SHORT1FROMMP(mp1);
+        USHORT usVk    = SHORT2FROMMP(mp2);
+        if ((fsFlags & KC_VIRTUALKEY) && usVk == VK_SPACE) {
+            BOOL bKeyUp = ((fsFlags & KC_KEYUP) != 0);
+            if (!bKeyUp && !m_ctl.btn.bHilited) {
+                m_ctl.btn.bHilited = TRUE;
+                if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+            } else if (bKeyUp && m_ctl.btn.bHilited) {
+                m_ctl.btn.bHilited = FALSE;
+                if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+                SrvButtonPerformClick(this, pOwner);
+            }
+            F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_SPACE)");
+            return MRFROMLONG(TRUE);
+        }
+        break;
     }
 
     default:

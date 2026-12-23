@@ -1637,52 +1637,6 @@ GRE_STUB_5 (GreDrvNotifyTransformChange)
  */
 GRE_STUB_6 (GreDrvRealizeFont)
 
-/*!
- * @brief Dispatch for GreErasePS - erase the presentation space.
- *
- * @param [in] a1         Device context handle.
- * @param [in] a2         Reserved.  Not described by EDM2.
- * @param [in] fnCode     High-order WORD=flags; low-order
- *                        WORD=NGreErasePS.
- *
- * @return BOOLEAN success indicator.
- * @retval TRUE   Presentation space erased.
- * @retval FALSE  Error.
- *
- * @par EDM2 Reference
- * GreErasePS (INCL_GRE_DEVMISC2, NGre 0x000040A7):
- * "GreErasePS erases the presentation space using the current
- * background color and mix.  The whole device rectangle is erased,
- * subject to the current clip region."
- *
- * @par Support
- * | Simulated | Hooked | Chained |
- * |-----------|--------|---------|
- * |    No     |  Must  |   Can   |
- *
- * @par Possible Errors
- * When an error is detected, the handling routine must call
- * WinSetErrorInfo to post the condition.  Error codes for conditions
- * that the handling routine is expected to check include:
- * - PMERR_BASE_ERROR
- * - PMERR_DEV_FUNC_NOT_INSTALLED
- * - PMERR_HDC_BUSY
- * - PMERR_INV_HDC
- *
- * @par Remarks
- * The function is mandatory for all presentation drivers.  It is
- * called by GpiErase and also by the engine when a memory DC is
- * opened or reset.  The function must respect the current clip
- * region and the current background mix; it must not modify the
- * current position, the path state or any attributes.
- *
- * @note Installed in g_tblDriver slot 0xA7.  The public macro
- *       GreErasePS(a) expands to Gre32Entry3, so the handler receives
- *       the GRE_STUB_2 stub shape (a1, a2, fnCode); a2 is the
- *       pmddim-inserted placeholder replaced with the instance
- *       pointer.
- */
-GRE_STUB_2 (GreDrvErasePS)
 
 /*!
  * @brief Dispatch for GreSetStyleRatio - set the geometric line style
@@ -8039,7 +7993,7 @@ DISPATCHER g_tblDriver = {
     /* 0xA4 0x40A4 */ (PFN)NotifyClipChange,
     /* 0xA5 0x40A5 */ (PFN)GreDrvNotifyTransformChange,
     /* 0xA6 0x40A6 */ (PFN)GreDrvRealizeFont,
-    /* 0xA7 0x40A7 */ (PFN)GreDrvErasePS,
+    /* 0xA7 0x40A7 */ NULL, // Mandatory
     /* 0xA8 0x40A8 */ (PFN)GreDrvSetStyleRatio,
     /* 0xA9 0x40A9 */ (PFN)GreDrvDeviceQueryFontAttributes,
     /* 0xAA 0x40AA */ (PFN)GreDrvDeviceQueryFonts,

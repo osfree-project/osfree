@@ -1,4 +1,5 @@
-PROJECT = test_win_stdcall
+DIRS = win32
+PROJECT = test_win_stdctl
 DESCRIPTION = Minimal PMGPI tests
 
 !ifndef TARGETBLD

@@ -284,17 +284,27 @@ static ConnSlot *SlotAlloc(ULONG tid)
 
     @return 0 on success, -1 on failure.
     @retval 0   DosExecPgm accepted the launch request.
-    @retval -1  DosExecPgm failed. */
+    @retval -1  DosExecPgm failed.
+*/
 static int ExecuteFreePMServer(void)
 {
     RESULTCODES rcode;
     char        szFail[256];
+    char        szFullPath[CCHMAXPATH];
+    PSZ         pszExe = (PSZ)"PMSERVER.EXE";
     APIRET      rc;
 
     F_DbgPrint(F_DBG_SEC_PMCLIENT, F_DBG_LVL_VERBOSE,
                "PMC: ExecuteFreePMServer (PMSERVER.EXE)");
+
+    if (DosSearchPath(SEARCH_ENVIRONMENT | SEARCH_CUR_DIRECTORY,
+                      (PSZ)"PATH", (PSZ)"PMSERVER.EXE",
+                      (PBYTE)szFullPath, sizeof(szFullPath)) == NO_ERROR) {
+        pszExe = (PSZ)szFullPath;
+    }
+
     rc = DosExecPgm(szFail, sizeof(szFail), EXEC_BACKGROUND,
-                    (PSZ)"PMSERVER.EXE", NULL, &rcode, (PSZ)"PMSERVER.EXE");
+                    (PSZ)"PMSERVER.EXE\0", NULL, &rcode, pszExe);
     if (rc != 0) {
         F_DbgPrint(F_DBG_SEC_PMCLIENT, F_DBG_LVL_ERROR,
                    "PMC: DosExecPgm failed: 0x%x", (int)rc);
@@ -351,11 +361,7 @@ static int LoadBackend(void)
     else if (FPM_config.BackendName[0])
         strncpy(szBackend, FPM_config.BackendName, sizeof(szBackend) - 1);
     else
-#if defined(__OS2__) || defined(__OS2V2__)
-    strcpy(szBackend, "PMPIPE");
-#else
-    strcpy(szBackend, "PMTCP");
-#endif
+    strcpy(szBackend, FREEPM_TRANSPORT);
     szBackend[sizeof(szBackend) - 1] = 0;
     F_DbgPrint(F_DBG_SEC_PMCLIENT, F_DBG_LVL_VERBOSE,
                "PMC: Backend selected = %s", szBackend);
@@ -899,18 +905,6 @@ extern "C" APIRET EXPENTRY Fc_SesConnect(char *address)
     return 0;
 }
 
-/*! @brief Close this thread's session.
-
-    Looks up aConns[tid], clears the slot, and calls backend
-    Fc_TrnDisconnect(obj). Does NOT send F_CMD_CLIENT_EXIT — the caller
-    (WinTerminate in PMMERGE) sends it explicitly via Fc_SesPostCommand
-    before calling Fc_SesDisconnect, keeping session-level tear-down
-    (EXIT) separate from transport-level tear-down (close).
-
-    No-op if the thread has no active transport.
-
-    @return 0 always.
-    @retval 0  Slot cleared (or was already free). */
 /*! @brief Close this thread's session.
 
     Sends F_CMD_CLIENT_EXIT (best-effort, fire-and-forget) so the

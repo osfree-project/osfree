@@ -4,11 +4,11 @@
     The server itself lives in Fs_Server. main() reads fpmsrv.ini,
     initialises the debug subsystem with the config-derived levels,
     constructs Fs_Server (so its ctor logs go to pmserver.log, not
-    the DllMain default freepm.log), loads PMTCP, wires its send/recv
+    the DllMain default freepm.log), loads transport, wires its send/recv
     functions into Fs_Server, starts the monitor thread, and enters
-    the PMTCP accept loop. Shutdown is handled by the monitor thread:
+    the transport accept loop. Shutdown is handled by the monitor thread:
     when the last client session ends, it calls exit(0), which runs
-    atexit() and lets the OS tear down the remaining PMTCP threads.
+    atexit() and lets the OS tear down the remaining transport threads.
 */
 
 #include <stdio.h>
@@ -64,7 +64,7 @@ F_ServerConfig FPMs_config;
 
 /*! @brief The server object. Constructed in main() after F_DbgInit
     so its ctor logs land in pmserver.log (not the DllMain default). */
-static Fs_Server *g_pServer = NULL;
+Fs_Server *g_pServer = NULL;
 
 /*! @brief Transport mutex handle; also the presence marker. */
 static HMTX g_hmtx = 0;
@@ -269,13 +269,29 @@ int main(int argc, char *argv[])
     }
 
     /* 6. Load transport */
-    // @todo Add here PM_COMM_BACKEND, and config support as in PMCLIENT.DLL
-    rc = DosLoadModule(szFail, sizeof(szFail), (PSZ)"PMTCP", &hmod);
-    if (rc != NO_ERROR) {
-        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
-                   DBG_TAG ": cannot load PMTCP.DLL, rc=%u", rc);
-        F_DbgExitContext("failed load PMTCP, rc=%u", rc);
-        return EXIT_FAILURE;
+    {
+        PSZ  pszValue = NULL;
+        char szBackend[256];
+
+        if (DosScanEnv((PSZ)"PM_COMM_BACKEND", &pszValue) == 0 && pszValue != NULL && pszValue[0] != '\0')
+            strncpy(szBackend, (const char *)pszValue, sizeof(szBackend) - 1);
+        else if (FPMs_config.BackendName[0] != '\0')
+            strncpy(szBackend, FPMs_config.BackendName, sizeof(szBackend) - 1);
+        else
+            strcpy(szBackend, FREEPM_TRANSPORT);
+        szBackend[sizeof(szBackend) - 1] = '\0';
+
+        F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO,
+                   DBG_TAG ": loading transport backend '%s'", szBackend);
+
+        rc = DosLoadModule(szFail, sizeof(szFail), (PSZ)szBackend, &hmod);
+        if (rc != NO_ERROR) {
+            F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_ERROR,
+                       DBG_TAG ": cannot load %s.DLL (module '%s'), rc=%u",
+                       szBackend, szFail, rc);
+            F_DbgExitContext("failed load %s, rc=%u", szBackend, rc);
+            return EXIT_FAILURE;
+        }
     }
 
     rc = DosQueryProcAddr(hmod, 8, 0, &pfn);   /* Fs_TrnRunListener */
@@ -326,7 +342,7 @@ int main(int argc, char *argv[])
     g_pServer->StartMonitor();
 
     F_DbgPrint(F_DBG_SEC_PMSERVER, F_DBG_LVL_INFO,
-               DBG_TAG ": monitor started, listening on port 9876");
+               DBG_TAG ": monitor thread started");
 
     /* 9. Start listener */
     rc = pStartSrv((void*)pm_handler, (void*)pm_disconnect);
