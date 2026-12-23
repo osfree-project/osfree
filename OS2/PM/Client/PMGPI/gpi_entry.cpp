@@ -27,6 +27,15 @@ struct FPM_RESP_HEADER {
  */
 GPI_PS g_psTable[GPI_MAX_PS];
 
+/*!
+ * @brief Client-side storage for the shared PM type registry.
+ * The F_PmType* helpers live as static inline in F_pmtype.hpp; only the
+ * storage itself is allocated here, one instance per binary.
+ *
+ * @todo subject to move to PMWIN/PMMERGE
+ */
+
+FS_PMSTORE g_PmStore;
 /* --------------------------------------------------------------------- */
 /*  Transport                                                            */
 /* --------------------------------------------------------------------- */

@@ -13,3 +13,4 @@
 #endif
 #include "gpi_ps.h"
 
+#include "F_pmtype.h"

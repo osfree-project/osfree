@@ -175,7 +175,6 @@ MRESULT Fs_Wnd::WndProc(Fs_WndList *pOwner, ULONG msg,
 {
     int ctx;
 
-    (void)mp1;
     (void)mp2;
 
     ctx = F_DbgCtxEnterf(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
@@ -184,10 +183,73 @@ MRESULT Fs_Wnd::WndProc(Fs_WndList *pOwner, ULONG msg,
 
     switch (msg) {
 
+   
+    /* https://www.edm2.com/index.php/WM_CLOSE
+     * The default window procedure posts a WM_QUIT message 
+     * to the appropriate queue and sets ulReserved to 0. 
+     */
     case WM_CLOSE:
-        if (pOwner) pOwner->DestroyTree(m_iHwnd);
-        F_DbgCtxExitf(ctx, "0 (WM_CLOSE)");
+        if (pOwner) pOwner->PostQuit(m_iHwnd);
+        F_DbgCtxExitf(ctx, "0 (WM_CLOSE -> WM_QUIT)");
         return 0;
+
+    /* https://www.edm2.com/index.php/WM_HITTEST
+     * The default window procedure takes no action on this message, other than to set ulresult
+     * to HT_ERROR if the window is disabled, or to HT_NORMAL otherwise.
+     */
+    case WM_HITTEST: {
+        USHORT ht = (m_flStyle & WS_DISABLED) ? HT_ERROR : HT_NORMAL;
+        F_DbgCtxExitf(ctx, "0x%x (WM_HITTEST)", (unsigned)ht);
+        return MRFROMSHORT(ht);
+    }
+
+    /* https://www.edm2.com/index.php/WM_QUERYWINDOWPARAMS
+     * The default window procedure sets the cchText, cbPresParams, and cbCtlData parameters of
+     * the WNDPARAMS data structure identified by the pwndparams to 0, and sets rc to FALSE. 
+     */
+    case WM_QUERYWINDOWPARAMS: {
+        PWNDPARAMS pwp = (PWNDPARAMS)mp1;
+        if (pwp) {
+            pwp->cchText      = 0;
+            pwp->cbPresParams = 0;
+            pwp->cbCtlData    = 0;
+        }
+        F_DbgCtxExitf(ctx, "FALSE (WM_QUERYWINDOWPARAMS, counts zeroed)");
+        return MRFROMLONG(FALSE);
+    }
+
+    /*+-----------------------------------------------------------------+*\
+     *! All following messages mostly for debug purpose. It is possible !*
+     *! to turn them off/disable later (or better to control via config !*
+    \*+-----------------------------------------------------------------+*/
+
+    /* https://www.edm2.com/index.php/WM_QUIT */
+    /* The default window procedure takes no action on this message, other than to set MRESULT to 0. */
+    case WM_QUIT:
+        F_DbgCtxExitf(ctx, "0 (WM_QUIT)");
+        return 0;
+
+    /* https://www.edm2.com/index.php/WM_CREATE
+     * The default window procedure takes no action on this message, other than to set rc to FALSE,
+     * which is equivalent to continuing the creation of the window. 
+     */
+    case WM_CREATE:
+        F_DbgCtxExitf(ctx, "FALSE (WM_CREATE)");
+        return MRFROMLONG(FALSE);
+
+    /* https://www.edm2.com/index.php/WM_ERASEBACKGROUND
+     * The default window procedure takes no action on this message, other than to set rc to FALSE. 
+     */
+    case WM_ERASEBACKGROUND:
+        F_DbgCtxExitf(ctx, "FALSE (WM_ERASEBACKGROUND)");
+        return MRFROMLONG(FALSE);
+
+    /* https://www.edm2.com/index.php/WM_SETWINDOWPARAMS
+     * The default window procedure takes no action on this message, other than to set rc to FALSE. 
+     */
+    case WM_SETWINDOWPARAMS:
+        F_DbgCtxExitf(ctx, "FALSE (WM_SETWINDOWPARAMS)");
+        return MRFROMLONG(FALSE);
 
     case WM_SYSCOMMAND: {
         USHORT usCmd = SHORT1FROMMP(mp1);
@@ -584,26 +646,69 @@ return mres;
 }
 /*! @brief Global server instance defined in pmserver.cpp. */
 extern Fs_Server *g_pServer;
+
 /*!
-• @brief Post a message asynchronously to a window's owning HAB queue.
-• @param [in] hwnd  Target window handle.
-• @param [in] msg   Message identifier.
-• @param [in] mp1   First message parameter.
-• @param [in] mp2   Second message parameter.
-• @return TRUE if queued, FALSE otherwise.
-*/
+ * @brief Post a message asynchronously to a window's owning HAB queue.
+ * @param [in] hwnd  Target window handle.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return TRUE if queued, FALSE otherwise.
+ */
 BOOL Fs_WndList::PostMsg(ULONG hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
-Fs_Wnd   *pWnd = Find(hwnd);
-ULONG     iHab;
-Fs_Hab   *pHab;
-Fs_Queue *pQ;
-QMSG      qmsg;if (!pWnd || !g_pServer) return FALSE;iHab = pWnd->GetHab();
-if (iHab == 0) return FALSE;pHab = g_pServer->GetHabs()->FindByIHab(iHab);
-pQ   = pHab ? pHab->GetQueue() : NULL;
-if (!pQ) return FALSE;memset(&qmsg, 0, sizeof(qmsg));
-qmsg.hwnd = (HWND)hwnd;
-qmsg.msg  = msg;
-qmsg.mp1  = mp1;
-qmsg.mp2  = mp2;return pQ->Add(&qmsg);
+    Fs_Wnd   *pWnd = Find(hwnd);
+    ULONG     iHab;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    QMSG      qmsg;
+
+    if (!pWnd || !g_pServer) return FALSE;
+
+    iHab = pWnd->GetHab();
+    if (iHab == 0) return FALSE;
+
+    pHab = g_pServer->GetHabs()->FindByIHab(iHab);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) return FALSE;
+
+    memset(&qmsg, 0, sizeof(qmsg));
+    qmsg.hwnd = (HWND)hwnd;
+    qmsg.msg  = msg;
+    qmsg.mp1  = mp1;
+    qmsg.mp2  = mp2;
+
+    return pQ->Add(&qmsg);
+}
+
+/*!
+ * @brief Post WM_QUIT to the queue of the HAB that owns iHwnd.
+ * @param [in] iHwnd  Window whose owning HAB queue receives WM_QUIT.
+ * @return TRUE if the message was queued, FALSE otherwise.
+ * @retval TRUE   WM_QUIT queued.
+ * @retval FALSE  Window not found, HAB is 0, or no queue.
+ */
+BOOL Fs_WndList::PostQuit(ULONG iHwnd)
+{
+    Fs_Wnd   *pWnd;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    QMSG      qmsg;
+    ULONG     iHab;
+
+    pWnd = Find(iHwnd);
+    if (!pWnd || !g_pServer) return FALSE;
+
+    iHab = pWnd->GetHab();
+    if (iHab == 0) return FALSE;
+
+    pHab = g_pServer->GetHabs()->FindByIHab(iHab);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) return FALSE;
+
+    memset(&qmsg, 0, sizeof(qmsg));
+    qmsg.hwnd = NULLHANDLE;
+    qmsg.msg  = WM_QUIT;
+
+    return pQ->Add(&qmsg);
 }

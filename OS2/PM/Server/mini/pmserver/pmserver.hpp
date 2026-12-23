@@ -3,6 +3,7 @@
 #define INCL_GPIERRORS
 #define INCL_WINERRORS
 #define INCL_WINWINDOWMGR 
+#define INCL_WINMESSAGEMGR
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "Fs_config.hpp"
@@ -18,6 +19,7 @@
 #include "gpi_ps.h"          /* pulls in goca_parser.hpp + F_goca.h */
 #include "goca_emit.h"       /* GocaEmit* order emitters */
 
+#include "F_pmtype.h"
 
 /*!
  * @def DBG_TAG

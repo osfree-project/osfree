@@ -16,6 +16,13 @@
 GPI_PS g_psTable[GPI_MAX_PS];
 
 /*!
+ * @brief Server-side storage for the shared PM type registry.
+ * The F_PmType* helpers live as static inline in F_pmtype.hpp; only the
+ * storage itself is allocated here, one instance for the whole server.
+ */
+FS_PMSTORE g_PmStore;
+
+/*!
  * @def DCTL_BIT
  * @brief Compute bit mask for a DCTL_* constant.
  *

@@ -173,6 +173,20 @@ public:
     /*! @brief Post a message asynchronously to a window's owning HAB queue. */
     BOOL PostMsg(ULONG hwnd, ULONG msg, MPARAM mp1, MPARAM mp2);
 
+   /*!
+    * @brief Post WM_QUIT to the queue of the HAB that owns iHwnd.
+    *
+    * Unlike PostMsg, the queued QMSG carries hwnd = NULLHANDLE, as WM_QUIT
+    * is a queue-level sentinel and is not addressed to a window.
+    *
+    * @param [in] iHwnd  Window whose owning HAB queue receives WM_QUIT.
+    * @return TRUE if the message was queued, FALSE otherwise.
+    * @retval TRUE   WM_QUIT queued.
+    * @retval FALSE  Window not found, HAB is 0, or no queue.
+    */
+    BOOL PostQuit(ULONG iHwnd);
+
+
 private:
     void Lock();
     void Unlock();

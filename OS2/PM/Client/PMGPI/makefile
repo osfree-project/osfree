@@ -2,6 +2,7 @@
 # A Makefile for pmdgpi.dll
 # (c) osFree project
 #
+DIRS = win32 test_win_stdctl
 
 PROJECT      = pmgpi
 DESCRIPTION  = Presentation Manager GPI
