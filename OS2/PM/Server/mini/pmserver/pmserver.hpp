@@ -2,6 +2,7 @@
 #define INCL_PM
 #define INCL_GPIERRORS
 #define INCL_WINERRORS
+#define INCL_WINWINDOWMGR 
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "Fs_config.hpp"

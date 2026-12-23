@@ -10,6 +10,35 @@
 #ifdef INCL_PM
 #define INCL_WINSYS
 #define INCL_WINBUTTONS
+#define INCL_WINFRAMECTLS
+#define INCL_WINSTATICS
+#define INCL_WINMESSAGEMGR
+#define INCL_WINFRAMEMGR
+#define INCL_WINTRACKRECT
+#endif
+
+
+#ifdef INCL_WINSTATICS
+
+#define SS_TEXT          0x0001
+#define SS_GROUPBOX      0x0002
+#define SS_ICON          0x0003
+#define SS_BITMAP        0x0004
+#define SS_FGNDRECT      0x0005
+#define SS_HALFTONERECT  0x0006
+#define SS_BKGNDRECT     0x0007
+#define SS_FGNDFRAME     0x0008
+#define SS_HALFTONEFRAME 0x0009
+#define SS_BKGNDFRAME    0x000A
+#define SS_SYSICON       0x000B
+#define SS_AUTOSIZE      0x0040
+
+#define SM_SETHANDLE     0x0100
+#define SM_QUERYHANDLE   0x0101
+
+#define WM_MSGBOXINIT    0x010E
+#define WM_MSGBOXDISMISS 0x010F
+
 #endif
 
   #define FAR far
@@ -2044,7 +2073,16 @@ static inline APIRET DosCloseEventSem(HEV hev)
     return CloseHandle((HANDLE)hev) ? 0 : 1;
 }
 
-  #define WS_VISIBLE   0x80000000UL
+#define WS_VISIBLE         0x80000000
+#define WS_DISABLED        0x40000000
+#define WS_CLIPCHILDREN    0x20000000
+#define WS_CLIPSIBLINGS    0x10000000
+#define WS_PARENTCLIP      0x08000000
+#define WS_SAVEBITS        0x04000000
+#define WS_SYNCPAINT       0x02000000
+#define WS_MINIMIZED       0x01000000
+#define WS_MAXIMIZED       0x00800000
+#define WS_ANIMATE         0x00400000
 
   #define SWP_SIZE     0x0001UL
   #define SWP_MOVE     0x0002UL
@@ -2298,41 +2336,7 @@ static inline APIRET DosCloseEventSem(HEV hev)
   #define HWND_TOP         ((HWND)3)
   #define HWND_BOTTOM      ((HWND)4)
 
-  /* ---------- Frame creation flags (FCF_*, per PMWIN.H) ---------- */
-  #define FCF_TITLEBAR        0x00000001UL
-  #define FCF_SYSMENU         0x00000002UL
-  #define FCF_MENU            0x00000004UL
-  #define FCF_SIZEBORDER      0x00000008UL
-  #define FCF_MINBUTTON       0x00000010UL
-  #define FCF_MAXBUTTON       0x00000020UL
-  #define FCF_MINMAX          0x00000030UL
-  #define FCF_VERTSCROLL      0x00000040UL
-  #define FCF_HORZSCROLL      0x00000080UL
-  #define FCF_DLGBORDER       0x00000100UL
-  #define FCF_BORDER          0x00000200UL
-  #define FCF_SHELLPOSITION   0x00000400UL
-  #define FCF_TASKLIST        0x00000800UL
-  #define FCF_NOBYTEALIGN     0x00001000UL
-  #define FCF_NOMOVEWITHOWNER 0x00002000UL
-  #define FCF_ICON            0x00004000UL
-  #define FCF_ACCELTABLE      0x00008000UL
-  #define FCF_SYSMODAL        0x00010000UL
-  #define FCF_SCREENALIGN     0x00020000UL
-  #define FCF_MOUSEALIGN      0x00040000UL
-  #define FCF_HIDEBUTTON      0x01000000UL
-  #define FCF_HIDEMAX         0x01000020UL
-  #define FCF_CLOSEBUTTON     0x04000000UL
-  #define FCF_AUTOICON        0x40000000UL
-  #define FCF_STANDARD        0x0000CC3FUL
 
-  /* ---------- Frame control IDs (FID_*, per PMWIN.H) ---------- */
-  #define FID_SYSMENU         0x8002UL
-  #define FID_TITLEBAR        0x8003UL
-  #define FID_MINMAX          0x8004UL
-  #define FID_MENU            0x8005UL
-  #define FID_VERTSCROLL      0x8006UL
-  #define FID_HORZSCROLL      0x8007UL
-  #define FID_CLIENT          0x8008UL
 
   #define GPIA_ASSOC       0x4000L
 
@@ -2664,6 +2668,218 @@ typedef struct _USERBUTTON {
 #define WS_GROUP           0x00010000
 #define WS_TABSTOP         0x00020000
 #define WS_MULTISELECT     0x00040000
+
+#ifdef INCL_WINFRAMECTLS
+
+#define TBM_SETHILITE   0x01e3
+#define TBM_QUERYHILITE 0x01e4
+
+#endif
+
+#if defined(INCL_WINFRAMEMGR) || !defined(INCL_NOCOMMON)
+
+#define FCF_TITLEBAR        0x00000001
+#define FCF_SYSMENU         0x00000002
+#define FCF_MENU            0x00000004
+#define FCF_SIZEBORDER      0x00000008
+#define FCF_MINBUTTON       0x00000010
+#define FCF_MAXBUTTON       0x00000020
+#define FCF_MINMAX          0x00000030
+#define FCF_VERTSCROLL      0x00000040
+#define FCF_HORZSCROLL      0x00000080
+#define FCF_DLGBORDER       0x00000100
+#define FCF_BORDER          0x00000200
+#define FCF_SHELLPOSITION   0x00000400
+#define FCF_TASKLIST        0x00000800
+#define FCF_NOBYTEALIGN     0x00001000
+#define FCF_NOMOVEWITHOWNER 0x00002000
+#define FCF_ICON            0x00004000
+#define FCF_ACCELTABLE      0x00008000
+#define FCF_SYSMODAL        0x00010000
+#define FCF_SCREENALIGN     0x00020000
+#define FCF_MOUSEALIGN      0x00040000
+#define FCF_HIDEBUTTON      0x01000000
+#define FCF_HIDEMAX         0x01000020
+#define FCF_CLOSEBUTTON     0x04000000
+#define FCF_AUTOICON        0x40000000
+#define FCF_DBE_APPSTAT     0x80000000
+
+#define FCF_STANDARD        0x0000CC3F
+
+#define FS_ICON            0x00000001
+#define FS_ACCELTABLE      0x00000002
+#define FS_SHELLPOSITION   0x00000004
+#define FS_TASKLIST        0x00000008
+#define FS_NOBYTEALIGN     0x00000010
+#define FS_NOMOVEWITHOWNER 0x00000020
+#define FS_SYSMODAL        0x00000040
+#define FS_DLGBORDER       0x00000080
+#define FS_BORDER          0x00000100
+#define FS_SCREENALIGN     0x00000200
+#define FS_MOUSEALIGN      0x00000400
+#define FS_SIZEBORDER      0x00000800
+#define FS_AUTOICON        0x00001000
+#define FS_DBE_APPSTAT     0x00008000
+
+#define FS_STANDARD        0x0000000F
+
+#define FF_FLASHWINDOW     0x0001
+#define FF_ACTIVE          0x0002
+#define FF_FLASHHILITE     0x0004
+#define FF_OWNERHIDDEN     0x0008
+#define FF_DLGDISMISSED    0x0010
+#define FF_OWNERDISABLED   0x0020
+#define FF_SELECTED        0x0040
+#define FF_NOACTIVATESWP   0x0080
+#define FF_DIALOGBOX       0x0100
+
+#define FI_FRAME           1
+#define FI_OWNERHIDE       2
+#define FI_ACTIVATEOK      4
+#define FI_NOMOVEWITHOWNER 8
+
+#define FID_SYSMENU      0x8002
+#define FID_TITLEBAR     0x8003
+#define FID_MINMAX       0x8004
+#define FID_MENU         0x8005
+#define FID_VERTSCROLL   0x8006
+#define FID_HORZSCROLL   0x8007
+#define FID_CLIENT       0x8008
+#define FID_DBE_APPSTAT  0x8010
+#define FID_DBE_KBDSTAT  0x8011
+#define FID_DBE_PECIC    0x8012
+#define FID_DBE_KKPOPUP  0x8013
+
+#define SC_SIZE           0x8000
+#define SC_MOVE           0x8001
+#define SC_MINIMIZE       0x8002
+#define SC_MAXIMIZE       0x8003
+#define SC_CLOSE          0x8004
+#define SC_NEXT           0x8005
+#define SC_APPMENU        0x8006
+#define SC_SYSMENU        0x8007
+#define SC_RESTORE        0x8008
+#define SC_NEXTFRAME      0x8009
+#define SC_NEXTWINDOW     0x8010
+#define SC_TASKMANAGER    0x8011
+#define SC_HELPKEYS       0x8012
+#define SC_HELPINDEX      0x8013
+#define SC_HELPEXTENDED   0x8014
+#define SC_SWITCHPANELIDS 0x8015
+#define SC_DBE_FIRST      0x8018
+#define SC_DBE_LAST       0x801F
+#define SC_BEGINDRAG      0x8020
+#define SC_ENDDRAG        0x8021
+#define SC_SELECT         0x8022
+#define SC_OPEN           0x8023
+#define SC_CONTEXTMENU    0x8024
+#define SC_CONTEXTHELP    0x8025
+#define SC_TEXTEDIT       0x8026
+#define SC_BEGINSELECT    0x8027
+#define SC_ENDSELECT      0x8028
+#define SC_WINDOW         0x8029
+#define SC_HIDE           0x802a
+
+#define WM_FLASHWINDOW        0x0040
+#define WM_FORMATFRAME        0x0041
+#define WM_UPDATEFRAME        0x0042
+#define WM_FOCUSCHANGE        0x0043
+
+#define WM_SETBORDERSIZE      0x0044
+#define WM_TRACKFRAME         0x0045
+#define WM_MINMAXFRAME        0x0046
+#define WM_SETICON            0x0047
+#define WM_QUERYICON          0x0048
+#define WM_SETACCELTABLE      0x0049
+#define WM_QUERYACCELTABLE    0x004a
+#define WM_TRANSLATEACCEL     0x004b
+#define WM_QUERYTRACKINFO     0x004c
+#define WM_QUERYBORDERSIZE    0x004d
+#define WM_NEXTMENU           0x004e
+#define WM_ERASEBACKGROUND    0x004f
+#define WM_QUERYFRAMEINFO     0x0050
+#define WM_QUERYFOCUSCHAIN    0x0051
+#define WM_OWNERPOSCHANGE     0x0052
+#define WM_CALCFRAMERECT      0x0053
+
+#define WM_WINDOWPOSCHANGED   0x0055
+#define WM_ADJUSTFRAMEPOS     0x0056
+#define WM_QUERYFRAMECTLCOUNT 0x0059
+
+#define WM_QUERYHELPINFO      0x005B
+#define WM_SETHELPINFO        0x005C
+#define WM_ERROR              0x005D
+#define WM_REALIZEPALETTE     0x005E
+
+#pragma pack(2)
+
+typedef LHANDLE HSAVEWP;
+
+typedef struct _FRAMECDATA {
+    USHORT cb;
+    ULONG  flCreateFlags;
+    USHORT hmodResources;
+    USHORT idResources;
+} FRAMECDATA, *PFRAMECDATA;
+
+#pragma pack()
+
+#endif
+
+#ifdef INCL_WINTRACKRECT
+
+#define TF_LEFT              0x0001
+#define TF_TOP               0x0002
+#define TF_RIGHT             0x0004
+#define TF_BOTTOM            0x0008
+#define TF_MOVE              0x000F
+#define TF_SETPOINTERPOS     0x0010
+#define TF_GRID              0x0020
+#define TF_STANDARD          0x0040
+#define TF_ALLINBOUNDARY     0x0080
+#define TF_VALIDATETRACKRECT 0x0100
+#define TF_PARTINBOUNDARY    0x0200
+
+typedef struct _TRACKINFO {
+    LONG   cxBorder;
+    LONG   cyBorder;
+    LONG   cxGrid;
+    LONG   cyGrid;
+    LONG   cxKeyboard;
+    LONG   cyKeyboard;
+    RECTL  rclTrack;
+    RECTL  rclBoundary;
+    POINTL ptlMinTrackSize;
+    POINTL ptlMaxTrackSize;
+    ULONG  fs;
+} TRACKINFO, *PTRACKINFO;
+
+#endif
+
+#ifdef INCL_WINMESSAGEMGR
+#define HT_NORMAL      0
+#define HT_TRANSPARENT (-1)
+#define HT_DISCARD     (-2)
+#define HT_ERROR       (-3)
+
+#define WPM_TEXT         0x0001
+#define WPM_CTLDATA      0x0002
+#define WPM_PRESPARAMS   0x0004
+#define WPM_CCHTEXT      0x0008
+#define WPM_CBCTLDATA    0x0010
+#define WPM_CBPRESPARAMS 0x0020
+
+typedef struct _WNDPARAMS {
+    ULONG fsStatus;
+    ULONG cchText;
+    PSZ   pszText;
+    ULONG cbPresParams;
+    PVOID pPresParams;
+    ULONG cbCtlData;
+    PVOID pCtlData;
+} WNDPARAMS, *PWNDPARAMS;
+
+#endif
 
 #ifdef __cplusplus
   }

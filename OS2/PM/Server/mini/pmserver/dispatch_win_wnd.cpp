@@ -200,7 +200,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             }
         }
 
-        pWnd = m_wnds.Create(pThread->GetIHab(), &hwnd);
+        pWnd = m_wnds.Create(pThread->GetIHab(), szClass, &hwnd);
         if (!pWnd) {
             F_DbgCtxExitf(ctx, "NULLHANDLE (m_wnds.Create failed)");
             return 0;
@@ -210,7 +210,8 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         pWnd->SetVisible((a->flStyle & WS_VISIBLE) ? TRUE : FALSE);
         pWnd->SetTitle(szTitle);
         pWnd->SetParent(hwndParent);
-        pWnd->SetClass(szClass);
+        pWnd->SetOwner((ULONG)a->hwndOwner);
+        pWnd->SetId(a->id);
 
         if (cbCtlData) {
             PBYTE p = CopyBlob(pbCtlData, cbCtlData);
@@ -300,22 +301,28 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
 
         /* Frame: WC_FRAME. Per PM: without FCF_SHELLPOSITION the frame
          * is created 0x0; the caller sizes it with WinSetWindowPos. */
-        pFrame = m_wnds.Create(pThread->GetIHab(), &hwndFrame);
-        if (!pFrame) {
-            F_DbgCtxExitf(ctx, "NULLHANDLE (frame create failed)");
-            return 0;
+        /* Client (only when a client class was supplied). */
+        if (cbClass > 0) {
+            pClient = m_wnds.Create(pThread->GetIHab(), szClass, &hwndClient);
+            if (!pClient) {
+                F_DbgCtxExitf(ctx, "NULLHANDLE (client create failed)");
+                m_wnds.DestroyTree(hwndFrame);
+                return 0;
+            }
+            pClient->SetRect(0, 0, 0, 0);
+            pClient->SetStyle(a->flClientStyle);
+            pClient->SetVisible(TRUE);
+            pClient->SetTitle(szTitle);
+            pClient->SetParent(hwndFrame);
+            pClient->SetOwner(hwndFrame);
+            pClient->SetClass(szClass);
+            pClient->SetId(FID_CLIENT);
+            m_wnds.PlaceWindow(hwndClient, (ULONG)HWND_TOP);
         }
-        pFrame->SetRect(0, 0, 0, 0);
-        pFrame->SetStyle(a->flStyle);
-        pFrame->SetVisible((a->flStyle & WS_VISIBLE) ? TRUE : FALSE);
-        pFrame->SetTitle(szTitle);
-        pFrame->SetParent(hwndParent);
-        pFrame->SetClass("WC_FRAME");
-        m_wnds.PlaceWindow(hwndFrame, (ULONG)HWND_TOP);
 
         /* Title bar (only when FCF_TITLEBAR is requested). */
         if (a->flCreateFlags & FCF_TITLEBAR) {
-            pTitle = m_wnds.Create(pThread->GetIHab(), &hwndTitle);
+            pTitle = m_wnds.Create(pThread->GetIHab(), "WC_TITLEBAR", &hwndTitle);
             if (!pTitle) {
                 F_DbgCtxExitf(ctx, "NULLHANDLE (titlebar create failed)");
                 m_wnds.Destroy(hwndFrame);
@@ -333,7 +340,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
 
         /* Client (only when a client class was supplied). */
         if (cbClass > 0) {
-            pClient = m_wnds.Create(pThread->GetIHab(), &hwndClient);
+            pClient = m_wnds.Create(pThread->GetIHab(), szClass, &hwndClient);
             if (!pClient) {
                 F_DbgCtxExitf(ctx, "NULLHANDLE (client create failed)");
                 m_wnds.DestroyTree(hwndFrame);

@@ -216,7 +216,66 @@ int main(void)
         if (hOwner) WinDestroyWindow(hOwner);
     }
 
+    /* S3-11: WC_STATIC (SS_GROUPBOX, SS_FGNDFRAME, SM_SETHANDLE) */
+    {
+        HWND hGrp = WinCreateWindow(HWND_DESKTOP, "WC_STATIC", "Group",
+                                    WS_VISIBLE | SS_GROUPBOX,
+                                    280, 50, 140, 90,
+                                    NULLHANDLE, HWND_TOP, 301, NULL, NULL);
+        HWND hRect = WinCreateWindow(HWND_DESKTOP, "WC_STATIC", "",
+                                     WS_VISIBLE | SS_FGNDRECT,
+                                     295, 65, 40, 25,
+                                     NULLHANDLE, HWND_TOP, 302, NULL, NULL);
+        check(hGrp != NULLHANDLE && hRect != NULLHANDLE, "S3-11: create WC_STATIC");
+        if (hGrp && hRect) {
+            WinOpenWindowDC(hGrp);
+            WinOpenWindowDC(hRect);
+            post_and_dispatch(hab, hGrp, WM_PAINT, 0, 0);
+            post_and_dispatch(hab, hRect, WM_PAINT, 0, 0);
+            post_and_dispatch(hab, hGrp, SM_SETHANDLE, MPFROMLONG(0x1234), 0);
+            check(WinDestroyWindow(hRect), "S3-11: destroy rect");
+            check(WinDestroyWindow(hGrp), "S3-11: destroy group");
+        }
+    }
+
+    /* S3-12: WC_TITLEBAR close button click emulation -> closes parent WC_FRAME. */
+    {
+        HWND hFrame = create(HWND_DESKTOP, "WC_FRAME", "TitleCloseTest", 50, 260, 200, 100);
+        HWND hTitle = WinCreateWindow(hFrame, "WC_TITLEBAR", "TitleBar",
+                                      WS_VISIBLE,
+                                      0, 80, 200, 20,
+                                      hFrame, HWND_TOP, FID_TITLEBAR, NULL, NULL);
+        check(hFrame != NULLHANDLE && hTitle != NULLHANDLE, "S3-12: create frame + titlebar");
+        if (hFrame && hTitle) {
+            QMSG   qmsg;
+            MPARAM mpClosePt = MPFROM2SHORT(190, 10); /* center of close cross */
+
+            WinOpenWindowDC(hTitle);
+
+            /* 1. Press left mouse button on close cross */
+            post_and_dispatch(hab, hTitle, WM_BUTTON1DOWN, mpClosePt, 0);
+            /* Consume queued WM_PAINT (pressed close box) */
+            check(WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) && qmsg.msg == WM_PAINT,
+                  "S3-12: titlebar WM_PAINT on press");
+            (void)WinDispatchMsg(hab, &qmsg);
+
+            /* 2. Release left mouse button on close cross */
+            post_and_dispatch(hab, hTitle, WM_BUTTON1UP, mpClosePt, 0);
+
+            /* Consume queued WM_PAINT (unpressed) and WM_SYSCOMMAND(SC_CLOSE) -> WM_CLOSE */
+            while (WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0)) {
+                (void)WinDispatchMsg(hab, &qmsg);
+                if (qmsg.msg == WM_CLOSE && qmsg.hwnd == hFrame)
+                    break;
+            }
+
+            /* 3. Verify frame and child titlebar were destroyed by close chain */
+            check(!WinDestroyWindow(hFrame), "S3-12: frame destroyed via titlebar close click");
+        }
+    }
+
     check(WinDestroyMsgQueue(hmq), "WinDestroyMsgQueue");
+
 
 terminate:
     WinTerminate(hab);
