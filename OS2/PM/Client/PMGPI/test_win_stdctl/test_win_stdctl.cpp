@@ -60,6 +60,62 @@ static void post_and_dispatch(HAB hab, HWND hwnd, ULONG msg,
 }
 
 /*!
+ * @brief Drain and dispatch queued messages without blocking.
+ *
+ * Uses WinPeekMsg with PM_REMOVE, so an empty queue returns at once
+ * instead of blocking in WinGetMsg. The iteration count is capped.
+ *
+ * @param [in] hab  Anchor block handle.
+ * @return Number of messages dispatched, at most 32.
+ */
+static int drain_all(HAB hab)
+{
+    QMSG q;
+    int  n;
+
+    for (n = 0; n < 32; n++) {
+        if (!WinPeekMsg(hab, &q, NULLHANDLE, 0, 0, PM_REMOVE))
+            break;
+        (void)WinDispatchMsg(hab, &q);
+    }
+    return n;
+}
+
+/*!
+ * @brief Drain and dispatch until a specific message is seen.
+ *
+ * Every drained message is dispatched, including the matching one.
+ * A missing notification yields FALSE after at most 32 iterations
+ * rather than a server timeout.
+ *
+ * @param [in]  hab    Anchor block handle.
+ * @param [in]  msg    Message id to look for.
+ * @param [in]  hwnd   Expected target window, or NULLHANDLE for any.
+ * @param [in]  usId   Expected SHORT1FROMMP(mp1), or 0xFFFF for any.
+ * @param [out] pqmsg  Receives the matching message, may be NULL.
+ * @return TRUE if the message was found within the cap.
+ */
+static BOOL drain_until(HAB hab, ULONG msg, HWND hwnd, USHORT usId,
+                        PQMSG pqmsg)
+{
+    QMSG q;
+    int  n;
+
+    for (n = 0; n < 32; n++) {
+        if (!WinPeekMsg(hab, &q, NULLHANDLE, 0, 0, PM_REMOVE))
+            return FALSE;
+        (void)WinDispatchMsg(hab, &q);
+        if (q.msg == msg &&
+            (hwnd == NULLHANDLE || q.hwnd == hwnd) &&
+            (usId == 0xFFFF || SHORT1FROMMP(q.mp1) == usId)) {
+            if (pqmsg) *pqmsg = q;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/*!
  * @brief Test entry point.
  * @return 0 if all checks pass, 1 otherwise.
  */
@@ -431,6 +487,139 @@ int main(void)
         WinDestroyWindow(hTitle);
     }
 }
+
+    /* S3-16: WC_MENU as a vertical system-menu popup (FID_SYSMENU). */
+    {
+        HWND     hOwner;
+        HWND     hMenu;
+        MENUITEM mi;
+        QMSG     qmsg;
+        SHORT    sPos;
+        SHORT    sCnt;
+        USHORT   usAttr;
+
+        hOwner = create(HWND_DESKTOP, "WC_FRAME", "SysMenuHost",
+                        340, 380, 200, 100);
+        /* No MS_ACTIONBAR and id != FID_MENU -> vertical popup branch.
+           Undersized on purpose: the popup must grow to fit its items. */
+        hMenu = WinCreateWindow(hOwner, "WC_MENU", "", WS_VISIBLE,
+                                0, 0, 10, 10,
+                                hOwner, HWND_TOP, FID_SYSMENU, NULL, NULL);
+        check(hOwner != NULLHANDLE && hMenu != NULLHANDLE,
+              "S3-16: create frame + popup WC_MENU (FID_SYSMENU)");
+
+        if (hOwner && hMenu) {
+            WinOpenWindowDC(hMenu);
+
+            memset(&mi, 0, sizeof(mi));
+            mi.iPosition = MIT_END;
+            mi.afStyle   = MIS_TEXT | MIS_SYSCOMMAND;
+            mi.id        = SC_RESTORE;
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_INSERTITEM,
+                                           (MPARAM)(&mi),
+                                           (MPARAM)("Restore")));
+            check(sPos == 0, "S3-16: insert SC_RESTORE at 0");
+
+            memset(&mi, 0, sizeof(mi));
+            mi.iPosition = MIT_END;
+            mi.afStyle   = MIS_SEPARATOR;
+            mi.id        = 600;
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_INSERTITEM,
+                                           (MPARAM)(&mi), 0));
+            check(sPos == 1, "S3-16: insert separator at 1");
+
+            memset(&mi, 0, sizeof(mi));
+            mi.iPosition   = MIT_END;
+            mi.afStyle     = MIS_TEXT | MIS_SYSCOMMAND;
+            mi.afAttribute = MIA_DISABLED;
+            mi.id          = SC_MAXIMIZE;
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_INSERTITEM,
+                                           (MPARAM)(&mi),
+                                           (MPARAM)("Maximize")));
+            check(sPos == 2, "S3-16: insert disabled SC_MAXIMIZE at 2");
+
+            memset(&mi, 0, sizeof(mi));
+            mi.iPosition = MIT_END;
+            mi.afStyle   = MIS_TEXT | MIS_SYSCOMMAND;
+            mi.id        = SC_CLOSE;
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_INSERTITEM,
+                                           (MPARAM)(&mi),
+                                           (MPARAM)("Close")));
+            check(sPos == 3, "S3-16: insert SC_CLOSE at 3");
+
+            sCnt = SHORT1FROMMR(WinSendMsg(hMenu, MM_QUERYITEMCOUNT, 0, 0));
+            check(sCnt == 4, "S3-16: MM_QUERYITEMCOUNT == 4");
+
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_ITEMPOSITIONFROMID,
+                                           MPFROM2SHORT(SC_CLOSE, FALSE), 0));
+            check(sPos == 3, "S3-16: MM_ITEMPOSITIONFROMID(SC_CLOSE) == 3");
+
+            usAttr = SHORT1FROMMR(WinSendMsg(hMenu, MM_QUERYITEMATTR,
+                                             MPFROM2SHORT(SC_MAXIMIZE, FALSE),
+                                             MPFROMSHORT(MIA_DISABLED)));
+            check((usAttr & MIA_DISABLED) != 0,
+                  "S3-16: MIA_DISABLED readable back");
+
+            /* Drop the WM_PAINTs queued by the inserts, then paint once. */
+            (void)drain_all(hab);
+            post_and_dispatch(hab, hMenu, WM_PAINT, 0, 0);
+
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_STARTMENUMODE,
+                                        MPFROM2SHORT(FALSE, FALSE), 0)) != 0,
+                  "S3-16: MM_STARTMENUMODE");
+            check(drain_until(hab, WM_INITMENU, hOwner, FID_SYSMENU, &qmsg),
+                  "S3-16: owner received WM_INITMENU(FID_SYSMENU)");
+
+            /* Disabled item: found and selected, but no command posted. */
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_SELECTITEM,
+                                        MPFROM2SHORT(SC_MAXIMIZE, TRUE),
+                                        MPFROMSHORT(FALSE))) != 0,
+                  "S3-16: MM_SELECTITEM(disabled SC_MAXIMIZE) found");
+            check(!drain_until(hab, WM_SYSCOMMAND, hOwner, SC_MAXIMIZE, NULL),
+                  "S3-16: disabled item posts no WM_SYSCOMMAND");
+
+            /* Separator: never selectable, never posts a command. */
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_SELECTITEM,
+                                        MPFROM2SHORT(600, TRUE),
+                                        MPFROMSHORT(FALSE))) != 0,
+                  "S3-16: MM_SELECTITEM(separator) found");
+            check(SHORT1FROMMR(WinSendMsg(hMenu, MM_QUERYSELITEMID,
+                                          0, MPFROMSHORT(FALSE)))
+                      == (SHORT)MIT_NONE,
+                  "S3-16: separator leaves selection empty");
+            check(!drain_until(hab, WM_SYSCOMMAND, hOwner, 600, NULL),
+                  "S3-16: separator posts no WM_SYSCOMMAND");
+
+            /* Enabled MIS_SYSCOMMAND item -> WM_SYSCOMMAND to the owner. */
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_SELECTITEM,
+                                        MPFROM2SHORT(SC_RESTORE, TRUE),
+                                        MPFROMSHORT(FALSE))) != 0,
+                  "S3-16: MM_SELECTITEM(SC_RESTORE, post=TRUE)");
+            check(drain_until(hab, WM_SYSCOMMAND, hOwner, SC_RESTORE, &qmsg),
+                  "S3-16: owner received WM_SYSCOMMAND(SC_RESTORE)");
+            check(SHORT1FROMMP(qmsg.mp2) == CMDSRC_MENU,
+                  "S3-16: WM_SYSCOMMAND source is CMDSRC_MENU");
+
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_ENDMENUMODE,
+                                        MPFROMSHORT(TRUE), 0)) != 0,
+                  "S3-16: MM_ENDMENUMODE(dismiss)");
+            check(drain_until(hab, WM_MENUEND, hOwner, FID_SYSMENU, NULL),
+                  "S3-16: owner received WM_MENUEND");
+
+            /* Close through the system menu: SC_CLOSE -> WM_CLOSE -> gone. */
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_SELECTITEM,
+                                        MPFROM2SHORT(SC_CLOSE, TRUE),
+                                        MPFROMSHORT(FALSE))) != 0,
+                  "S3-16: MM_SELECTITEM(SC_CLOSE, post=TRUE)");
+            check(drain_until(hab, WM_CLOSE, hOwner, 0xFFFF, NULL),
+                  "S3-16: WM_CLOSE reached the frame");
+            check(!WinDestroyWindow(hOwner),
+                  "S3-16: frame destroyed via system menu Close");
+        } else {
+            if (hMenu)  WinDestroyWindow(hMenu);
+            if (hOwner) WinDestroyWindow(hOwner);
+        }
+    }
 
     check(WinDestroyMsgQueue(hmq), "WinDestroyMsgQueue");
 

@@ -54,6 +54,36 @@ private:
     SHORT  FindIndexById(USHORT id, BOOL bIncludeSubmenus,
                          Fs_WndList *pOwner, Fs_WndMenu **ppTargetMenu) const;
     void   RecalcLayout();
+
+    /*!
+     * @brief Compute the preferred size of a vertical popup from its items.
+     *
+     * Width is the longest caption estimate plus the check and arrow
+     * reserves plus the outer margins. Height is the sum of the item
+     * heights, where a separator contributes F_MENU_SEP_H.
+     *
+     * @param [out] pcx  Receives the preferred width in pels.
+     * @param [out] pcy  Receives the preferred height in pels.
+     * @return Nothing.
+     */
+    void CalcPreferredSize(LONG *pcx, LONG *pcy) const;
+
+    /*!
+     * @brief Outline the rectangle a caption will occupy.
+     *
+     * No text output primitive is available yet, so the caption extent is
+     * drawn as a frame. The width uses the same estimate as the action-bar
+     * layout, which makes the position, length and clipping of the future
+     * caption observable.
+     *
+     * @param [in] hdc   Device context; the colour is set by this method.
+     * @param [in] idx   Item index, must be valid and not a separator.
+     * @param [in] bSel  TRUE if the item is currently selected.
+     * @param [in] bDis  TRUE if the item is disabled.
+     * @return Nothing.
+     */
+    void DrawTextPlaceholder(HDC hdc, SHORT idx, BOOL bSel, BOOL bDis) const;
+
     SHORT  HitTestItem(SHORT x, SHORT y) const;
     void   NotifyOwnerSelect(Fs_WndList *pOwner, SHORT idx);
     void   SelectIndex(Fs_WndList *pOwner, SHORT newIdx, BOOL bNotify);

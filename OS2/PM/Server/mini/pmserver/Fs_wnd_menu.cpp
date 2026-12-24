@@ -18,6 +18,16 @@
 #define F_MENU_SEP_H        6L
 /*! @brief Horizontal separator width in pels. */
 #define F_MENU_SEP_W        6L
+/*! @brief Left text inset in a vertical item, clearing the check glyph. */
+#define F_MENU_TEXT_X0      16L
+/*! @brief Right text reserve in a vertical item, clearing the submenu arrow. */
+#define F_MENU_TEXT_X1      12L
+/*! @brief Horizontal text inset on each side of an action-bar item. */
+#define F_MENU_TEXT_HPAD    6L
+/*! @brief Vertical text inset inside an item rectangle. */
+#define F_MENU_TEXT_PAD_Y   4L
+/*! @brief Outer margin of a vertical popup frame, in pels. */
+#define F_MENU_POPUP_MARGIN 2L
 
 /*!
  * @brief Construct a WC_MENU window.
@@ -80,6 +90,68 @@ SHORT Fs_WndMenu::FindIndexById(USHORT id, BOOL bIncludeSubmenus,
 }
 
 /*!
+ * @brief Compute the preferred size of a vertical popup from its items.
+ */
+void Fs_WndMenu::CalcPreferredSize(LONG *pcx, LONG *pcy) const
+{
+    SHORT i;
+    LONG  cxMax = 0L;
+    LONG  cySum = 0L;
+
+    for (i = 0; i < m_cItems; i++) {
+        if (m_aItems[i].afStyle & MIS_SEPARATOR) {
+            cySum += F_MENU_SEP_H;
+        } else {
+            LONG textW = (LONG)strlen(m_aItems[i].szText) * F_MENU_CHAR_W;
+            if (textW > cxMax) cxMax = textW;
+            cySum += F_MENU_ITEM_H;
+        }
+    }
+
+    *pcx = cxMax + F_MENU_TEXT_X0 + F_MENU_TEXT_X1
+                 + 2L * F_MENU_POPUP_MARGIN;
+    *pcy = cySum + 2L * F_MENU_POPUP_MARGIN;
+}
+
+/*!
+ * @brief Outline the rectangle a caption will occupy.
+ */
+void Fs_WndMenu::DrawTextPlaceholder(HDC hdc, SHORT idx,
+                                     BOOL bSel, BOOL bDis) const
+{
+    const RECTL &r = m_aItems[idx].rclItem;
+    LONG textW, x0, x1, y0, y1;
+
+    if (!(m_aItems[idx].afStyle & MIS_TEXT)) return;
+
+    textW = (LONG)strlen(m_aItems[idx].szText) * F_MENU_CHAR_W;
+    if (textW <= 0L) return;
+
+    if (IsActionBar()) {
+        x0 = r.xLeft  + F_MENU_TEXT_HPAD;
+        x1 = r.xRight - F_MENU_TEXT_HPAD;
+    } else {
+        x0 = r.xLeft + F_MENU_TEXT_X0;
+        x1 = x0 + textW;
+        if (x1 > r.xRight - F_MENU_TEXT_X1)
+            x1 = r.xRight - F_MENU_TEXT_X1;
+    }
+
+    y0 = r.yBottom + F_MENU_TEXT_PAD_Y;
+    y1 = r.yTop    - F_MENU_TEXT_PAD_Y;
+
+    if (x1 <= x0 || y1 <= y0) return;
+
+    SrvSetColor(hdc, bDis ? SYSCLR_MENUDISABLEDTEXT
+                          : (bSel ? SYSCLR_HILITEFOREGROUND
+                                  : SYSCLR_MENUTEXT));
+    SrvDrawLine(hdc, x0, y0, x1, y0);
+    SrvDrawLine(hdc, x0, y1, x1, y1);
+    SrvDrawLine(hdc, x0, y0, x0, y1);
+    SrvDrawLine(hdc, x1, y0, x1, y1);
+}
+
+/*!
  * @brief Recompute item bounding rectangles for current window geometry.
  */
 void Fs_WndMenu::RecalcLayout()
@@ -107,13 +179,22 @@ void Fs_WndMenu::RecalcLayout()
         }
     } else {
         /* Vertical popup / submenu: OS/2 PM origin (0,0) is bottom-left */
-        LONG curY = (m_cy > 2L) ? (m_cy - 2L) : (m_cItems * F_MENU_ITEM_H);
+        LONG cxNeed, cyNeed, curY;
+
+        CalcPreferredSize(&cxNeed, &cyNeed);
+        if (m_cx < cxNeed || m_cy < cyNeed) {
+            SetSize((m_cx > cxNeed) ? m_cx : cxNeed,
+                    (m_cy > cyNeed) ? m_cy : cyNeed);
+            ResetDC();
+        }
+
+        curY = m_cy - F_MENU_POPUP_MARGIN;
         for (i = 0; i < m_cItems; i++) {
             LONG itemH = (m_aItems[i].afStyle & MIS_SEPARATOR)
                          ? F_MENU_SEP_H : F_MENU_ITEM_H;
             m_aItems[i].iPosition       = i;
-            m_aItems[i].rclItem.xLeft   = 2L;
-            m_aItems[i].rclItem.xRight  = (m_cx > 4L) ? (m_cx - 2L) : 120L;
+            m_aItems[i].rclItem.xLeft   = F_MENU_POPUP_MARGIN;
+            m_aItems[i].rclItem.xRight  = m_cx - F_MENU_POPUP_MARGIN;
             m_aItems[i].rclItem.yTop    = curY;
             m_aItems[i].rclItem.yBottom = curY - itemH;
             curY -= itemH;
@@ -390,9 +471,9 @@ MPARAM mp1, MPARAM mp2)
                 F_DbgCtxExitf(ctx, "0 (no DC)");
                 return 0;
             }
+            RecalcLayout();
             cx = m_cx;
             cy = m_cy;
-            RecalcLayout();
             /* Menu background */
             SrvFillWindow(hdc, cx, cy, SYSCLR_MENU);
             if (IsActionBar()) {
@@ -449,6 +530,9 @@ MPARAM mp1, MPARAM mp2)
                     bp.sizl.cy = 0;
                     GreBoxInterior(hdc, &bp);
                 }
+
+                DrawTextPlaceholder(hdc, i, bSel, bDis);
+
                 /* Checkmark glyph on left margin of vertical menu items */
                 if (bChk && !IsActionBar() && (r.yTop - r.yBottom) >= 10) {
                     LONG cx0 = r.xLeft + 4;
