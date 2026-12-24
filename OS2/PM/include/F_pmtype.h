@@ -230,6 +230,15 @@ static inline ULONG F_PmPackParam(LONG dt, const void *pSrc,
     if (!F_PmTypeIsPointer(dt) || !pSrc || !pOut)
         return 0;
 
+    /* Special case: null-terminated string (DTYP_PSTRL). */
+    if (F_PmTypeBase(dt) == DTYP_STRL) {
+        const char *psz = (const char *)pSrc;
+        ULONG len = psz ? (ULONG)strlen(psz) + 1 : 0;
+        if (len == 0 || len > cbOut) return 0;
+        memcpy(pOut, psz, len);
+        return len;
+    }
+
     pDesc = F_PmTypeFindType(dt);
     if (!pDesc || pDesc->cbFixed > cbOut)
         return 0;
@@ -299,6 +308,12 @@ static inline BOOL F_PmUnpackParam(LONG dt, PBYTE pBlob, ULONG cbBlob,
     if (!F_PmTypeIsPointer(dt) || !pBlob || !pDst)
         return FALSE;
 
+    /* Special case: null-terminated string (DTYP_PSTRL). */
+    if (F_PmTypeBase(dt) == DTYP_STRL) {
+        if (cbBlob > 0) memcpy(pDst, pBlob, cbBlob);
+        return TRUE;
+    }
+
     pDesc = F_PmTypeFindType(dt);
     if (!pDesc || cbBlob < pDesc->cbFixed)
         return FALSE;
@@ -338,6 +353,12 @@ static inline BOOL F_PmUnpackReplyParam(LONG dt, const PBYTE pReply,
 
     if (!F_PmTypeIsPointer(dt) || !pReply || !pDst)
         return FALSE;
+
+    /* Special case: null-terminated string (DTYP_PSTRL). */
+    if (F_PmTypeBase(dt) == DTYP_STRL) {
+        if (cbReply > 0 && pDst) memcpy(pDst, pReply, cbReply);
+        return TRUE;
+    }
 
     pDesc = F_PmTypeFindType(dt);
     if (!pDesc || cbReply < pDesc->cbFixed)
@@ -501,10 +522,10 @@ static inline void F_PmTypeInit(void)
                    DTYP_BOOL);
 /* ---------- Menu messages (MM_*) ---------- */
 
-/* MM_INSERTITEM: mp1 = PMENUITEM (16 bytes opaque), mp2 = PSZ text (IN) */
+/* Menu messages */
 F_PmTypeRegMsg(MM_INSERTITEM,
-               DTYP_PSTR16, RUM_IN,
-               DTYP_PSTRL,  RUM_IN,
+               DTYP_PSTR16, RUM_IN,      /* mp1 = PMENUITEM (16 bytes) */
+               DTYP_PSTRL,  RUM_IN,      /* mp2 = PSZ (text) */
                DTYP_SHORT);
 
 /* MM_DELETEITEM: mp1 = packed(id, bInclude), no pointers */
