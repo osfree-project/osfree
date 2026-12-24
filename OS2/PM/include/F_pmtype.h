@@ -13,7 +13,7 @@
  * The helpers are static inline; the only thing each side must provide
  * is the storage itself:
  *   client: FS_PMSTORE g_PmStore;  in gpi_entry.cpp
- *   server: FS_PMSTORE g_PmStore;  in dispatch.cpp
+ *   server: FS_PMSTORE g_PmStore;  in dispatch_win_mq.cpp
  *
  * The includer must already have the PM base types (ULONG, LONG, BOOL)
  * and the WM_* / RUM_* constants, exactly as gpi_ps.h relies on its

@@ -421,3 +421,59 @@ BOOL APIENTRY WinEndPaint(HPS hps)
     F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
     return (rc == 1) ? TRUE : FALSE;
 }
+
+/*!
+@brief Register a user message and its parameter types.
+*/
+BOOL APIENTRY WinRegisterUserMsg(HAB hab, ULONG msgid,
+                                 LONG datatype1, LONG dir1,
+                                 LONG datatype2, LONG dir2,
+                                 LONG datatyper)
+{
+    WinRegisterUserMsg_Args a;
+    ULONG rc;
+    F_DbgEnterContext("hab=%lu msgid=0x%lx",
+                      (unsigned long)hab, (unsigned long)msgid);
+    a.iHab       = (ULONG)hab;
+    a.ulMsgId    = msgid;
+    a.lDatatype1 = datatype1;
+    a.lDir1      = dir1;
+    a.lDatatype2 = datatype2;
+    a.lDir2      = dir2;
+    a.lDatatypeR = datatyper;
+    rc = SendWinAsync(NWinRegisterUserMsg, (ULONG)hab, &a, sizeof(a));
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+/*!
+@brief Register a user datatype layout.
+*/
+BOOL APIENTRY WinRegisterUserDatatype(HAB hab, LONG datatype,
+                                      LONG count, PLONG types)
+{
+    BYTE  buf[1024];
+    WinRegisterUserDatatype_Args *a = (WinRegisterUserDatatype_Args *)buf;
+    ULONG off, cbTotal, rc;
+    F_DbgEnterContext("hab=%lu dt=%ld count=%ld",
+                      (unsigned long)hab, (long)datatype, (long)count);
+    if (count < 1 || !types) {
+        F_DbgExitContext("FALSE (bad count/types)");
+        return FALSE;
+    }
+    cbTotal = sizeof(WinRegisterUserDatatype_Args)
+            + (ULONG)count * sizeof(LONG);
+    if (cbTotal > sizeof(buf)) {
+        F_DbgExitContext("FALSE (count too large)");
+        return FALSE;
+    }
+    a->iHab      = (ULONG)hab;
+    a->lDatatype = datatype;
+    a->lCount    = count;
+    off = sizeof(WinRegisterUserDatatype_Args);
+    memcpy(buf + off, types, (size_t)count * sizeof(LONG));
+    off += (ULONG)count * sizeof(LONG);
+    rc = SendWinAsync(NWinRegisterUserDatatype, (ULONG)hab, buf, off);
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}

@@ -755,7 +755,7 @@ void Fs_Server::HandleGpiCall(Fs_Thread *pThread,
  * (pRecvobj, fnCode, data, pArgs, cbArgs, pcbPayload).
  *
  * @param [in] pThread  Thread slot identified by recvobj.
- * @param [in] fnCode   NWin* opcode (0x0001..0x01BF).
+ * @param [in] fnCode   NWin* opcode (0x0001..0x01FF).
  * @param [in] data     Primary handle (HAB/HWND/HMQ/HPS/…).
  */
 void Fs_Server::HandleWinCall(Fs_Thread *pThread,

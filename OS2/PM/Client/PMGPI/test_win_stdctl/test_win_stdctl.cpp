@@ -7,8 +7,8 @@
  *   - WM_PAINT for WC_FRAME / WC_TITLEBAR / WC_BUTTON / TestClass does
  *     not destroy the window;
  *   - WM_CLOSE for WC_FRAME destroys the window (via FrameWndProc);
- *   - WM_CLOSE for TestClass / WC_BUTTON destroys the window (via
- *     DefWindowProc fallback);
+ *   - WM_CLOSE for TestClass / WC_BUTTON posts WM_QUIT and leaves the
+ *     window alive (via DefWindowProc fallback);
  *   - WM_PAINT for TestClass leaves the window alive (DefWindowProc -> 0);
  *   - BM_SETHILITE, BM_SETCHECK, BM_CLICK on WC_BUTTON queue repaint and
  *     owner notifications (WM_COMMAND / WM_CONTROL).
@@ -102,12 +102,15 @@ int main(void)
         check(!WinDestroyWindow(hwnd), "S3-3: window gone after WM_CLOSE");
     }
 
-    /* S3-4: TestClass + WM_CLOSE -> window destroyed (DefWindowProc). */
+    /* S3-4: TestClass + WM_CLOSE -> DefWindowProc posts WM_QUIT, window stays alive. */
     hwnd = create(HWND_DESKTOP, "TestClass", "DefClose", 50, 50, 200, 100);
     check(hwnd != NULLHANDLE, "S3-4: create TestClass");
     if (hwnd) {
+        QMSG qmsg;
         post_and_dispatch(hab, hwnd, WM_CLOSE, 0, 0);
-        check(!WinDestroyWindow(hwnd), "S3-4: window gone after WM_CLOSE");
+        check(!WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) && qmsg.msg == WM_QUIT,
+              "S3-4: DefWindowProc posted WM_QUIT on WM_CLOSE");
+        check(WinDestroyWindow(hwnd), "S3-4: window still alive after DefWindowProc(WM_CLOSE)");
     }
 
     /* S3-5: TestClass + WM_PAINT -> window stays alive (DefWindowProc). */
@@ -127,13 +130,20 @@ int main(void)
         check(WinDestroyWindow(hwnd), "S3-6: window alive after WM_PAINT");
     }
 
-    /* S3-7: WC_BUTTON + BM_CLICK / WM_CLOSE -> DefWindowProc destroys. */
+    /* S3-7: WC_BUTTON + BM_CLICK / WM_CLOSE -> DefWindowProc posts WM_QUIT. */
     hwnd = create(HWND_DESKTOP, "WC_BUTTON", "Cancel", 50, 50, 80, 25);
     check(hwnd != NULLHANDLE, "S3-7: create WC_BUTTON");
     if (hwnd) {
+        QMSG qmsg;
         post_and_dispatch(hab, hwnd, BM_CLICK, 0, 0);
+        /* Drain WM_PAINT and WM_COMMAND queued by BM_CLICK */
+        WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0); (void)WinDispatchMsg(hab, &qmsg);
+        WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0); (void)WinDispatchMsg(hab, &qmsg);
+
         post_and_dispatch(hab, hwnd, WM_CLOSE, 0, 0);
-        check(!WinDestroyWindow(hwnd), "S3-7: window gone after WM_CLOSE");
+        check(!WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) && qmsg.msg == WM_QUIT,
+              "S3-7: DefWindowProc posted WM_QUIT on WM_CLOSE");
+        check(WinDestroyWindow(hwnd), "S3-7: button still alive after DefWindowProc(WM_CLOSE)");
     }
 
     /* S3-8: WC_BUTTON BM_SETHILITE queues WM_PAINT -> dispatch & verify. */
