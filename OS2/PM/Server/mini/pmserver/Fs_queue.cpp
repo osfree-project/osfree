@@ -139,6 +139,35 @@ BOOL Fs_Queue::Peek(PQMSG pmsg)
 }
 
 /*!
+ * @brief Remove and return the oldest message without blocking.
+ * @param [out] pmsg  Receives the removed message.
+ * @return TRUE on success, FALSE on empty queue or bad argument.
+ * @retval TRUE   Message extracted.
+ * @retval FALSE  Queue empty or pmsg == NULL.
+ */
+BOOL Fs_Queue::Remove(PQMSG pmsg)
+{
+    BOOL ok = FALSE;
+
+    if (!pmsg) return FALSE;
+
+    Lock();
+    if (m_pQueue && m_lLength > 0) {
+        *pmsg = m_pQueue[0];
+        if (m_lLength > 1)
+            memmove(&m_pQueue[0], &m_pQueue[1],
+                    (ULONG)(m_lLength - 1) * (ULONG)sizeof(QMSG));
+        m_lLength--;
+        if (m_lLength == 0 && m_hevMsg)
+            DosResetEventSem(m_hevMsg, NULL);
+        ok = TRUE;
+    }
+    Unlock();
+
+    return ok;
+}
+
+/*!
  * @brief Remove and return the oldest message (WinGetMsg).
  *
  * Blocks until a message is available. The consumer resets the

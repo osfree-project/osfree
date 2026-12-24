@@ -80,6 +80,21 @@ public:
     BOOL Peek(PQMSG pmsg);
 
     /*!
+     * @brief Remove and return the oldest message without blocking.
+     *
+     * Non-blocking counterpart of Get, used by WinPeekMsg with
+     * PM_REMOVE. Like Get, the consumer resets the event semaphore
+     * under the lock when the last message is drained; leaving it
+     * posted would make a later Get spin instead of waiting.
+     *
+     * @param [out] pmsg  Receives the removed message.
+     * @return TRUE on success, FALSE on empty queue or bad argument.
+     * @retval TRUE   Message extracted; queue shortened by one.
+     * @retval FALSE  Queue empty or pmsg == NULL.
+     */
+    BOOL Remove(PQMSG pmsg);
+
+    /*!
      * @brief Remove and return the oldest message (WinGetMsg).
      *
      * Blocks the calling thread until a message is available. The

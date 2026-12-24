@@ -381,7 +381,8 @@ case NWinSendMsg: {
 
     if (bMarshalled2 && pDesc &&
         (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT)) {
-        ULONG maxBlob2 = cbArgs - cbReply - sizeof(ULONG);
+        ULONG maxBlob2 = (cbReply + sizeof(ULONG) <= cbArgs)
+                 ? cbArgs - cbReply - sizeof(ULONG) : 0;
         cbOut2 = F_PmPackParam(pDesc->dt2, unpackBuf2,
                                pOut + sizeof(ULONG), maxBlob2);
     }
@@ -398,34 +399,50 @@ case NWinSendMsg: {
     return (ULONG)mres;
 }
 
-case NWinPeekMsg: {
-    PWinPeekMsg_Args a = (PWinPeekMsg_Args)pArgs;
-    Fs_Hab   *pHab = pThread->GetHab();
-    Fs_Queue *pQ   = pHab ? pHab->GetQueue() : NULL;
-    QMSG      qmsg;
-    int       ctx;
+    case NWinPeekMsg: {
+        /* Async: pArgs = WinPeekMsg_Args. Never blocks: PM_REMOVE
+         * extracts the oldest message, PM_NOREMOVE only copies it. */
+        PWinPeekMsg_Args a = (PWinPeekMsg_Args)pArgs;
+        Fs_Hab   *pHab = pThread->GetHab();
+        Fs_Queue *pQ   = pHab ? pHab->GetQueue() : NULL;
+        QMSG      qmsg;
+        BOOL      bRemove;
+        BOOL      ok;
+        int       ctx;
 
-    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
-                         "[PMSERVER] NWinPeekMsg(recvobj=%p, cbArgs=%u)",
-                         pRecvobj, (unsigned)cbArgs);
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinPeekMsg(recvobj=%p, cbArgs=%u)",
+                             pRecvobj, (unsigned)cbArgs);
 
-    if (!a || cbArgs < sizeof(*a) || !pQ) {
-        F_DbgCtxExitf(ctx, "0 (bad args or no queue)");
-        return 0;
+        if (!a || cbArgs < sizeof(*a) || !pQ) {
+            F_DbgCtxExitf(ctx, "0 (bad args or no queue)");
+            return 0;
+        }
+
+        bRemove = (a->fl & PM_REMOVE) ? TRUE : FALSE;
+        ok = bRemove ? pQ->Remove(&qmsg) : pQ->Peek(&qmsg);
+        if (!ok) {
+            F_DbgCtxExitf(ctx, "0 (empty queue, remove=%d)", (int)bRemove);
+            return 0;
+        }
+
+        /* Same contract as NWinGetMsg: WM_QUIT ends the message loop
+         * and is not delivered to the caller. Filtering (hwndFilter /
+         * msgFirst / msgLast) is not implemented yet; the values are
+         * accepted and ignored. */
+        if (qmsg.msg == WM_QUIT) {
+            F_DbgCtxExitf(ctx, "0 (WM_QUIT, remove=%d)", (int)bRemove);
+            return 0;
+        }
+
+        a->qmsg = qmsg;
+        if (pcbPayload) *pcbPayload = sizeof(*a);
+        F_DbgCtxExitf(ctx, "1 (hwnd=%lu, msg=0x%lx, remove=%d)",
+                      (unsigned long)qmsg.hwnd, (unsigned long)qmsg.msg,
+                      (int)bRemove);
+        return 1;
     }
 
-    /* 
-     * Здесь нужен вызов метода очереди, который поддерживает PM_NOREMOVE.
-     * Если Fs_Queue::Get всегда удаляет сообщение, потребуется добавить
-     * Fs_Queue::Peek(BOOL bRemove) или передавать a->fl внутрь Get.
-     * Временно возвращаем 0, чтобы не блокировать сборку.
-     */
-    BOOL bRemove = (a->fl & 0x0001) ? TRUE : FALSE; /* PM_REMOVE = 1 */
-    
-    /* TODO: if (!pQ->Peek(&qmsg, bRemove)) return 0; */
-    F_DbgCtxExitf(ctx, "0 (stub)");
-    return 0; 
-}
     default:
         return 0;
     }
