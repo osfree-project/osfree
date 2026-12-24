@@ -28,9 +28,9 @@
 /*  Domain ranges                                                             */
 /* ========================================================================== */
 /*  0x0001-0x000F  HAB lifecycle                                             */
-/*  0x0010-0x001F  Message queue                                             */
-/*  0x0020-0x003F  Window lifecycle                                          */
-/*  0x0040-0x005F  Window queries                                            */
+/*  0x0010-0x0021  Message queue                                             */
+/*  0x01C0-0x01DF  Window lifecycle                                          */
+/*  0x01E0-0x01FF  Window queries                                            */
 /*  0x0060-0x007F  Paint / PS / DC                                           */
 /*  0x0080-0x009F  Class / Subclass / Thunk                                  */
 /*  0x00A0-0x00BF  Dialogs                                                   */
@@ -87,6 +87,27 @@ typedef struct _WinQueryVersion_Args {
 #define NWinReplyMsg                  0x001DL
 #define NWinWakeThread                0x001EL
 #define NWinQueryQueueStatus          0x001FL
+#define NWinRegisterUserMsg           0x0020L
+#define NWinRegisterUserDatatype      0x0021L
+
+/* BOOL WinRegisterUserMsg(HAB, ULONG msgid, LONG dt1, LONG dir1,
+                           LONG dt2, LONG dir2, LONG dtr) */
+typedef struct _WinRegisterUserMsg_Args {
+    ULONG iHab;
+    ULONG ulMsgId;
+    LONG  lDatatype1;
+    LONG  lDir1;
+    LONG  lDatatype2;
+    LONG  lDir2;
+    LONG  lDatatypeR;
+} WinRegisterUserMsg_Args, *PWinRegisterUserMsg_Args;
+
+/* BOOL WinRegisterUserDatatype(HAB, LONG datatype, LONG count, PLONG types) */
+typedef struct _WinRegisterUserDatatype_Args {
+    ULONG iHab;
+    LONG  lDatatype;
+    LONG  lCount;
+} WinRegisterUserDatatype_Args, *PWinRegisterUserDatatype_Args;
 
 /* BOOL WinGetMsg(HAB, PQMSG, HWND filter, ULONG first, ULONG last) */
 typedef struct _WinGetMsg_Args {
@@ -129,38 +150,38 @@ typedef struct _WinQueryQueueStatus_Args { ULONG iHab; } WinQueryQueueStatus_Arg
 /*  Window lifecycle                                                          */
 /* ========================================================================== */
 
-#define NWinCreateWindow              0x0020L
-#define NWinCreateStdWindow           0x0021L
-#define NWinDestroyWindow             (0x0022UL | NWIN_SYNC_FLAG)
-#define NWinSetWindowPos              0x0023L
-#define NWinSetMultWindowPos          0x0024L
-#define NWinShowWindow                0x0025L
-#define NWinEnableWindow              0x0026L
-#define NWinEnableWindowUpdate        0x0027L
-#define NWinIsWindow                  0x0028L
-#define NWinIsWindowVisible           0x0029L
-#define NWinIsWindowEnabled           0x002AL
-#define NWinIsWindowShowing           0x002BL
-#define NWinIsWindowOfClass           0x002CL
-#define NWinIsChild                   0x002DL
-#define NWinIsThreadActive            0x002EL
-#define NWinSetParent                 0x002FL
-#define NWinSetOwner                  0x0030L
-#define NWinSetCapture                0x0031L
-#define NWinSetFocus                  0x0032L
-#define NWinSetActiveWindow           0x0033L
-#define NWinSetSysModalWindow         0x0034L
-#define NWinBeginEnumWindows          0x0035L
-#define NWinEndEnumWindows            0x0036L
-#define NWinGetNextWindow             0x0037L
-#define NWinFlashWindow               0x0038L
-#define NWinFocusChange               0x0039L
-#define NWinSaveWindowPos             0x003AL
-#define NWinScrollWindow              0x003BL
-#define NWinSetWindowBits             0x003CL
-#define NWinSetWindowPtr              0x003DL
-#define NWinSetWindowULong            0x003EL
-#define NWinSetWindowUShort           0x003FL
+#define NWinCreateWindow              0x01C0L
+#define NWinCreateStdWindow           0x01C1L
+#define NWinDestroyWindow             (0x01C2UL | NWIN_SYNC_FLAG)
+#define NWinSetWindowPos              0x01C3L
+#define NWinSetMultWindowPos          0x01C4L
+#define NWinShowWindow                0x01C5L
+#define NWinEnableWindow              0x01C6L
+#define NWinEnableWindowUpdate        0x01C7L
+#define NWinIsWindow                  0x01C8L
+#define NWinIsWindowVisible           0x01C9L
+#define NWinIsWindowEnabled           0x01CAL
+#define NWinIsWindowShowing           0x01CBL
+#define NWinIsWindowOfClass           0x01CCL
+#define NWinIsChild                   0x01CDL
+#define NWinIsThreadActive            0x01CEL
+#define NWinSetParent                 0x01CFL
+#define NWinSetOwner                  0x01D0L
+#define NWinSetCapture                0x01D1L
+#define NWinSetFocus                  0x01D2L
+#define NWinSetActiveWindow           0x01D3L
+#define NWinSetSysModalWindow         0x01D4L
+#define NWinBeginEnumWindows          0x01D5L
+#define NWinEndEnumWindows            0x01D6L
+#define NWinGetNextWindow             0x01D7L
+#define NWinFlashWindow               0x01D8L
+#define NWinFocusChange               0x01D9L
+#define NWinSaveWindowPos             0x01DAL
+#define NWinScrollWindow              0x01DBL
+#define NWinSetWindowBits             0x01DCL
+#define NWinSetWindowPtr              0x01DDL
+#define NWinSetWindowULong            0x01DEL
+#define NWinSetWindowUShort           0x01DFL
 
 /* HWND WinCreateWindow(HWND parent, PCSZ class, PCSZ name, ULONG style,
                         LONG x, y, cx, cy, HWND owner, HWND behind, ULONG id,
@@ -304,31 +325,31 @@ typedef struct _WinSetWindowUShort_Args { HWND hwnd; LONG index; USHORT us; } Wi
 /*  Window queries                                                            */
 /* ========================================================================== */
 
-#define NWinQueryWindow               0x0040L
-#define NWinQueryWindowPos            0x0041L
-#define NWinQueryWindowRect           0x0042L
-#define NWinQueryWindowText           0x0043L
-#define NWinQueryWindowTextLength     0x0044L
-#define NWinSetWindowText             0x0045L
-#define NWinQueryWindowPtr            0x0046L
-#define NWinQueryWindowULong          0x0047L
-#define NWinQueryWindowUShort         0x0048L
-#define NWinQueryWindowProcess        0x0049L
-#define NWinQueryWindowModel          0x004AL
-#define NWinQueryWindowDC             0x004BL
-#define NWinWindowFromPoint           0x004CL
-#define NWinWindowFromID              0x004DL
-#define NWinWindowFromDC              0x004EL
-#define NWinMultWindowFromIDs         0x004FL
-#define NWinMapWindowPoints           0x0050L
-#define NWinQueryDesktopWindow        0x0051L
-#define NWinQueryObjectWindow         0x0052L
-#define NWinQueryCapture              0x0053L
-#define NWinQueryFocus                0x0054L
-#define NWinQueryActiveWindow         0x0055L
-#define NWinQuerySysModalWindow       0x0056L
-#define NWinQueryClassName            0x0057L
-#define NWinQueryClassInfo            0x0058L
+#define NWinQueryWindow               0x01E0L
+#define NWinQueryWindowPos            0x01E1L
+#define NWinQueryWindowRect           0x01E2L
+#define NWinQueryWindowText           0x01E3L
+#define NWinQueryWindowTextLength     0x01E4L
+#define NWinSetWindowText             0x01E5L
+#define NWinQueryWindowPtr            0x01E6L
+#define NWinQueryWindowULong          0x01E7L
+#define NWinQueryWindowUShort         0x01E8L
+#define NWinQueryWindowProcess        0x01E9L
+#define NWinQueryWindowModel          0x01EAL
+#define NWinQueryWindowDC             0x01EBL
+#define NWinWindowFromPoint           0x01ECL
+#define NWinWindowFromID              0x01EDL
+#define NWinWindowFromDC              0x01EEL
+#define NWinMultWindowFromIDs         0x01EFL
+#define NWinMapWindowPoints           0x01F0L
+#define NWinQueryDesktopWindow        0x01F1L
+#define NWinQueryObjectWindow         0x01F2L
+#define NWinQueryCapture              0x01F3L
+#define NWinQueryFocus                0x01F4L
+#define NWinQueryActiveWindow         0x01F5L
+#define NWinQuerySysModalWindow       0x01F6L
+#define NWinQueryClassName            0x01F7L
+#define NWinQueryClassInfo            0x01F8L
 
 /* HWND WinQueryWindow(HWND, LONG lCode) */
 typedef struct _WinQueryWindow_Args { HWND hwnd; LONG lCode; } WinQueryWindow_Args, *PWinQueryWindow_Args;
@@ -762,8 +783,6 @@ typedef struct _WinSetAtomTableOwner_Args { ULONG hatomtbl; ULONG pid; } WinSetA
 #define NWinCallMsgFilter             0x011CL
 #define NWinSetMsgInterest            0x011DL
 #define NWinSetClassMsgInterest       0x011EL
-#define NWinRegisterUserMsg           0x011FL
-#define NWinRegisterUserDatatype      0x0120L
 
 /* LONG WinLoadString(HAB, HMODULE, ULONG id, LONG cchMax, PSZ) */
 typedef struct _WinLoadString_Args { ULONG iHab; HMODULE hmod; ULONG id; LONG cchMax; /* out: cchMax chars, pcbPayload = cb */ } WinLoadString_Args, *PWinLoadString_Args;
@@ -830,10 +849,7 @@ typedef struct _WinCallMsgFilter_Args { ULONG iHab; HWND hwnd; ULONG msg; MPARAM
 typedef struct _WinSetMsgInterest_Args { ULONG iHab; HWND hwnd; ULONG ulClass; ULONG flInterest; } WinSetMsgInterest_Args, *PWinSetMsgInterest_Args;
 /* BOOL WinSetClassMsgInterest(HAB, PCSZ class, ULONG ulClass, ULONG flInterest) */
 typedef struct _WinSetClassMsgInterest_Args { ULONG iHab; ULONG cbClass; char szClass[1]; ULONG ulClass; ULONG flInterest; } WinSetClassMsgInterest_Args, *PWinSetClassMsgInterest_Args;
-/* BOOL WinRegisterUserMsg(HAB, ULONG id, ULONG type, LONG size, ULONG fl) */
-typedef struct _WinRegisterUserMsg_Args { ULONG iHab; ULONG ulMsgId; ULONG ulMsgType; LONG lSize; ULONG ulFlags; } WinRegisterUserMsg_Args, *PWinRegisterUserMsg_Args;
-/* BOOL WinRegisterUserDatatype(HAB, ULONG id, PCSZ) */
-typedef struct _WinRegisterUserDatatype_Args { ULONG iHab; ULONG ulMsgId; ULONG cbName; char szName[1]; } WinRegisterUserDatatype_Args, *PWinRegisterUserDatatype_Args;
+
 
 /* ========================================================================== */
 /*  Errors / Version                                                          */

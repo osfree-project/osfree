@@ -75,7 +75,7 @@ static void SrvEraseWindowRect(HDC hdc, Fs_Wnd *pWnd)
 }
 
 /*!
- * @brief Dispatch NWin* commands in the window lifecycle domain (0x0020..0x005F).
+ * @brief Dispatch NWin* commands in the window lifecycle domain (0x01C0..0x01FF).
  * @param [in]  pRecvobj   Transport connection handle.
  * @param [in]  fnCode     NWin* opcode (with NWIN_SYNC_FLAG for destroy).
  * @param [in]  data       hwndParent for CreateWindow, hwnd for DestroyWindow.

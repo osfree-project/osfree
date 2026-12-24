@@ -3,7 +3,7 @@
  * @brief Win* message-queue dispatcher (HMQ lifecycle, post, get,
  *        dispatch).
  *
- * Handles the PMMQ wire domain (fnCode 0x0010..0x001F):
+ * Handles the PMMQ wire domain (fnCode 0x0010..0x0021):
  *
  *   NWinCreateMsgQueue    sync   data=hab           -> hmq
  *   NWinDestroyMsgQueue   sync   data=hmq           -> BOOL
@@ -37,8 +37,15 @@
 #include "pmserver.hpp"
 
 /*!
+ * @brief Server-side storage for the shared PM type registry.
+ * The F_PmType* helpers live as static inline in F_pmtype.hpp; only the
+ * storage itself is allocated here, one instance for the whole server.
+ */
+FS_PMSTORE g_PmStore;
+
+/*!
  * @brief Dispatch NWin* commands in the message-queue domain
- *        (0x0010..0x001F).
+ *        (0x0010..0x0021).
  *
  * @param [in]  pRecvobj   Transport connection handle.
  * @param [in]  fnCode     NWin* opcode (with NWIN_SYNC_FLAG on sync path).
@@ -246,6 +253,48 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
                       (unsigned long)a->qmsg.hwnd,
                       (unsigned long)a->qmsg.msg);
         return (ULONG)mres;
+    }
+
+    case NWinRegisterUserMsg: {
+        PWinRegisterUserMsg_Args a = (PWinRegisterUserMsg_Args)pArgs;
+        BOOL bOk;
+        int  ctx;
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinRegisterUserMsg(msgid=0x%lx)",
+                             a ? (unsigned long)a->ulMsgId : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "FALSE (bad args)");
+            return 0;
+        }
+        bOk = F_PmTypeRegUserMsg(a->ulMsgId,
+                                 a->lDatatype1, a->lDir1,
+                                 a->lDatatype2, a->lDir2,
+                                 a->lDatatypeR);
+        F_DbgCtxExitf(ctx, "%s", bOk ? "TRUE" : "FALSE");
+        return bOk ? 1 : 0;
+    }
+    case NWinRegisterUserDatatype: {
+        PWinRegisterUserDatatype_Args a = (PWinRegisterUserDatatype_Args)pArgs;
+        PLONG types;
+        BOOL  bOk;
+        int   ctx;
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinRegisterUserDatatype(dt=%ld,count=%ld)",
+                             a ? (long)a->lDatatype : 0,
+                             a ? (long)a->lCount : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "FALSE (bad args)");
+            return 0;
+        }
+        if (a->lCount < 1 ||
+            cbArgs < sizeof(*a) + (ULONG)a->lCount * sizeof(LONG)) {
+            F_DbgCtxExitf(ctx, "FALSE (bad count/cbArgs)");
+            return 0;
+        }
+        types = (PLONG)(pArgs + sizeof(*a));
+        bOk = F_PmTypeRegUserType(a->lDatatype, 0, (ULONG)a->lCount, types);
+        F_DbgCtxExitf(ctx, "%s", bOk ? "TRUE" : "FALSE");
+        return bOk ? 1 : 0;
     }
 
     default:

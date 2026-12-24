@@ -792,10 +792,10 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
         if (rawFn >= 0x0001 && rawFn <= 0x000F)
             ulResult = DispatchWinHab(pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
-        else if (rawFn >= 0x0010 && rawFn <= 0x001F)
+        else if (rawFn >= 0x0010 && rawFn <= 0x0021)
             ulResult = DispatchWinMq (pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
-        else if (rawFn >= 0x0020 && rawFn <= 0x005F)
+        else if (rawFn >= 0x01C0 && rawFn <= 0x01FF)
             ulResult = DispatchWinWnd(pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
         else if (rawFn >= 0x0060 && rawFn <= 0x007F)
@@ -832,9 +832,9 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
 
     if (fnCode >= 0x0001 && fnCode <= 0x000F)
         ulResult = DispatchWinHab  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x0010 && fnCode <= 0x001F)
+    else if (fnCode >= 0x0010 && fnCode <= 0x0021)
         ulResult = DispatchWinMq   (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x0020 && fnCode <= 0x005F)
+    else if (fnCode >= 0x01C0 && fnCode <= 0x01FF)
         ulResult = DispatchWinWnd  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x0060 && fnCode <= 0x007F)
         ulResult = DispatchWinPs   (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
