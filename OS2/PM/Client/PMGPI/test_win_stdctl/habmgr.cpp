@@ -384,14 +384,11 @@ HPS APIENTRY WinBeginPaint(HWND hwnd, HPS hps, PRECTL prcl)
     WinBeginPaint_Args a;
     ULONG rc;
 
-    F_DbgEnterContext("hwnd=%lu", (unsigned long)hwnd);
+    F_DbgEnterContext("hwnd=%lu hps=%lu", hwnd, hps);
 
     a.hwnd = hwnd;
     a.hps  = hps;
-    a.rcl.xLeft   = 0;
-    a.rcl.yBottom = 0;
-    a.rcl.xRight  = 0;
-    a.rcl.yTop    = 0;
+    if (prcl) a.rcl = *prcl;
 
     rc = SendWinAsyncData(NWinBeginPaint, (ULONG)hwnd, &a, sizeof(a));
     if (rc == 0) {
@@ -399,13 +396,8 @@ HPS APIENTRY WinBeginPaint(HWND hwnd, HPS hps, PRECTL prcl)
         return NULLHANDLE;
     }
 
-    if (prcl) *prcl = a.rcl;
-
-    F_DbgExitContext("hps=%p (rcl={%ld,%ld,%ld,%ld})",
-                     (void*)a.hps,
-                     (long)a.rcl.xLeft, (long)a.rcl.yBottom,
-                     (long)a.rcl.xRight, (long)a.rcl.yTop);
-    return a.hps;
+    F_DbgExitContext("hps=%ul", rc);
+    return (HPS)rc;
 }
 
 /*!

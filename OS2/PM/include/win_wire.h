@@ -448,8 +448,14 @@ typedef struct _WinQueryClassInfo_Args {
 typedef struct _WinGetPS_Args { HWND hwnd; } WinGetPS_Args, *PWinGetPS_Args;
 /* BOOL WinReleasePS(HPS) */
 typedef struct _WinReleasePS_Args { HPS hps; } WinReleasePS_Args, *PWinReleasePS_Args;
-/* HPS WinBeginPaint(HWND, HPS, PRECTL) */
-typedef struct _WinBeginPaint_Args { HWND hwnd; HPS hps; /* out */ RECTL rcl; } WinBeginPaint_Args, *PWinBeginPaint_Args;
+
+/* HPS WinBeginPaint(HWND hwnd, HPS hps, PRECTL prcl) */
+typedef struct _WinBeginPaint_Args { 
+    HWND  hwnd; 
+    HPS   hps;
+    RECTL rcl;
+} WinBeginPaint_Args, *PWinBeginPaint_Args;
+
 /* BOOL WinEndPaint(HPS) */
 typedef struct _WinEndPaint_Args { HPS hps; } WinEndPaint_Args, *PWinEndPaint_Args;
 /* HPS WinGetScreenPS(HWND desktop) */

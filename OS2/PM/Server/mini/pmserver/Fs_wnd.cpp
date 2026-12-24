@@ -25,10 +25,15 @@ Fs_Wnd::Fs_Wnd()
       m_bVisible(FALSE), m_flStyle(0),
       m_iParent(0), m_iOwner(0), m_lZOrder(0), m_ulId(0),
       m_pCtlData(NULL), m_cbCtlData(0),
-      m_pPresParams(NULL), m_cbPresParams(0)
+      m_pPresParams(NULL), m_cbPresParams(0),
+      m_bUpdateSet(FALSE)
 {
     m_szTitle[0] = '\0';
     m_szClass[0] = '\0';
+    m_rclUpdate.xLeft   = 0;
+    m_rclUpdate.yBottom = 0;
+    m_rclUpdate.xRight  = 0;
+    m_rclUpdate.yTop    = 0;
 }
 
 /*!
@@ -143,6 +148,176 @@ void Fs_Wnd::ResetDC()
 }
 
 /*!
+ * @brief Server-side equivalent of WinBeginPaint.
+ * @param [in] hpsIn       Caller presentation space, or NULLHANDLE.
+ * @param [in] prclBounds  Bounding rectangle in window coordinates,
+ *                         NULL means no bounding rectangle.
+ * @return Presentation space handle, NULLHANDLE on error.
+ */
+HPS Fs_Wnd::BeginPaint(HPS hpsIn, const RECTL *prclBounds)
+{
+    PGPI_PS ps;
+    HDC     hdc;
+    RECTL   rclWin, rclClip;
+
+    if (m_hpsPaint != NULLHANDLE) return NULLHANDLE;
+
+    rclWin.xLeft   = 0;
+    rclWin.yBottom = 0;
+    rclWin.xRight  = m_cx;
+    rclWin.yTop    = m_cy;
+
+    if (m_bUpdateSet) {
+        rclClip = m_rclUpdate;
+        /* WinBeginPaint sets the update region to NULL. */
+        m_bUpdateSet = FALSE;
+    } else {
+        /* No pending update: the visible region stays empty. */
+        rclClip.xLeft   = 0;
+        rclClip.yBottom = 0;
+        rclClip.xRight  = 0;
+        rclClip.yTop    = 0;
+    }
+
+    if (prclBounds) {
+        if (prclBounds->xLeft   > rclClip.xLeft)
+            rclClip.xLeft   = prclBounds->xLeft;
+        if (prclBounds->yBottom > rclClip.yBottom)
+            rclClip.yBottom = prclBounds->yBottom;
+        if (prclBounds->xRight  < rclClip.xRight)
+            rclClip.xRight  = prclBounds->xRight;
+        if (prclBounds->yTop    < rclClip.yTop)
+            rclClip.yTop    = prclBounds->yTop;
+    }
+
+    if (rclClip.xLeft   < rclWin.xLeft)   rclClip.xLeft   = rclWin.xLeft;
+    if (rclClip.yBottom < rclWin.yBottom) rclClip.yBottom = rclWin.yBottom;
+    if (rclClip.xRight  > rclWin.xRight)  rclClip.xRight  = rclWin.xRight;
+    if (rclClip.yTop    > rclWin.yTop)    rclClip.yTop    = rclWin.yTop;
+    if (rclClip.xRight <= rclClip.xLeft || rclClip.yTop <= rclClip.yBottom) {
+        rclClip.xLeft   = 0;
+        rclClip.yBottom = 0;
+        rclClip.xRight  = 0;
+        rclClip.yTop    = 0;
+    }
+
+    if (hpsIn != NULLHANDLE) {
+        ps = GpiPsFind(hpsIn);
+        if (!ps) return NULLHANDLE;
+        m_bPaintOwned = FALSE;
+    } else {
+        /* DEVIATION FROM OS/2 PM: real PM returns a cached micro PS
+         * (GPIT_MICRO) here — no segment store, no retained mode,
+         * no SavePS/RestorePS. The minimal server has only Normal PS
+         * (GPI_PS has no ulPSType field, see spec3 §A4), so we create
+         * a fresh Normal PS and destroy it in WinEndPaint.
+         *
+         * Consequence: GpiOpenSegment / GpiSetDrawingMode(DM_RETAIN)
+         * / GpiBeginElement succeed where they should return
+         * GPI_ERROR for a micro PS. Accepted as a known deviation
+         * until micro PS support is added.
+         *
+         * No update-region tracking yet: the whole window is treated
+         * as invalid, and rcl = {0, 0, cx, cy}. */
+        ps = GpiPsCreate((HAB)m_iHab, NULL, m_hdc,
+                         PU_PELS | GPIF_LONG | GPIA_ASSOC);
+        if (!ps) return NULLHANDLE;
+        m_bPaintOwned = TRUE;
+    }
+
+    hdc = (HDC)ps->goca.hdc;
+    if (hdc == NULLHANDLE) return NULLHANDLE;
+
+    GreSetupDC(hdc, 0, (LONG)m_x, (LONG)m_y, &rclClip,
+               SETUPDC_VISRGN | SETUPDC_ORIGIN);
+
+    m_hpsPaint = (hpsIn != NULLHANDLE) ? hpsIn : (HPS)ps;
+    return m_hpsPaint;
+}
+
+/*!
+ * @brief Server-side equivalent of WinEndPaint.
+ * @param [in] hps  Presentation space returned by BeginPaint.
+ * @return TRUE on success, FALSE if hps does not match the paint.
+ */
+BOOL Fs_Wnd::EndPaint(HPS hps)
+{
+    PGPI_PS ps;
+    HDC     hdc;
+    RECTL   rclWin;
+
+    if (hps == NULLHANDLE || hps != m_hpsPaint) return FALSE;
+
+    ps = GpiPsFind(hps);
+    if (!ps) {
+        m_hpsPaint    = NULLHANDLE;
+        m_bPaintOwned = FALSE;
+        return FALSE;
+    }
+
+    hdc = (HDC)ps->goca.hdc;
+    if (hdc != NULLHANDLE) {
+        rclWin.xLeft   = 0;
+        rclWin.yBottom = 0;
+        rclWin.xRight  = m_cx;
+        rclWin.yTop    = m_cy;
+        GreSetupDC(hdc, 0, (LONG)m_x, (LONG)m_y, &rclWin,
+                   SETUPDC_VISRGN | SETUPDC_ORIGIN);
+    }
+
+    if (m_bPaintOwned)
+        /* DEVIATION FROM OS/2 PM: real PM releases the cached micro PS
+         * back to PMWIN here; the minimal server destroys the Normal PS
+         * it created in NWinBeginPaint. See the NWinBeginPaint comment. */
+        GpiPsDestroy(hps);
+
+    m_hpsPaint    = NULLHANDLE;
+    m_bPaintOwned = FALSE;
+    return TRUE;
+}
+
+/*!
+ * @brief Union a rectangle into the window update region.
+ * @param [in] prcl  Rectangle in window coordinates; NULL means the
+ *                   whole window.
+ * @return TRUE if the update region was empty before this call.
+ */
+BOOL Fs_Wnd::AddUpdateRect(const RECTL *prcl)
+{
+    RECTL rcl;
+    BOOL  bWasEmpty;
+
+    if (prcl) {
+        rcl = *prcl;
+    } else {
+        rcl.xLeft   = 0;
+        rcl.yBottom = 0;
+        rcl.xRight  = m_cx;
+        rcl.yTop    = m_cy;
+    }
+
+    if (rcl.xRight <= rcl.xLeft || rcl.yTop <= rcl.yBottom)
+        return FALSE;
+
+    bWasEmpty = m_bUpdateSet ? FALSE : TRUE;
+
+    if (m_bUpdateSet) {
+        if (rcl.xLeft   < m_rclUpdate.xLeft)
+            m_rclUpdate.xLeft   = rcl.xLeft;
+        if (rcl.yBottom < m_rclUpdate.yBottom)
+            m_rclUpdate.yBottom = rcl.yBottom;
+        if (rcl.xRight  > m_rclUpdate.xRight)
+            m_rclUpdate.xRight  = rcl.xRight;
+        if (rcl.yTop    > m_rclUpdate.yTop)
+            m_rclUpdate.yTop    = rcl.yTop;
+    } else {
+        m_rclUpdate  = rcl;
+        m_bUpdateSet = TRUE;
+    }
+    return bWasEmpty;
+}
+
+/*!
  * @brief Store the window title text.
  * @param [in] t  NUL-terminated title string.
  */
@@ -186,6 +361,17 @@ MRESULT Fs_Wnd::WndProc(Fs_WndList *pOwner, ULONG msg,
     switch (msg) {
 
    
+    /* https://www.edm2.com/index.php/WM_PAINT
+     * The default window procedure issues the WinBeginPaint and
+     * WinEndPaint functions, and then sets ulReserved to 0.
+     */
+    case WM_PAINT: {
+        HPS hps = BeginPaint(NULLHANDLE, NULL);
+        EndPaint(hps);
+        F_DbgCtxExitf(ctx, "0 (WM_PAINT, update region emptied)");
+        return 0;
+    }
+
     /* https://www.edm2.com/index.php/WM_CLOSE
      * The default window procedure posts a WM_QUIT message 
      * to the appropriate queue and sets ulReserved to 0. 
@@ -803,4 +989,51 @@ BOOL Fs_WndList::SetWindowVisible(ULONG hwnd, BOOL bVisible)
         InvalidateRect(x, y, cx, cy, hwnd);
     }
     return TRUE;
+}
+
+/*!
+ * @brief Invalidate a window rectangle and queue WM_PAINT if needed.
+ * @param [in] hwnd    Target window handle.
+ * @param [in] prcl    Rectangle in window coordinates; NULL means the
+ *                     whole window.
+ * @param [in] bErase  Accepted for API compatibility; unused yet.
+ * @return TRUE if the window was found, FALSE otherwise.
+ */
+BOOL Fs_WndList::InvalidateRect(ULONG hwnd, const RECTL *prcl, BOOL bErase)
+{
+    Fs_Wnd *pWnd;
+    BOOL    bWasEmpty;
+
+    (void)bErase;
+
+    pWnd = Find(hwnd);
+    if (!pWnd) return FALSE;
+
+    bWasEmpty = pWnd->AddUpdateRect(prcl);
+    if (bWasEmpty)
+        PostMsg(hwnd, WM_PAINT, 0, 0);
+    return TRUE;
+}
+
+/*!
+ * @brief Find the window whose BeginPaint handed out this PS.
+ * @param [in] hps  Presentation space handle.
+ * @return Window pointer, or NULL if no paint owns this PS.
+ */
+Fs_Wnd *Fs_WndList::FindByPaintPS(HPS hps)
+{
+    Fs_Wnd *pFound = NULL;
+    int     i;
+
+    if (hps == NULLHANDLE) return NULL;
+
+    Lock();
+    for (i = 0; i < F_MAX_WINDOWS; i++) {
+        if (m_apWnds[i] && m_apWnds[i]->GetPaintPS() == hps) {
+            pFound = m_apWnds[i];
+            break;
+        }
+    }
+    Unlock();
+    return pFound;
 }

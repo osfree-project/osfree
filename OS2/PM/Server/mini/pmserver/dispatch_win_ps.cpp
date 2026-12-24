@@ -83,12 +83,12 @@ ULONG Fs_Server::DispatchWinPs(void *pRecvobj, ULONG fnCode, ULONG data,
     }
 
     case NWinBeginPaint: {
-        /* Async: pArgs = WinBeginPaint_Args (hwnd in payload). */
+        /* Async: pArgs = WinBeginPaint_Args (hwnd, hpsIn, bounds). */
         PWinBeginPaint_Args a = (PWinBeginPaint_Args)pArgs;
-        Fs_Wnd   *pWnd;
-        HDC       hdc;
-        PGPI_PS   ps;
-        int       ctx;
+        Fs_Wnd *pWnd;
+        HPS     hps;
+        BOOL    bHasRcl;
+        int     ctx;
 
         ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
                              "[PMSERVER] NWinBeginPaint(recvobj=%p, "
@@ -106,72 +106,49 @@ ULONG Fs_Server::DispatchWinPs(void *pRecvobj, ULONG fnCode, ULONG data,
             return 0;
         }
 
-        hdc = pWnd->EnsureDC();
-        if (hdc == NULLHANDLE) {
-            F_DbgCtxExitf(ctx, "NULLHANDLE (no DC)");
+        /* An all-zero rcl means the caller passed prcl == NULL. */
+        bHasRcl = (a->rcl.xLeft  != 0 || a->rcl.yBottom != 0 ||
+                   a->rcl.xRight != 0 || a->rcl.yTop    != 0);
+        hps = pWnd->BeginPaint(a->hps, bHasRcl ? &a->rcl : NULL);
+        if (hps == NULLHANDLE) {
+            F_DbgCtxExitf(ctx, "NULLHANDLE (BeginPaint failed)");
             return 0;
         }
 
-        /* DEVIATION FROM OS/2 PM: real PM returns a cached micro PS
-         * (GPIT_MICRO) here — no segment store, no retained mode,
-         * no SavePS/RestorePS. The minimal server has only Normal PS
-         * (GPI_PS has no ulPSType field, see spec3 §A4), so we create
-         * a fresh Normal PS and destroy it in WinEndPaint.
-         *
-         * Consequence: GpiOpenSegment / GpiSetDrawingMode(DM_RETAIN)
-         * / GpiBeginElement succeed where they should return
-         * GPI_ERROR for a micro PS. Accepted as a known deviation
-         * until micro PS support is added.
-         *
-         * No update-region tracking yet: the whole window is treated
-         * as invalid, and rcl = {0, 0, cx, cy}. */
-        ps = GpiPsCreate((HAB)pThread->GetIHab(), NULL, hdc, PU_PELS | GPIF_LONG | GPIA_ASSOC);
-        if (!ps) {
-            F_DbgCtxExitf(ctx, "NULLHANDLE (GpiPsCreate failed)");
-            return 0;
-        }
-
-        a->hps          = (HPS)ps;
-        a->rcl.xLeft    = 0;
-        a->rcl.yBottom  = 0;
-        a->rcl.xRight   = pWnd->GetCx();
-        a->rcl.yTop     = pWnd->GetCy();
-
+        a->hps = hps;
         if (pcbPayload) *pcbPayload = sizeof(*a);
-        F_DbgCtxExitf(ctx, "hps=%p (hwnd=%lu, rcl={0,0,%ld,%ld})",
-                      (void*)ps, (unsigned long)a->hwnd,
-                      (long)a->rcl.xRight, (long)a->rcl.yTop);
-        return (ULONG)ps;
+        F_DbgCtxExitf(ctx, "hps=%p (hwnd=%lu, callerPs=%d)",
+                      (void*)hps, (unsigned long)a->hwnd,
+                      (int)(a->hps != NULLHANDLE));
+        return (ULONG)hps;
     }
 
     case NWinEndPaint: {
         /* Async: pArgs = WinEndPaint_Args (hps in payload). */
         PWinEndPaint_Args a = (PWinEndPaint_Args)pArgs;
-        PGPI_PS ps;
+        Fs_Wnd *pWnd;
+        BOOL    ok;
         int     ctx;
 
         ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
-                             "[PMSERVER] NWinEndPaint(recvobj=%p, cbArgs=%u)",
-                             pRecvobj, (unsigned)cbArgs);
+                             "[PMSERVER] NWinEndPaint(recvobj=%p, "
+                             "cbArgs=%u)", pRecvobj, (unsigned)cbArgs);
 
         if (!a || cbArgs < sizeof(*a)) {
             F_DbgCtxExitf(ctx, "0 (bad args)");
             return 0;
         }
 
-        ps = GpiPsFind((HPS)a->hps);
-        if (!ps) {
-            F_DbgCtxExitf(ctx, "0 (hps=%p not found)", (void*)a->hps);
+        pWnd = m_wnds.FindByPaintPS(a->hps);
+        if (!pWnd) {
+            F_DbgCtxExitf(ctx, "0 (hps=%p is not a paint PS)",
+                          (void*)a->hps);
             return 0;
         }
 
-        /* DEVIATION FROM OS/2 PM: real PM releases the cached micro PS
-         * back to PMWIN here; the minimal server destroys the Normal PS
-         * it created in NWinBeginPaint. See the NWinBeginPaint comment. */
-        GpiPsDestroy((HPS)a->hps);
-
-        F_DbgCtxExitf(ctx, "1 (hps=%p)", (void*)a->hps);
-        return 1;
+        ok = pWnd->EndPaint(a->hps);
+        F_DbgCtxExitf(ctx, "%d (hps=%p)", (int)ok, (void*)a->hps);
+        return ok ? 1 : 0;
     }
 
     default:

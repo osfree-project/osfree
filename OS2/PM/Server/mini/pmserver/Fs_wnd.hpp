@@ -37,6 +37,8 @@ public:
     ULONG GetHwnd() const { return m_iHwnd; }
     ULONG GetHab()  const { return m_iHab;  }
     HDC   GetDC()   const { return m_hdc;   }
+    /*! @brief PS currently handed out by BeginPaint, NULLHANDLE outside paint. */
+    HPS GetPaintPS() const { return m_hpsPaint; }
 
     void  SetDC(HDC hdc)  { m_hdc = hdc; }
     void  ClearDC()       { m_hdc = NULL; }
@@ -46,6 +48,45 @@ public:
 
     /*! @brief Re-apply DC origin and clip from the current rectangle. */
     void ResetDC();
+
+    /*!
+     * @brief Server-side equivalent of WinBeginPaint.
+     *
+     * Clips the presentation space to the intersection of the update
+     * region, the window rectangle and the optional bounding rectangle,
+     * empties the update region and returns the presentation space.
+     * When hpsIn is NULLHANDLE a new PS associated with the window DC
+     * is created and owned by the paint; otherwise the caller's PS is
+     * reused and returned unchanged.
+     *
+     * @param [in] hpsIn       Caller presentation space, or NULLHANDLE.
+     * @param [in] prclBounds  Bounding rectangle in window coordinates,
+     *                         NULL means no bounding rectangle.
+     * @return Presentation space handle, NULLHANDLE on error.
+     */
+    HPS BeginPaint(HPS hpsIn, const RECTL *prclBounds);
+
+    /*!
+     * @brief Server-side equivalent of WinEndPaint.
+     *
+     * Restores the associated DC visible region to the full window
+     * rectangle. Destroys the presentation space only when BeginPaint
+     * created it itself; a caller-supplied PS is left alive.
+     *
+     * @param [in] hps  Presentation space returned by BeginPaint.
+     * @return TRUE on success, FALSE if hps does not match the paint.
+     */
+    BOOL EndPaint(HPS hps);
+
+    /*!
+     * @brief Union a rectangle into the window update region.
+     *
+     * @param [in] prcl  Rectangle in window coordinates; NULL means the
+     *                   whole window.
+     * @return TRUE if the update region was empty before this call, i.e.
+     *         the caller must queue WM_PAINT.
+     */
+    BOOL AddUpdateRect(const RECTL *prcl);
 
     LONG  GetX() const { return m_x; }
     LONG  GetY() const { return m_y; }
@@ -102,6 +143,12 @@ protected:
     ULONG m_iHwnd;
     ULONG m_iHab;
     HDC   m_hdc;
+
+    RECTL m_rclUpdate;     /*!< Bounding box of the pending update region. */
+    BOOL  m_bUpdateSet;    /*!< TRUE while an update area is pending.      */
+    HPS   m_hpsPaint;      /*!< PS handed out by BeginPaint; NULLHANDLE
+                                outside a paint.                           */
+    BOOL  m_bPaintOwned;   /*!< TRUE when BeginPaint created m_hpsPaint.   */
 
     LONG  m_x, m_y, m_cx, m_cy;
     BOOL  m_bVisible;
@@ -187,6 +234,22 @@ public:
     BOOL PostQuit(ULONG iHwnd);
 
     /*!
+     * @brief Invalidate a window rectangle and queue WM_PAINT if needed.
+     *
+     * Server-side equivalent of WinInvalidateRect: the rectangle is
+     * unioned into the window update region; WM_PAINT is posted only
+     * when the region transitions from empty to non-empty.
+     *
+     * @param [in] hwnd    Target window handle.
+     * @param [in] prcl    Rectangle in window coordinates; NULL means the
+     *                     whole window.
+     * @param [in] bErase  Accepted for API compatibility; WM_ERASEBACKGROUND
+     *                     is not generated yet.
+     * @return TRUE if the window was found, FALSE otherwise.
+     */
+    BOOL InvalidateRect(ULONG hwnd, const RECTL *prcl, BOOL bErase);
+
+    /*!
      * @brief Post WM_PAINT to all visible windows whose rectangles
      *        intersect the given region, in Z-order (bottom to top).
      *
@@ -217,6 +280,12 @@ public:
     BOOL SetWindowVisible(ULONG hwnd, BOOL bVisible);
 
 
+    /*!
+     * @brief Find the window whose BeginPaint handed out this PS.
+     * @param [in] hps  Presentation space handle.
+     * @return Window pointer, or NULL if no paint owns this PS.
+     */
+    Fs_Wnd *FindByPaintPS(HPS hps);
 
 private:
     void Lock();
