@@ -90,6 +90,14 @@ typedef struct _WinQueryVersion_Args {
 #define NWinRegisterUserMsg           0x0020L
 #define NWinRegisterUserDatatype      0x0021L
 
+/* MRESULT WinSendMsg(HWND, ULONG msg, MPARAM mp1, MPARAM mp2) */
+typedef struct _WinSendMsg_Args {
+    HWND   hwnd;
+    ULONG  msg;
+    MPARAM mp1;
+    MPARAM mp2;
+} WinSendMsg_Args, *PWinSendMsg_Args;
+
 /* BOOL WinRegisterUserMsg(HAB, ULONG msgid, LONG dt1, LONG dir1,
                            LONG dt2, LONG dir2, LONG dtr) */
 typedef struct _WinRegisterUserMsg_Args {
@@ -129,8 +137,6 @@ typedef struct _WinDispatchMsg_Args {
 typedef struct _WinPostMsg_Args { HWND hwnd; ULONG msg; MPARAM mp1; MPARAM mp2; } WinPostMsg_Args, *PWinPostMsg_Args;
 /* BOOL WinPostQueueMsg(HMQ, ULONG msg, MPARAM mp1, MPARAM mp2) */
 typedef struct _WinPostQueueMsg_Args { ULONG hmq; ULONG msg; MPARAM mp1; MPARAM mp2; } WinPostQueueMsg_Args, *PWinPostQueueMsg_Args;
-/* MRESULT WinSendMsg(HWND, ULONG msg, MPARAM mp1, MPARAM mp2) */
-typedef struct _WinSendMsg_Args { HWND hwnd; ULONG msg; MPARAM mp1; MPARAM mp2; } WinSendMsg_Args, *PWinSendMsg_Args;
 /* MRESULT WinSendDlgItemMsg(HWND dlg, ULONG id, ULONG msg, MPARAM mp1, MPARAM mp2) */
 typedef struct _WinSendDlgItemMsg_Args { HWND hwndDlg; ULONG idItem; ULONG msg; MPARAM mp1; MPARAM mp2; } WinSendDlgItemMsg_Args, *PWinSendDlgItemMsg_Args;
 /* BOOL WinBroadcastMsg(HWND, ULONG msg, MPARAM mp1, MPARAM mp2, ULONG fl) */

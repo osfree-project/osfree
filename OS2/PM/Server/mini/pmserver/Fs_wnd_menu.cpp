@@ -1,0 +1,885 @@
+/*!
+ * @file Fs_wnd_menu.cpp
+ * @brief WC_MENU window procedure implementation.
+ */
+#include "pmserver.hpp"
+#include "Fs_wnd_menu.hpp"
+#include "Fs_gpi.hpp"
+
+#include <string.h>
+
+/*! @brief Default horizontal padding per action-bar item in pels. */
+#define F_MENU_HBAR_PAD_X   12L
+/*! @brief Estimated character cell width in pels (placeholder font metric). */
+#define F_MENU_CHAR_W       8L
+/*! @brief Default vertical item height in pels. */
+#define F_MENU_ITEM_H       20L
+/*! @brief Vertical separator height in pels. */
+#define F_MENU_SEP_H        6L
+/*! @brief Horizontal separator width in pels. */
+#define F_MENU_SEP_W        6L
+
+/*!
+ * @brief Construct a WC_MENU window.
+ */
+Fs_WndMenu::Fs_WndMenu()
+    : m_cItems(0),
+      m_iSelected(-1),
+      m_bMenuMode(FALSE),
+      m_bCaptured(FALSE)
+{
+    memset(m_aItems, 0, sizeof(m_aItems));
+}
+
+/*!
+ * @brief Destroy a WC_MENU window.
+ */
+Fs_WndMenu::~Fs_WndMenu()
+{
+}
+
+/*!
+ * @brief Return TRUE if this menu acts as a horizontal action bar.
+ */
+BOOL Fs_WndMenu::IsActionBar() const
+{
+    if (m_flStyle & MS_ACTIONBAR) return TRUE;
+    if (m_ulId == FID_MENU)       return TRUE;
+    return FALSE;
+}
+
+/*!
+ * @brief Find item index by command ID (optionally recursing into submenus).
+ */
+SHORT Fs_WndMenu::FindIndexById(USHORT id, BOOL bIncludeSubmenus,
+                                Fs_WndList *pOwner,
+                                Fs_WndMenu **ppTargetMenu) const
+{
+    SHORT i;
+    for (i = 0; i < m_cItems; i++) {
+        if (m_aItems[i].id == id) {
+            if (ppTargetMenu) *ppTargetMenu = (Fs_WndMenu *)this;
+            return i;
+        }
+    }
+    if (bIncludeSubmenus && pOwner) {
+        for (i = 0; i < m_cItems; i++) {
+            if ((m_aItems[i].afStyle & MIS_SUBMENU) &&
+                m_aItems[i].hwndSubMenu != NULLHANDLE) {
+                Fs_Wnd *pSub = pOwner->Find((ULONG)m_aItems[i].hwndSubMenu);
+                if (pSub && strcmp(pSub->GetClass(), "WC_MENU") == 0) {
+                    Fs_WndMenu *pSubMenu = (Fs_WndMenu *)pSub;
+                    SHORT subIdx = pSubMenu->FindIndexById(id, TRUE, pOwner, ppTargetMenu);
+                    if (subIdx >= 0) return subIdx;
+                }
+            }
+        }
+    }
+    if (ppTargetMenu) *ppTargetMenu = NULL;
+    return -1;
+}
+
+/*!
+ * @brief Recompute item bounding rectangles for current window geometry.
+ */
+void Fs_WndMenu::RecalcLayout()
+{
+    SHORT i;
+    if (m_cItems <= 0) return;
+
+    if (IsActionBar()) {
+        LONG curX = 2L;
+        for (i = 0; i < m_cItems; i++) {
+            LONG itemW;
+            if (m_aItems[i].afStyle & MIS_SEPARATOR) {
+                itemW = F_MENU_SEP_W;
+            } else {
+                LONG textLen = (LONG)strlen(m_aItems[i].szText);
+                itemW = textLen * F_MENU_CHAR_W + F_MENU_HBAR_PAD_X;
+                if (itemW < 24L) itemW = 24L;
+            }
+            m_aItems[i].iPosition       = i;
+            m_aItems[i].rclItem.xLeft   = curX;
+            m_aItems[i].rclItem.yBottom = 1L;
+            m_aItems[i].rclItem.xRight  = curX + itemW;
+            m_aItems[i].rclItem.yTop    = (m_cy > 2L) ? (m_cy - 1L) : F_MENU_ITEM_H;
+            curX += itemW;
+        }
+    } else {
+        /* Vertical popup / submenu: OS/2 PM origin (0,0) is bottom-left */
+        LONG curY = (m_cy > 2L) ? (m_cy - 2L) : (m_cItems * F_MENU_ITEM_H);
+        for (i = 0; i < m_cItems; i++) {
+            LONG itemH = (m_aItems[i].afStyle & MIS_SEPARATOR)
+                         ? F_MENU_SEP_H : F_MENU_ITEM_H;
+            m_aItems[i].iPosition       = i;
+            m_aItems[i].rclItem.xLeft   = 2L;
+            m_aItems[i].rclItem.xRight  = (m_cx > 4L) ? (m_cx - 2L) : 120L;
+            m_aItems[i].rclItem.yTop    = curY;
+            m_aItems[i].rclItem.yBottom = curY - itemH;
+            curY -= itemH;
+        }
+    }
+}
+
+/*!
+ * @brief Return item index containing window-relative point (x, y), or -1.
+ */
+SHORT Fs_WndMenu::HitTestItem(SHORT x, SHORT y) const
+{
+    SHORT i;
+    for (i = 0; i < m_cItems; i++) {
+        const RECTL &r = m_aItems[i].rclItem;
+        if (x >= r.xLeft && x < r.xRight &&
+            y >= r.yBottom && y < r.yTop) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/*!
+ * @brief Post WM_MENUSELECT to owner/parent when selection changes.
+ */
+void Fs_WndMenu::NotifyOwnerSelect(Fs_WndList *pOwner, SHORT idx)
+{
+    ULONG  hwndNotify = m_iOwner ? m_iOwner : m_iParent;
+    USHORT usId       = 0xFFFF;
+    BOOL   bPostCmd   = FALSE;
+
+    if (!pOwner || hwndNotify == 0) return;
+
+    if (idx >= 0 && idx < m_cItems) {
+        usId = m_aItems[idx].id;
+        bPostCmd = ((m_aItems[idx].afStyle & MIS_SUBMENU) == 0 &&
+                    (m_aItems[idx].afStyle & MIS_SEPARATOR) == 0 &&
+                    (m_aItems[idx].afAttribute & MIA_DISABLED) == 0)
+                   ? TRUE : FALSE;
+    }
+
+    pOwner->PostMsg(hwndNotify, WM_MENUSELECT,
+                    MPFROM2SHORT(usId, bPostCmd ? TRUE : FALSE),
+                    MPFROMLONG(m_iHwnd));
+}
+
+/*!
+ * @brief Update m_iSelected, schedule repaint, and optionally notify owner.
+ */
+void Fs_WndMenu::SelectIndex(Fs_WndList *pOwner, SHORT newIdx, BOOL bNotify)
+{
+    if (newIdx < -1 || newIdx >= m_cItems)
+        newIdx = -1;
+
+    if (newIdx >= 0 && (m_aItems[newIdx].afStyle & MIS_SEPARATOR))
+        newIdx = -1;
+
+    if (m_iSelected != newIdx) {
+        m_iSelected = newIdx;
+        if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+        if (bNotify) NotifyOwnerSelect(pOwner, newIdx);
+    }
+}
+
+/*!
+ * @brief Find next non-separator, non-disabled item in direction step (+1/-1).
+ */
+SHORT Fs_WndMenu::NextSelectableIndex(SHORT startIdx, SHORT step) const
+{
+    SHORT n, idx;
+    if (m_cItems <= 0) return -1;
+
+    idx = startIdx;
+    for (n = 0; n < m_cItems; n++) {
+        idx = (SHORT)(idx + step);
+        if (idx < 0)          idx = (SHORT)(m_cItems - 1);
+        if (idx >= m_cItems)  idx = 0;
+
+        if (!(m_aItems[idx].afStyle & MIS_SEPARATOR) &&
+            !(m_aItems[idx].afAttribute & MIA_DISABLED)) {
+            return idx;
+        }
+    }
+    return -1;
+}
+
+/*!
+ * @brief Enter interactive menu mode and notify owner with WM_INITMENU.
+ */
+void Fs_WndMenu::EnterMenuMode(Fs_WndList *pOwner, BOOL bSelectFirst)
+{
+    ULONG hwndNotify = m_iOwner ? m_iOwner : m_iParent;
+
+    if (!m_bMenuMode) {
+        m_bMenuMode = TRUE;
+        if (pOwner && hwndNotify != 0) {
+            pOwner->PostMsg(hwndNotify, WM_INITMENU,
+                            MPFROMSHORT((USHORT)m_ulId),
+                            MPFROMLONG(m_iHwnd));
+        }
+    }
+    if (bSelectFirst && m_iSelected < 0) {
+        SHORT first = NextSelectableIndex(-1, 1);
+        SelectIndex(pOwner, first, TRUE);
+    }
+}
+
+/*!
+ * @brief Exit interactive menu mode, clear selection, and notify WM_MENUEND.
+ */
+void Fs_WndMenu::ExitMenuMode(Fs_WndList *pOwner, BOOL bDismiss)
+{
+    ULONG hwndNotify = m_iOwner ? m_iOwner : m_iParent;
+
+    m_bCaptured = FALSE;
+    if (m_iSelected != -1) {
+        m_iSelected = -1;
+        if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+    }
+    if (m_bMenuMode) {
+        m_bMenuMode = FALSE;
+        if (pOwner && hwndNotify != 0) {
+            pOwner->PostMsg(hwndNotify, WM_MENUEND,
+                            MPFROMSHORT((USHORT)m_ulId),
+                            MPFROMLONG(m_iHwnd));
+        }
+    }
+    if (bDismiss && !IsActionBar() && !(m_flStyle & MS_ACTIONBAR)) {
+        SetVisible(FALSE);
+    }
+}
+
+/*!
+ * @brief Execute or open submenu for item at idx.
+ */
+void Fs_WndMenu::ActivateItem(Fs_WndList *pOwner, SHORT idx,
+                              USHORT usCmdSrc, BOOL bPointer)
+{
+    ULONG hwndNotify = m_iOwner ? m_iOwner : m_iParent;
+    Fs_MenuEntry *pItem;
+
+    if (idx < 0 || idx >= m_cItems) return;
+    pItem = &m_aItems[idx];
+
+    if ((pItem->afStyle & MIS_SEPARATOR) ||
+        (pItem->afAttribute & MIA_DISABLED)) {
+        return;
+    }
+
+    if ((pItem->afStyle & MIS_SUBMENU) && pItem->hwndSubMenu != NULLHANDLE) {
+        Fs_Wnd *pSub = pOwner ? pOwner->Find((ULONG)pItem->hwndSubMenu) : NULL;
+        if (pSub) {
+            pSub->SetVisible(TRUE);
+            if (pOwner) {
+                pOwner->PostMsg(hwndNotify, WM_INITMENU,
+                                MPFROMSHORT(pItem->id),
+                                MPFROMLONG(pItem->hwndSubMenu));
+                pOwner->PostMsg((ULONG)pItem->hwndSubMenu, WM_PAINT, 0, 0);
+            }
+        }
+        return;
+    }
+
+    /* Leaf item chosen: close menu mode unless MIA_NODISMISS is set */
+    if (!(pItem->afAttribute & MIA_NODISMISS))
+        ExitMenuMode(pOwner, TRUE);
+
+    if (!pOwner || hwndNotify == 0) return;
+
+    if (pItem->afStyle & MIS_SYSCOMMAND) {
+        pOwner->PostMsg(hwndNotify, WM_SYSCOMMAND,
+                        MPFROMSHORT(pItem->id),
+                        MPFROM2SHORT(usCmdSrc, bPointer));
+    } else if (pItem->afStyle & MIS_HELP) {
+        pOwner->PostMsg(hwndNotify, WM_HELP,
+                        MPFROMSHORT(pItem->id),
+                        MPFROM2SHORT(usCmdSrc, bPointer));
+    } else {
+        pOwner->PostMsg(hwndNotify, WM_COMMAND,
+                        MPFROMSHORT(pItem->id),
+                        MPFROM2SHORT(usCmdSrc, bPointer));
+    }
+}
+
+/*!
+ * @brief Insert a menu item at iPos (or MIT_END / MIT_MEMERROR).
+ */
+SHORT Fs_WndMenu::InsertEntry(SHORT iPos, USHORT afStyle, USHORT afAttr,
+                              USHORT id, HWND hwndSubMenu, ULONG hItem,
+                              const char *pszText)
+{
+    SHORT insertAt, i;
+
+    if (m_cItems >= F_MENU_MAX_ITEMS)
+        return MIT_MEMERROR;
+
+    if (iPos == MIT_FIRST) {
+        insertAt = 0;
+    } else if (iPos == MIT_END || iPos < 0 || iPos > m_cItems) {
+        insertAt = m_cItems;
+    } else {
+        insertAt = iPos;
+    }
+
+    for (i = m_cItems; i > insertAt; i--) {
+        m_aItems[i] = m_aItems[i - 1];
+        m_aItems[i].iPosition = i;
+    }
+
+    memset(&m_aItems[insertAt], 0, sizeof(Fs_MenuEntry));
+    m_aItems[insertAt].iPosition   = insertAt;
+    m_aItems[insertAt].afStyle     = afStyle;
+    m_aItems[insertAt].afAttribute = afAttr;
+    m_aItems[insertAt].id          = id;
+    m_aItems[insertAt].hwndSubMenu = hwndSubMenu;
+    m_aItems[insertAt].hItem       = hItem;
+    if ((afStyle & MIS_TEXT) && pszText) {
+        strncpy(m_aItems[insertAt].szText, pszText, F_MENU_MAX_TEXT - 1);
+        m_aItems[insertAt].szText[F_MENU_MAX_TEXT - 1] = '\0';
+    }
+    m_cItems++;
+    if (m_iSelected >= insertAt)
+    m_iSelected++;
+    RecalcLayout();
+    return insertAt;
+}
+
+/*!
+• @brief Remove item at idx, optionally destroying its attached submenu.
+*/
+BOOL Fs_WndMenu::DeleteEntryAt(SHORT idx, BOOL bDestroySubmenu, Fs_WndList *pOwner)
+{
+    SHORT i;
+    if (idx < 0 || idx >= m_cItems) return FALSE;if (bDestroySubmenu &&
+        (m_aItems[idx].afStyle & MIS_SUBMENU) &&
+        m_aItems[idx].hwndSubMenu != NULLHANDLE && pOwner) {
+        pOwner->DestroyTree((ULONG)m_aItems[idx].hwndSubMenu);
+    }
+    for (i = idx; i < m_cItems - 1; i++) {
+        m_aItems[i] = m_aItems[i + 1];
+        m_aItems[i].iPosition = i;
+    }
+    memset(&m_aItems[m_cItems - 1], 0, sizeof(Fs_MenuEntry));
+    m_cItems--;
+    if (m_iSelected == idx)      m_iSelected = -1;
+    else if (m_iSelected > idx)  m_iSelected--;
+    RecalcLayout();
+    return TRUE;
+}
+
+/*!
+• @brief Menu (WC_MENU) window procedure.
+• @param [in] pOwner  Owning registry.
+• @param [in] msg     Message id.
+• @param [in] mp1     First message parameter.
+• @param [in] mp2     Second message parameter.
+• @return Message result (MRESULT).
+*/
+MRESULT Fs_WndMenu::WndProc(Fs_WndList *pOwner, ULONG msg,
+MPARAM mp1, MPARAM mp2)
+{
+    int ctx;
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
+        "[WND] MenuWndProc(hwnd=%lu, msg=0x%lx)",
+        (unsigned long)m_iHwnd, (unsigned long)msg);
+    switch (msg) {
+        case WM_PAINT: {
+            HDC   hdc;
+            LONG  cx, cy;
+            SHORT i;
+            hdc = EnsureDC();
+            if (hdc == NULLHANDLE) {
+                F_DbgCtxExitf(ctx, "0 (no DC)");
+                return 0;
+            }
+            cx = m_cx;
+            cy = m_cy;
+            RecalcLayout();
+            /* Menu background */
+            SrvFillWindow(hdc, cx, cy, SYSCLR_MENU);
+            if (IsActionBar()) {
+                /* Bottom border line separating action bar from client area /
+                if (cx > 0 && cy > 0) {
+                    SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
+                    SrvDrawLine(hdc, 0, 0, cx - 1, 0);
+                }
+            } else {
+                /* 3D popup frame border */
+                if (cx > 2 && cy > 2) {
+                    SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
+                    SrvDrawLine(hdc, 0, 0, cx - 1, 0);
+                    SrvDrawLine(hdc, 0, cy - 1, cx - 1, cy - 1);
+                    SrvDrawLine(hdc, 0, 0, 0, cy - 1);
+                    SrvDrawLine(hdc, cx - 1, 0, cx - 1, cy - 1);
+                    SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+                    SrvDrawLine(hdc, 1, 1, 1, cy - 2);
+                    SrvDrawLine(hdc, 1, cy - 2, cx - 2, cy - 2);
+                    SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                    SrvDrawLine(hdc, 1, 1, cx - 2, 1);
+                    SrvDrawLine(hdc, cx - 2, 1, cx - 2, cy - 2);
+                }
+            }
+            /* Draw each item */
+            for (i = 0; i < m_cItems; i++) {
+                const RECTL &r = m_aItems[i].rclItem;
+                BOOL bSel = (i == m_iSelected);
+                BOOL bDis = ((m_aItems[i].afAttribute & MIA_DISABLED) != 0);
+                BOOL bChk = ((m_aItems[i].afAttribute & MIA_CHECKED) != 0);
+                if (m_aItems[i].afStyle & MIS_SEPARATOR) {
+                    if (IsActionBar()) {
+                        LONG mx = (r.xLeft + r.xRight) / 2;
+                        SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                        SrvDrawLine(hdc, mx, r.yBottom + 2, mx, r.yTop - 2);
+                    } else {
+                        LONG my = (r.yBottom + r.yTop) / 2;
+                        SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                        SrvDrawLine(hdc, r.xLeft + 2, my + 1, r.xRight - 3, my + 1);
+                        SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+                        SrvDrawLine(hdc, r.xLeft + 2, my, r.xRight - 3, my);
+                    }
+                    continue;
+                }
+                if (bSel && !bDis && r.xRight > r.xLeft && r.yTop > r.yBottom) {
+                    POINTL    p0;
+                    BOXPARAMS bp;
+                    SrvSetColor(hdc, SYSCLR_HILITEBACKGROUND);
+                    p0.x = r.xLeft; p0.y = r.yBottom;
+                    GreSetCurrentPosition(hdc, &p0);
+                    bp.ptl.x = r.xRight;
+                    bp.ptl.y = r.yTop;
+                    bp.sizl.cx = 0;
+                    bp.sizl.cy = 0;
+                    GreBoxInterior(hdc, &bp);
+                }
+                /* Checkmark glyph on left margin of vertical menu items */
+                if (bChk && !IsActionBar() && (r.yTop - r.yBottom) >= 10) {
+                    LONG cx0 = r.xLeft + 4;
+                    LONG cy0 = (r.yBottom + r.yTop) / 2;
+                    SrvSetColor(hdc, bDis ? SYSCLR_MENUDISABLEDTEXT
+                        : (bSel ? SYSCLR_HILITEFOREGROUND
+                        : SYSCLR_MENUTEXT));
+                    SrvDrawLine(hdc, cx0, cy0, cx0 + 2, cy0 - 2);
+                    SrvDrawLine(hdc, cx0 + 2, cy0 - 2, cx0 + 6, cy0 + 3);
+                }
+                /* Submenu arrow indicator on right edge of vertical menu items */
+                if ((m_aItems[i].afStyle & MIS_SUBMENU) && !IsActionBar() &&
+                    (r.xRight - r.xLeft) > 16) {
+                    LONG ax = r.xRight - 8;
+                    LONG ay = (r.yBottom + r.yTop) / 2;
+                    SrvSetColor(hdc, bDis ? SYSCLR_MENUDISABLEDTEXT
+                        : (bSel ? SYSCLR_HILITEFOREGROUND
+                        : SYSCLR_MENUTEXT));
+                    SrvDrawLine(hdc, ax, ay - 3, ax + 3, ay);
+                    SrvDrawLine(hdc, ax + 3, ay, ax, ay + 3);
+                    SrvDrawLine(hdc, ax, ay - 3, ax, ay + 3);
+                }
+            }
+            F_DbgCtxExitf(ctx, "0 (painted menu %ldx%ld, items=%d, sel=%d)",
+                (long)cx, (long)cy, (int)m_cItems, (int)m_iSelected);
+            return 0;
+        }
+
+        case WM_SIZE:
+            RecalcLayout();
+            F_DbgCtxExitf(ctx, "0 (WM_SIZE %ldx%ld)", (long)m_cx, (long)m_cy);
+            return 0;
+
+        case MM_INSERTITEM:
+        {
+            PMENUITEM pmi   = (PMENUITEM)(mp1);
+            PSZ       psz   = (PSZ)(mp2);
+            SHORT     res;
+            if (!pmi) {
+                F_DbgCtxExitf(ctx, "MIT_ERROR (null MENUITEM)");
+                return MRFROMSHORT(MIT_ERROR);
+            }
+
+        res = InsertEntry(pmi->iPosition, pmi->afStyle, pmi->afAttribute,
+            pmi->id, pmi->hwndSubMenu, pmi->hItem,
+            (const char *)psz);
+        if (res >= 0 && pOwner)
+            pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+
+        F_DbgCtxExitf(ctx, "%d (MM_INSERTITEM id=%u)", (int)res, (unsigned)pmi->id);
+        return MRFROMSHORT(res);
+    }
+
+    case MM_DELETEITEM:
+    case MM_REMOVEITEM: {
+        USHORT      id         = SHORT1FROMMP(mp1);
+        BOOL        bInclude   = (SHORT2FROMMP(mp1) != 0);
+        Fs_WndMenu *pTarget    = NULL;
+        SHORT       idx        = FindIndexById(id, bInclude, pOwner, &pTarget);
+        BOOL        bDestroy   = (msg == MM_DELETEITEM);
+
+        if (idx >= 0 && pTarget) {
+            pTarget->DeleteEntryAt(idx, bDestroy, pOwner);
+            if (pOwner) pOwner->PostMsg(pTarget->GetHwnd(), WM_PAINT, 0, 0);
+            F_DbgCtxExitf(ctx, "%d (%s id=%u)", (int)pTarget->m_cItems,
+                          bDestroy ? "MM_DELETEITEM" : "MM_REMOVEITEM", (unsigned)id);
+            return MRFROMSHORT(pTarget->m_cItems);
+        }
+
+        F_DbgCtxExitf(ctx, "MIT_ERROR (%s not found id=%u)",
+                      bDestroy ? "MM_DELETEITEM" : "MM_REMOVEITEM", (unsigned)id);
+        return MRFROMSHORT(MIT_ERROR);
+    }
+
+    case MM_QUERYITEMCOUNT:
+F_DbgCtxExitf(ctx, "%d (MM_QUERYITEMCOUNT)", (int)m_cItems);
+return MRFROMSHORT(m_cItems);case MM_ITEMIDFROMPOSITION: {
+SHORT pos = SHORT1FROMMP(mp1);
+if (pos >= 0 && pos < m_cItems) {
+F_DbgCtxExitf(ctx, "0x%x (MM_ITEMIDFROMPOSITION pos=%d)",
+(unsigned)m_aItems[pos].id, (int)pos);
+return MRFROMSHORT(m_aItems[pos].id);
+}
+F_DbgCtxExitf(ctx, "MIT_ERROR (MM_ITEMIDFROMPOSITION pos=%d)", (int)pos);
+return MRFROMSHORT(MIT_ERROR);
+}case MM_ITEMPOSITIONFROMID: {
+USHORT      id       = SHORT1FROMMP(mp1);
+BOOL        bInclude = (SHORT2FROMMP(mp1) != 0);
+Fs_WndMenu *pTarget  = NULL;
+SHORT       idx      = FindIndexById(id, bInclude, pOwner, &pTarget);if (idx >= 0) {
+F_DbgCtxExitf(ctx, "%d (MM_ITEMPOSITIONFROMID id=%u)", (int)idx, (unsigned)id);
+return MRFROMSHORT(idx);
+}
+F_DbgCtxExitf(ctx, "MIT_NONE (MM_ITEMPOSITIONFROMID id=%u)", (unsigned)id);
+return MRFROMSHORT(MIT_NONE);
+}case MM_QUERYITEM: {
+USHORT      id       = SHORT1FROMMP(mp1);
+BOOL        bInclude = (SHORT2FROMMP(mp1) != 0);
+PMENUITEM   pmi      = (PMENUITEM)(mp2);
+Fs_WndMenu *pTarget  = NULL;
+SHORT       idx      = FindIndexById(id, bInclude, pOwner, &pTarget);if (idx >= 0 && pTarget && pmi) {
+const Fs_MenuEntry &e = pTarget->m_aItems[idx];
+pmi->iPosition   = e.iPosition;
+pmi->afStyle     = e.afStyle;
+pmi->afAttribute = e.afAttribute;
+pmi->id          = e.id;
+pmi->hwndSubMenu = e.hwndSubMenu;
+pmi->hItem       = e.hItem;
+F_DbgCtxExitf(ctx, "TRUE (MM_QUERYITEM id=%u)", (unsigned)id);
+return MRFROMLONG(TRUE);
+}
+F_DbgCtxExitf(ctx, "FALSE (MM_QUERYITEM id=%u)", (unsigned)id);
+return MRFROMLONG(FALSE);
+}case MM_SETITEM: {
+PMENUITEM   pmi      = (PMENUITEM)(mp1);
+BOOL        bInclude = (SHORT1FROMMP(mp2) != 0);
+Fs_WndMenu *pTarget  = NULL;
+SHORT       idx;if (!pmi) {
+F_DbgCtxExitf(ctx, "FALSE (MM_SETITEM null)");
+return MRFROMLONG(FALSE);
+}
+idx = FindIndexById(pmi->id, bInclude, pOwner, &pTarget);
+if (idx >= 0 && pTarget) {
+Fs_MenuEntry &e = pTarget->m_aItems[idx];
+e.afStyle     = pmi->afStyle;
+e.afAttribute = pmi->afAttribute;
+e.hwndSubMenu = pmi->hwndSubMenu;
+e.hItem       = pmi->hItem;
+pTarget->RecalcLayout();
+if (pOwner) pOwner->PostMsg(pTarget->GetHwnd(), WM_PAINT, 0, 0);
+F_DbgCtxExitf(ctx, "TRUE (MM_SETITEM id=%u)", (unsigned)pmi->id);
+return MRFROMLONG(TRUE);
+}
+F_DbgCtxExitf(ctx, "FALSE (MM_SETITEM id=%u)", (unsigned)pmi->id);
+return MRFROMLONG(FALSE);
+}case MM_QUERYITEMATTR: {
+USHORT      id       = SHORT1FROMMP(mp1);
+BOOL        bInclude = (SHORT2FROMMP(mp1) != 0);
+USHORT      usMask   = SHORT1FROMMP(mp2);
+Fs_WndMenu *pTarget  = NULL;
+SHORT       idx      = FindIndexById(id, bInclude, pOwner, &pTarget);if (idx >= 0 && pTarget) {
+USHORT val = (USHORT)(pTarget->m_aItems[idx].afAttribute & usMask);
+F_DbgCtxExitf(ctx, "0x%x (MM_QUERYITEMATTR id=%u)", (unsigned)val, (unsigned)id);
+return MRFROMSHORT(val);
+}
+F_DbgCtxExitf(ctx, "0 (MM_QUERYITEMATTR not found id=%u)", (unsigned)id);
+return MRFROMSHORT(0);
+}
+case MM_SETITEMATTR: {
+USHORT      id       = SHORT1FROMMP(mp1);
+BOOL        bInclude = (SHORT2FROMMP(mp1) != 0);
+USHORT      usMask   = SHORT1FROMMP(mp2);
+USHORT      usFlags  = SHORT2FROMMP(mp2);
+Fs_WndMenu *pTarget  = NULL;
+SHORT       idx      = FindIndexById(id, bInclude, pOwner, &pTarget);
+if (idx >= 0 && pTarget) {
+Fs_MenuEntry &e = pTarget->m_aItems[idx];
+e.afAttribute = (USHORT)((e.afAttribute & ~usMask) | (usFlags & usMask));
+if (pOwner) pOwner->PostMsg(pTarget->GetHwnd(), WM_PAINT, 0, 0);
+F_DbgCtxExitf(ctx, "TRUE (MM_SETITEMATTR id=%u -> 0x%x)",
+(unsigned)id, (unsigned)e.afAttribute);
+return MRFROMLONG(TRUE);
+}
+F_DbgCtxExitf(ctx, "FALSE (MM_SETITEMATTR id=%u)", (unsigned)id);
+return MRFROMLONG(FALSE);
+}
+    case MM_QUERYITEMTEXTLENGTH: {
+        USHORT      id      = SHORT1FROMMP(mp1);
+        Fs_WndMenu *pTarget = NULL;
+        SHORT       idx     = FindIndexById(id, FALSE, pOwner, &pTarget);
+
+        if (idx >= 0 && pTarget) {
+            SHORT len = (SHORT)strlen(pTarget->m_aItems[idx].szText);
+            F_DbgCtxExitf(ctx, "%d (MM_QUERYITEMTEXTLENGTH id=%u)", (int)len, (unsigned)id);
+            return MRFROMSHORT(len);
+        }
+        F_DbgCtxExitf(ctx, "0 (MM_QUERYITEMTEXTLENGTH id=%u)", (unsigned)id);
+        return MRFROMSHORT(0);
+    }
+
+    case MM_QUERYITEMTEXT: {
+        USHORT      id      = SHORT1FROMMP(mp1);
+        SHORT       cbMax   = SHORT2FROMMP(mp1);
+        PSZ         pszBuf  = (PSZ)mp2;
+        Fs_WndMenu *pTarget = NULL;
+        SHORT       idx     = FindIndexById(id, FALSE, pOwner, &pTarget);
+
+        if (idx >= 0 && pTarget && pszBuf && cbMax > 0) {
+            SHORT len = (SHORT)strlen(pTarget->m_aItems[idx].szText);
+            if (len >= cbMax) len = (SHORT)(cbMax - 1);
+            memcpy(pszBuf, pTarget->m_aItems[idx].szText, (size_t)len);
+            pszBuf[len] = '\0';
+            F_DbgCtxExitf(ctx, "%d (MM_QUERYITEMTEXT id=%u)", (int)len, (unsigned)id);
+            return MRFROMSHORT(len);
+        }
+        F_DbgCtxExitf(ctx, "0 (MM_QUERYITEMTEXT id=%u)", (unsigned)id);
+        return MRFROMSHORT(0);
+    }
+
+    case MM_SETITEMTEXT: {
+        USHORT      id      = SHORT1FROMMP(mp1);
+        PSZ         pszText = (PSZ)mp2;
+        Fs_WndMenu *pTarget = NULL;
+        SHORT       idx     = FindIndexById(id, FALSE, pOwner, &pTarget);
+
+        if (idx >= 0 && pTarget) {
+            Fs_MenuEntry &e = pTarget->m_aItems[idx];
+            if (pszText) {
+                strncpy(e.szText, (const char *)pszText, F_MENU_MAX_TEXT - 1);
+                e.szText[F_MENU_MAX_TEXT - 1] = '\0';
+            } else {
+                e.szText[0] = '\0';
+            }
+            pTarget->RecalcLayout();
+            if (pOwner) pOwner->PostMsg(pTarget->GetHwnd(), WM_PAINT, 0, 0);
+            F_DbgCtxExitf(ctx, "TRUE (MM_SETITEMTEXT id=%u)", (unsigned)id);
+            return MRFROMLONG(TRUE);
+        }
+        F_DbgCtxExitf(ctx, "FALSE (MM_SETITEMTEXT id=%u)", (unsigned)id);
+        return MRFROMLONG(FALSE);
+    }
+
+    case MM_SETITEMHANDLE: {
+        USHORT      id      = SHORT1FROMMP(mp1);
+        ULONG       hNew    = LONGFROMMP(mp2);
+        Fs_WndMenu *pTarget = NULL;
+        SHORT       idx     = FindIndexById(id, FALSE, pOwner, &pTarget);
+
+        if (idx >= 0 && pTarget) {
+            pTarget->m_aItems[idx].hItem = hNew;
+            F_DbgCtxExitf(ctx, "TRUE (MM_SETITEMHANDLE id=%u)", (unsigned)id);
+            return MRFROMLONG(TRUE);
+        }
+        F_DbgCtxExitf(ctx, "FALSE (MM_SETITEMHANDLE id=%u)", (unsigned)id);
+        return MRFROMLONG(FALSE);
+    }
+case MM_ISITEMVALID: {
+USHORT      id       = SHORT1FROMMP(mp1);
+BOOL        bInclude = (SHORT2FROMMP(mp1) != 0);
+Fs_WndMenu *pTarget  = NULL;
+SHORT       idx      = FindIndexById(id, bInclude, pOwner, &pTarget);
+BOOL        bValid   = (idx >= 0 && pTarget != NULL) ? TRUE : FALSE;
+F_DbgCtxExitf(ctx, "%d (MM_ISITEMVALID id=%u)", (int)bValid, (unsigned)id);
+return MRFROMLONG(bValid);
+}
+case MM_SELECTITEM: {
+USHORT id       = SHORT1FROMMP(mp1);
+BOOL   bPost    = (SHORT2FROMMP(mp1) != 0);
+BOOL   bInclude = (SHORT1FROMMP(mp2) != 0);
+if (id == 0xFFFF) {
+SelectIndex(pOwner, -1, TRUE);
+F_DbgCtxExitf(ctx, "TRUE (MM_SELECTITEM deselect)");
+return MRFROMLONG(TRUE);
+}
+Fs_WndMenu *pTarget = NULL;
+SHORT idx = FindIndexById(id, bInclude, pOwner, &pTarget);
+if (idx >= 0 && pTarget) {
+pTarget->SelectIndex(pOwner, idx, TRUE);
+if (bPost)
+pTarget->ActivateItem(pOwner, idx, CMDSRC_MENU, FALSE);
+F_DbgCtxExitf(ctx, "TRUE (MM_SELECTITEM id=%u, post=%d)",
+(unsigned)id, (int)bPost);
+return MRFROMLONG(TRUE);
+}
+F_DbgCtxExitf(ctx, "FALSE (MM_SELECTITEM id=%u)", (unsigned)id);
+return MRFROMLONG(FALSE);
+}
+case MM_QUERYSELITEMID: {
+BOOL bInclude = (SHORT1FROMMP(mp2) != 0);
+if (m_iSelected >= 0 && m_iSelected < m_cItems) {
+if (bInclude &&
+(m_aItems[m_iSelected].afStyle & MIS_SUBMENU) &&
+m_aItems[m_iSelected].hwndSubMenu != NULLHANDLE && pOwner) {
+Fs_Wnd *pSub = pOwner->Find((ULONG)m_aItems[m_iSelected].hwndSubMenu);
+if (pSub && strcmp(pSub->GetClass(), "WC_MENU") == 0) {
+MRESULT subSel = pSub->WndProc(pOwner, MM_QUERYSELITEMID, mp1, mp2);
+if (SHORT1FROMMR(subSel) != (SHORT)MIT_NONE) {
+F_DbgCtxExitf(ctx, "0x%x (MM_QUERYSELITEMID sub)",
+(unsigned)SHORT1FROMMR(subSel));
+return subSel;
+}
+}
+}
+F_DbgCtxExitf(ctx, "0x%x (MM_QUERYSELITEMID)",
+(unsigned)m_aItems[m_iSelected].id);
+return MRFROMSHORT(m_aItems[m_iSelected].id);
+}
+F_DbgCtxExitf(ctx, "MIT_NONE (MM_QUERYSELITEMID)");
+return MRFROMSHORT(MIT_NONE);
+}
+case MM_STARTMENUMODE: {
+BOOL bShowSubmenu = (SHORT1FROMMP(mp1) != 0);
+BOOL bResume      = (SHORT2FROMMP(mp1) != 0);
+(void)bResume;
+EnterMenuMode(pOwner, TRUE);
+if (bShowSubmenu && m_iSelected >= 0)
+ActivateItem(pOwner, m_iSelected, CMDSRC_MENU, FALSE);
+F_DbgCtxExitf(ctx, "TRUE (MM_STARTMENUMODE)");
+return MRFROMLONG(TRUE);
+}
+case MM_ENDMENUMODE: {
+BOOL bDismiss = (SHORT1FROMMP(mp1) != 0);
+ExitMenuMode(pOwner, bDismiss);
+F_DbgCtxExitf(ctx, "TRUE (MM_ENDMENUMODE dismiss=%d)", (int)bDismiss);
+return MRFROMLONG(TRUE);
+}
+case WM_BUTTON1DOWN: {
+SHORT mx = SHORT1FROMMP(mp1);
+SHORT my = SHORT2FROMMP(mp1);
+SHORT hit;
+RecalcLayout();
+hit = HitTestItem(mx, my);
+if (hit >= 0) {
+m_bCaptured = TRUE;
+EnterMenuMode(pOwner, FALSE);
+SelectIndex(pOwner, hit, TRUE);
+if (m_aItems[hit].afStyle & MIS_SUBMENU)
+ActivateItem(pOwner, hit, CMDSRC_MENU, TRUE);
+} else {
+ExitMenuMode(pOwner, TRUE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_BUTTON1DOWN hit=%d)", (int)hit);
+return MRFROMLONG(TRUE);
+}
+case WM_MOUSEMOVE: {
+if (m_bMenuMode || m_bCaptured) {
+SHORT mx  = SHORT1FROMMP(mp1);
+SHORT my  = SHORT2FROMMP(mp1);
+SHORT hit = HitTestItem(mx, my);
+if (hit >= 0 && hit != m_iSelected) {
+SelectIndex(pOwner, hit, TRUE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_MOUSEMOVE hit=%d)", (int)hit);
+return MRFROMLONG(TRUE);
+}
+break;
+}
+case WM_BUTTON1UP: {
+SHORT mx  = SHORT1FROMMP(mp1);
+SHORT my  = SHORT2FROMMP(mp1);
+SHORT hit = HitTestItem(mx, my);
+m_bCaptured = FALSE;
+if (hit >= 0) {
+SelectIndex(pOwner, hit, FALSE);
+if (!(m_aItems[hit].afStyle & MIS_SUBMENU))
+ActivateItem(pOwner, hit, CMDSRC_MENU, TRUE);
+} else if (!IsActionBar()) {
+ExitMenuMode(pOwner, TRUE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_BUTTON1UP hit=%d)", (int)hit);
+return MRFROMLONG(TRUE);
+}
+case WM_CHAR: {
+USHORT fsFlags = SHORT1FROMMP(mp1);
+USHORT usVk    = SHORT2FROMMP(mp2);
+BOOL   bHBar   = IsActionBar();
+if (fsFlags & KC_KEYUP) break;
+if (fsFlags & KC_VIRTUALKEY) {
+switch (usVk) {
+case VK_LEFT:
+if (bHBar) {
+EnterMenuMode(pOwner, FALSE);
+SelectIndex(pOwner, NextSelectableIndex(m_iSelected, -1), TRUE);
+} else {
+ExitMenuMode(pOwner, TRUE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_LEFT)");
+return MRFROMLONG(TRUE);
+case VK_RIGHT:
+if (bHBar) {
+EnterMenuMode(pOwner, FALSE);
+SelectIndex(pOwner, NextSelectableIndex(m_iSelected, 1), TRUE);
+} else if (m_iSelected >= 0 &&
+(m_aItems[m_iSelected].afStyle & MIS_SUBMENU)) {
+ActivateItem(pOwner, m_iSelected, CMDSRC_MENU, FALSE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_RIGHT)");
+return MRFROMLONG(TRUE);
+case VK_UP:
+if (!bHBar) {
+EnterMenuMode(pOwner, FALSE);
+SelectIndex(pOwner, NextSelectableIndex(m_iSelected, -1), TRUE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_UP)");
+return MRFROMLONG(TRUE);
+case VK_DOWN:
+if (bHBar) {
+EnterMenuMode(pOwner, TRUE);
+if (m_iSelected >= 0 &&
+(m_aItems[m_iSelected].afStyle & MIS_SUBMENU)) {
+ActivateItem(pOwner, m_iSelected, CMDSRC_MENU, FALSE);
+}
+} else {
+EnterMenuMode(pOwner, FALSE);
+SelectIndex(pOwner, NextSelectableIndex(m_iSelected, 1), TRUE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_DOWN)");
+return MRFROMLONG(TRUE);
+case VK_NEWLINE:
+case VK_ENTER:
+if (m_iSelected >= 0) {
+ActivateItem(pOwner, m_iSelected, CMDSRC_MENU, FALSE);
+}
+F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_ENTER)");
+return MRFROMLONG(TRUE);
+case VK_ESC:
+ExitMenuMode(pOwner, TRUE);
+F_DbgCtxExitf(ctx, "1 (WM_CHAR VK_ESC)");
+return MRFROMLONG(TRUE);
+default:
+break;
+}
+}
+break;
+}
+case WM_HITTEST: {
+USHORT ht = (m_flStyle & WS_DISABLED) ? HT_ERROR : HT_NORMAL;
+F_DbgCtxExitf(ctx, "0x%x (WM_HITTEST)", (unsigned)ht);
+return MRFROMSHORT(ht);
+}
+case WM_SYSCOLORCHANGE:
+case WM_PRESPARAMCHANGED:
+if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+F_DbgCtxExitf(ctx, "0 (repaint scheduled)");
+return 0;
+default:
+break;
+}
+{
+MRESULT mres = Fs_Wnd::WndProc(pOwner, msg, mp1, mp2);
+F_DbgCtxExitf(ctx, "0x%lx (default)", (unsigned long)mres);
+return mres;
+}
+}

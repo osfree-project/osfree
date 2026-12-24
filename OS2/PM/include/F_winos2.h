@@ -17,6 +17,7 @@
 #define INCL_WINTRACKRECT
 #define INCL_WINTYPES
 #define INCL_WINENTRYFIELDS
+#define INCL_WINMENUS
 #endif
 
 
@@ -2372,6 +2373,8 @@ static inline APIRET DosCloseEventSem(HEV hev)
                                  LONG x, LONG y, LONG cx, LONG cy, ULONG fl);
   BOOL  APIENTRY WinDestroyWindow(HWND hwnd);
   BOOL  APIENTRY WinPostMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2);
+  BOOL    APIENTRY WinPeekMsg(HAB,PQMSG,HWND,ULONG,ULONG,ULONG);
+  MRESULT APIENTRY WinSendMsg(HWND,ULONG,MPARAM,MPARAM);
   BOOL  APIENTRY WinGetMsg(HAB hab, PQMSG pqmsg, HWND hwndFilter,
                            ULONG msgFirst, ULONG msgLast);
   MRESULT APIENTRY WinDispatchMsg(HAB hab, PQMSG pqmsg);
@@ -2864,6 +2867,9 @@ typedef struct _TRACKINFO {
 #define HT_DISCARD     (-2)
 #define HT_ERROR       (-3)
 
+#define PM_REMOVE   1
+#define PM_NOREMOVE 0
+
 #define WPM_TEXT         0x0001
 #define WPM_CTLDATA      0x0002
 #define WPM_PRESPARAMS   0x0004
@@ -3209,6 +3215,123 @@ typedef struct _ENTRYFDATA {
     USHORT ichMaxSel;
     PVOID  pHWXCtlData;
 } ENTRYFDATA, *PENTRYFDATA;
+
+#pragma pack()
+
+#endif
+
+#ifdef INCL_WINMENUS
+
+#define MIT_END             (-1)
+#define MIT_NONE            (-1)
+#define MIT_MEMERROR        (-1)
+#define MIT_ERROR           (-1)
+#define MIT_FIRST           (-2)
+#define MIT_LAST            (-3)
+#define MID_ERROR           (-1)
+#define MID_NONE            MIT_NONE
+
+#define MIS_TEXT            0x0001
+#define MIS_BITMAP          0x0002
+#define MIS_SEPARATOR       0x0004
+#define MIS_OWNERDRAW       0x0008
+#define MIS_SUBMENU         0x0010
+#define MIS_MULTMENU        0x0020
+#define MIS_SYSCOMMAND      0x0040
+#define MIS_HELP            0x0080
+#define MIS_STATIC          0x0100
+#define MIS_BUTTONSEPARATOR 0x0200
+#define MIS_BREAK           0x0400
+#define MIS_BREAKSEPARATOR  0x0800
+#define MIS_GROUP           0x1000
+#define MIS_SINGLE          0x2000
+
+#define MIA_NODISMISS 0x0020
+#define MIA_FRAMED    0x1000
+#define MIA_CHECKED   0x2000
+#define MIA_DISABLED  0x4000
+#define MIA_HILITED   0x8000
+
+#define MS_ACTIONBAR           0x0001
+#define MS_TITLEBUTTON         0x0002
+#define MS_VERTICALFLIP        0x0004
+#define MS_CONDITIONALCASCADE  0x0040
+
+#define PU_POSITIONONITEM   0x0001
+#define PU_HCONSTRAIN       0x0002
+#define PU_VCONSTRAIN       0x0004
+#define PU_NONE             0x0000
+#define PU_MOUSEBUTTON1DOWN 0x0008
+#define PU_MOUSEBUTTON2DOWN 0x0010
+#define PU_MOUSEBUTTON3DOWN 0x0018
+#define PU_SELECTITEM       0x0020
+#define PU_MOUSEBUTTON1     0x0040
+#define PU_MOUSEBUTTON2     0x0080
+#define PU_MOUSEBUTTON3     0x0100
+#define PU_KEYBOARD         0x0200
+
+#define MM_INSERTITEM          0x0180
+#define MM_DELETEITEM          0x0181
+#define MM_QUERYITEM           0x0182
+#define MM_SETITEM             0x0183
+#define MM_QUERYITEMCOUNT      0x0184
+#define MM_STARTMENUMODE       0x0185
+#define MM_ENDMENUMODE         0x0186
+#define MM_REMOVEITEM          0x0188
+#define MM_SELECTITEM          0x0189
+#define MM_QUERYSELITEMID      0x018a
+#define MM_QUERYITEMTEXT       0x018b
+#define MM_QUERYITEMTEXTLENGTH 0x018c
+#define MM_SETITEMHANDLE       0x018d
+#define MM_SETITEMTEXT         0x018e
+#define MM_ITEMPOSITIONFROMID  0x018f
+#define MM_ITEMIDFROMPOSITION  0x0190
+#define MM_QUERYITEMATTR       0x0191
+#define MM_SETITEMATTR         0x0192
+#define MM_ISITEMVALID         0x0193
+#define MM_QUERYITEMRECT       0x0194
+#define MM_QUERYDEFAULTITEMID  0x0431
+#define MM_SETDEFAULTITEMID    0x0432
+
+#define WinCheckMenuItem(hwndMenu, id, fcheck) \
+    ((BOOL)WinSendMsg(hwndMenu, MM_SETITEMATTR, MPFROM2SHORT(id, TRUE), \
+    MPFROM2SHORT(MIA_CHECKED, (USHORT)(fcheck) ? MIA_CHECKED : 0)))
+#define WinIsMenuItemChecked(hwndMenu, id) \
+    ((BOOL)WinSendMsg(hwndMenu, MM_QUERYITEMATTR, \
+    MPFROM2SHORT(id, TRUE), MPFROMLONG(MIA_CHECKED)))
+#define WinEnableMenuItem(hwndMenu, id, fEnable) \
+    ((BOOL)WinSendMsg(hwndMenu, MM_SETITEMATTR, MPFROM2SHORT(id, TRUE), \
+    MPFROM2SHORT(MIA_DISABLED, (USHORT)(fEnable) ? 0 : MIA_DISABLED)))
+#define WinIsMenuItemEnabled(hwndMenu, id)  \
+    (!(BOOL)WinSendMsg(hwndMenu, MM_QUERYITEMATTR, \
+    MPFROM2SHORT(id, TRUE), MPFROMLONG(MIA_DISABLED)))
+#define WinSetMenuItemText(hwndMenu, id, psz) \
+    ((BOOL)WinSendMsg(hwndMenu, MM_SETITEMTEXT, MPFROMLONG(id), MPFROMP(psz)))
+#define WinIsMenuItemValid(hwndMenu, id) \
+    ((BOOL)WinSendMsg(hwndMenu, MM_ISITEMVALID, MPFROM2SHORT(id, TRUE), MPFROMLONG(FALSE)))
+
+typedef struct _OWNERITEM {
+    HWND   hwnd;
+    HPS    hps;
+    ULONG  fsState;
+    ULONG  fsAttribute;
+    ULONG  fsStateOld;
+    ULONG  fsAttributeOld;
+    RECTL  rclItem;
+    LONG   idItem;
+    ULONG  hItem;
+} OWNERITEM, *POWNERITEM;
+
+#pragma pack(2)
+
+typedef struct _MENUITEM {
+    SHORT  iPosition;
+    USHORT afStyle;
+    USHORT afAttribute;
+    USHORT id;
+    HWND   hwndSubMenu;
+    ULONG  hItem;
+} MENUITEM, *PMENUITEM;
 
 #pragma pack()
 

@@ -4,6 +4,7 @@
 #define INCL_WINERRORS
 #define INCL_WINWINDOWMGR 
 #define INCL_WINMESSAGEMGR
+#define INCL_WINMENUS
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "Fs_config.hpp"

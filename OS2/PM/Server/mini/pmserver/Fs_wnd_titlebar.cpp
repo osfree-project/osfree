@@ -213,36 +213,32 @@ MRESULT Fs_WndTitleBar::WndProc(Fs_WndList *pOwner, ULONG msg,
         return MRFROMLONG(TRUE);
     }
 
-    case WM_SETWINDOWPARAMS:
-    case WM_QUERYWINDOWPARAMS:
-        /* TODO: unmarshal WNDPARAMS payload from client address space */
-        F_DbgCtxExitf(ctx, "0 (WM_*WINDOWPARAMS stub)");
-        return 0;
-//        WNDPARAMS * pwp = (WNDPARAMS *)PVOIDFROMMP(mp1);
-//        if (pwp && (pwp->fsStatus & WPM_TEXT)) {
-//            SetTitle(pwp->pszText);
-//            if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
-//            F_DbgCtxExitf(ctx, "1 (WM_SETWINDOWPARAMS WPM_TEXT)");
-//            return MRFROMLONG(TRUE);
-//        }
-//        break;
-//    }
-
-//    case WM_QUERYWINDOWPARAMS: {
-//        WNDPARAMS *pwp = (WNDPARAMS *)PVOIDFROMMP(mp1);
-//        if (pwp) {
-//            if (pwp->fsStatus & WPM_CCHTEXT) {
-//                pwp->cchText = (ULONG)strlen(m_szTitle);
-//            }
-//            if ((pwp->fsStatus & WPM_TEXT) && pwp->pszText && pwp->cchText > 0) {
-//                strncpy(pwp->pszText, m_szTitle, pwp->cchText - 1);
-//                pwp->pszText[pwp->cchText - 1] = '\0';
-//            }
-//            F_DbgCtxExitf(ctx, "1 (WM_QUERYWINDOWPARAMS)");
-//            return MRFROMLONG(TRUE);
-//        }
-//        break;
-//    }
+case WM_SETWINDOWPARAMS: {
+    WNDPARAMS *pwp = (WNDPARAMS *)(mp1);
+    if (pwp && (pwp->fsStatus & WPM_TEXT) && pwp->pszText) {
+        SetTitle(pwp->pszText);
+        if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
+        F_DbgCtxExitf(ctx, "1 (WM_SETWINDOWPARAMS WPM_TEXT)");
+        return MRFROMLONG(TRUE);
+    }
+    F_DbgCtxExitf(ctx, "0 (WM_SETWINDOWPARAMS no text)");
+    return MRFROMLONG(FALSE);
+}
+case WM_QUERYWINDOWPARAMS: {
+    WNDPARAMS *pwp = (WNDPARAMS *)(mp1);
+    if (pwp) {
+        if (pwp->fsStatus & WPM_CCHTEXT)
+            pwp->cchText = (ULONG)strlen(m_szTitle) + 1;
+        if ((pwp->fsStatus & WPM_TEXT) && pwp->pszText && pwp->cchText > 0) {
+            strncpy(pwp->pszText, m_szTitle, pwp->cchText - 1);
+            pwp->pszText[pwp->cchText - 1] = '\0';
+        }
+        F_DbgCtxExitf(ctx, "1 (WM_QUERYWINDOWPARAMS)");
+        return MRFROMLONG(TRUE);
+    }
+    F_DbgCtxExitf(ctx, "0 (WM_QUERYWINDOWPARAMS null)");
+    return MRFROMLONG(FALSE);
+}
 
     case WM_HITTEST: {
         USHORT ht = (m_flStyle & WS_DISABLED) ? HT_ERROR : HT_NORMAL;

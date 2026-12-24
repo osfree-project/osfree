@@ -21,6 +21,7 @@
 #include <F_platform.h>
 
 #include <stdio.h>
+#include <string.h>
 
 static int g_fail = 0;
 
@@ -136,9 +137,6 @@ int main(void)
     if (hwnd) {
         QMSG qmsg;
         post_and_dispatch(hab, hwnd, BM_CLICK, 0, 0);
-        /* Drain WM_PAINT and WM_COMMAND queued by BM_CLICK */
-        WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0); (void)WinDispatchMsg(hab, &qmsg);
-        WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0); (void)WinDispatchMsg(hab, &qmsg);
 
         post_and_dispatch(hab, hwnd, WM_CLOSE, 0, 0);
         check(!WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) && qmsg.msg == WM_QUIT,
@@ -315,6 +313,124 @@ int main(void)
         }
         if (hOwner) WinDestroyWindow(hOwner);
     }
+
+    /* S3-14: WC_MENU (MM_INSERTITEM, MM_QUERY*, WM_PAINT, MM_SELECTITEM -> WM_COMMAND) */
+    {
+        HWND hOwner = create(HWND_DESKTOP, "WC_FRAME", "MenuHost", 50, 380, 260, 80);
+        HWND hMenu  = WinCreateWindow(hOwner, "WC_MENU", "",
+                                      WS_VISIBLE | MS_ACTIONBAR,
+                                      50, 440, 260, 20,
+                                      hOwner, HWND_TOP, FID_MENU, NULL, NULL);
+        check(hOwner != NULLHANDLE && hMenu != NULLHANDLE, "S3-14: create WC_MENU");
+        if (hOwner && hMenu) {
+            MENUITEM mi;
+            char     szBuf[32];
+            QMSG     qmsg;
+            SHORT    sPos, sCnt, sId, sLen;
+            USHORT   usAttr;
+
+            WinOpenWindowDC(hMenu);
+
+            /* Insert two items */
+            mi.iPosition   = MIT_END;
+            mi.afStyle     = MIS_TEXT;
+            mi.afAttribute = 0;
+            mi.id          = 501;
+            mi.hwndSubMenu = NULLHANDLE;
+            mi.hItem       = 0;
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_INSERTITEM,
+                                           (MPARAM)(&mi), (MPARAM)("File")));
+            check(sPos == 0, "S3-14: MM_INSERTITEM item 0");
+
+            mi.id = 502;
+            sPos = SHORT1FROMMR(WinSendMsg(hMenu, MM_INSERTITEM,
+                                           (MPARAM)(&mi), (MPARAM)("Edit")));
+            check(sPos == 1, "S3-14: MM_INSERTITEM item 1");
+
+            /* Query count, ID, and text */
+            sCnt = SHORT1FROMMR(WinSendMsg(hMenu, MM_QUERYITEMCOUNT, 0, 0));
+            check(sCnt == 2, "S3-14: MM_QUERYITEMCOUNT == 2");
+
+            sId = SHORT1FROMMR(WinSendMsg(hMenu, MM_ITEMIDFROMPOSITION,
+                                          MPFROMSHORT(1), 0));
+            check(sId == 502, "S3-14: MM_ITEMIDFROMPOSITION(1) == 502");
+
+            szBuf[0] = '\0';
+            sLen = SHORT1FROMMR(WinSendMsg(hMenu, MM_QUERYITEMTEXT,
+                                           MPFROM2SHORT(501, sizeof(szBuf)),
+                                           (MPARAM)(szBuf)));
+            check(sLen == 4 && szBuf[0] == 'F' && szBuf[3] == 'e',
+                  "S3-14: MM_QUERYITEMTEXT(501) == File");
+
+            /* Set and query attribute (MIA_CHECKED) */
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_SETITEMATTR,
+                                        MPFROM2SHORT(501, FALSE),
+                                        MPFROM2SHORT(MIA_CHECKED, MIA_CHECKED))) != 0,
+                  "S3-14: MM_SETITEMATTR MIA_CHECKED");
+            usAttr = SHORT1FROMMR(WinSendMsg(hMenu, MM_QUERYITEMATTR,
+                                             MPFROM2SHORT(501, FALSE),
+                                             MPFROMSHORT(MIA_CHECKED)));
+            check((usAttr & MIA_CHECKED) != 0, "S3-14: MM_QUERYITEMATTR MIA_CHECKED");
+
+            /* Drain queued WM_PAINTs from insert/attr updates and test explicit WM_PAINT */
+            while (WinPeekMsg(hab, &qmsg, NULLHANDLE, 0, 0, PM_REMOVE)) {
+                (void)WinDispatchMsg(hab, &qmsg);
+            }
+            post_and_dispatch(hab, hMenu, WM_PAINT, 0, 0);
+
+            /* Select & activate item 502 -> queues WM_PAINT, WM_MENUSELECT, WM_COMMAND */
+            check(LONGFROMMR(WinSendMsg(hMenu, MM_SELECTITEM,
+                                        MPFROM2SHORT(502, TRUE),
+                                        MPFROMSHORT(FALSE))) != 0,
+                  "S3-14: MM_SELECTITEM(502, post=TRUE)");
+
+            {
+                BOOL gotCmd = FALSE;
+                while (WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0)) {
+                    (void)WinDispatchMsg(hab, &qmsg);
+                    if (qmsg.msg == WM_COMMAND && qmsg.hwnd == hOwner &&
+                        SHORT1FROMMP(qmsg.mp1) == 502) {
+                        gotCmd = TRUE;
+                        break;
+                    }
+                }
+                check(gotCmd, "S3-14: owner received WM_COMMAND(502)");
+            }
+
+            /* Delete item 501 and verify count == 1 */
+            sCnt = SHORT1FROMMR(WinSendMsg(hMenu, MM_DELETEITEM,
+                                           MPFROM2SHORT(501, FALSE), 0));
+            check(sCnt == 1, "S3-14: MM_DELETEITEM -> 1 left");
+        }
+        if (hOwner) WinDestroyWindow(hOwner);
+    }
+
+/* S3-15: WinSendMsg + WM_SETWINDOWPARAMS (marshalling WNDPARAMS). */
+{
+    HWND hTitle = create(HWND_DESKTOP, "WC_TITLEBAR", "OldTitle", 50, 50, 200, 20);
+    check(hTitle != NULLHANDLE, "S3-15: create WC_TITLEBAR");
+    if (hTitle) {
+        WNDPARAMS wp;
+        char szNewTitle[] = "NewTitle";
+        wp.fsStatus = WPM_TEXT;
+        wp.cchText = sizeof(szNewTitle);
+        wp.pszText = szNewTitle;
+        wp.cbPresParams = 0; wp.pPresParams = NULL;
+        wp.cbCtlData = 0; wp.pCtlData = NULL;
+        
+        BOOL rc = (BOOL)WinSendMsg(hTitle, WM_SETWINDOWPARAMS, (MPARAM)(&wp), 0);
+        check(rc == TRUE, "S3-15: WinSendMsg WM_SETWINDOWPARAMS -> TRUE");
+        
+        char szBuf[32] = {0};
+        wp.fsStatus = WPM_TEXT;
+        wp.cchText = sizeof(szBuf);
+        wp.pszText = szBuf;
+        rc = (BOOL)WinSendMsg(hTitle, WM_QUERYWINDOWPARAMS, (MPARAM)(&wp), 0);
+        check(rc == TRUE && strcmp(szBuf, "NewTitle") == 0, "S3-15: WM_QUERYWINDOWPARAMS roundtrip");
+        
+        WinDestroyWindow(hTitle);
+    }
+}
 
     check(WinDestroyMsgQueue(hmq), "WinDestroyMsgQueue");
 
