@@ -324,7 +324,10 @@ void Fs_WndMenu::ExitMenuMode(Fs_WndList *pOwner, BOOL bDismiss)
         }
     }
     if (bDismiss && !IsActionBar() && !(m_flStyle & MS_ACTIONBAR)) {
-        SetVisible(FALSE);
+        if (pOwner)
+            pOwner->SetWindowVisible(m_iHwnd, FALSE);
+        else
+            SetVisible(FALSE);
     }
 }
 

@@ -473,7 +473,16 @@ BOOL Fs_WndList::Destroy(ULONG iHwnd)
 
     if (!pWnd) return FALSE;
 
+    /* Remember the rectangle before deletion for expose repaints. */
+    LONG x  = pWnd->GetX();
+    LONG y  = pWnd->GetY();
+    LONG cx = pWnd->GetCx();
+    LONG cy = pWnd->GetCy();
+
     delete pWnd;
+
+    /* Expose underlying windows that were obscured by this one. */
+    InvalidateRect(x, y, cx, cy, iHwnd);
 
     F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
                "[WNDLIST] Destroy hwnd=%lu", (unsigned long)iHwnd);
@@ -715,4 +724,83 @@ BOOL Fs_WndList::PostQuit(ULONG iHwnd)
     qmsg.msg  = WM_QUIT;
 
     return pQ->Add(&qmsg);
+}
+
+/*!
+ * @brief Post WM_PAINT to all visible windows intersecting a region.
+ * @param [in] x           Left edge of the invalidated region.
+ * @param [in] y           Bottom edge of the invalidated region.
+ * @param [in] cx          Width of the invalidated region.
+ * @param [in] cy          Height of the invalidated region.
+ * @param [in] hwndExclude Window to skip (0 to skip none).
+ * @return Nothing.
+ */
+void Fs_WndList::InvalidateRect(LONG x, LONG y, LONG cx, LONG cy,
+                                ULONG hwndExclude)
+{
+    int i;
+    LONG rx, ry, rcx, rcy;
+    LONG ix0, iy0, ix1, iy1;
+
+    if (cx <= 0 || cy <= 0) return;
+
+    Lock();
+    for (i = 0; i < F_MAX_WINDOWS; i++) {
+        Fs_Wnd *pWnd = m_apWnds[i];
+        if (!pWnd) continue;
+        if (pWnd->GetHwnd() == hwndExclude) continue;
+        if (!pWnd->IsVisible()) continue;
+
+        rx  = pWnd->GetX();
+        ry  = pWnd->GetY();
+        rcx = pWnd->GetCx();
+        rcy = pWnd->GetCy();
+        if (rcx <= 0 || rcy <= 0) continue;
+
+        /* Compute intersection of the two rectangles. */
+        ix0 = (rx > x) ? rx : x;
+        iy0 = (ry > y) ? ry : y;
+        ix1 = ((rx + rcx) < (x + cx)) ? (rx + rcx) : (x + cx);
+        iy1 = ((ry + rcy) < (y + cy)) ? (ry + rcy) : (y + cy);
+
+        if (ix1 > ix0 && iy1 > iy0) {
+            /* Rectangles intersect: schedule a repaint. */
+            PostMsg(pWnd->GetHwnd(), WM_PAINT, 0, 0);
+        }
+    }
+    Unlock();
+}
+
+/*!
+ * @brief Change window visibility and trigger expose repaints.
+ * @param [in] hwnd      Window handle.
+ * @param [in] bVisible  TRUE to show, FALSE to hide.
+ * @return TRUE if the window was found, FALSE otherwise.
+ */
+BOOL Fs_WndList::SetWindowVisible(ULONG hwnd, BOOL bVisible)
+{
+    Fs_Wnd *pWnd;
+    LONG x, y, cx, cy;
+    BOOL bWasVisible;
+
+    pWnd = Find(hwnd);
+    if (!pWnd) return FALSE;
+
+    bWasVisible = pWnd->IsVisible();
+    if (bWasVisible == bVisible) return TRUE;
+
+    if (bVisible) {
+        /* Showing: mark visible and repaint self (it paints on top). */
+        pWnd->SetVisible(TRUE);
+        PostMsg(hwnd, WM_PAINT, 0, 0);
+    } else {
+        /* Hiding: remember the rectangle, hide, then expose underlying. */
+        x  = pWnd->GetX();
+        y  = pWnd->GetY();
+        cx = pWnd->GetCx();
+        cy = pWnd->GetCy();
+        pWnd->SetVisible(FALSE);
+        InvalidateRect(x, y, cx, cy, hwnd);
+    }
+    return TRUE;
 }

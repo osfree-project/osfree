@@ -186,6 +186,37 @@ public:
     */
     BOOL PostQuit(ULONG iHwnd);
 
+    /*!
+     * @brief Post WM_PAINT to all visible windows whose rectangles
+     *        intersect the given region, in Z-order (bottom to top).
+     *
+     * Used after a window is destroyed or hidden to expose the
+     * underlying content. The window identified by hwndExclude is
+     * skipped (typically the window being destroyed/hidden).
+     *
+     * @param [in] x           Left edge of the invalidated region.
+     * @param [in] y           Bottom edge of the invalidated region.
+     * @param [in] cx          Width of the invalidated region.
+     * @param [in] cy          Height of the invalidated region.
+     * @param [in] hwndExclude Window to skip (0 to skip none).
+     * @return Nothing.
+     */
+    void InvalidateRect(LONG x, LONG y, LONG cx, LONG cy, ULONG hwndExclude);
+
+    /*!
+     * @brief Change window visibility and trigger expose repaints.
+     *
+     * When hiding a visible window, posts WM_PAINT to all underlying
+     * windows that were obscured by it. When showing a hidden window,
+     * posts WM_PAINT to the window itself so it paints on top.
+     *
+     * @param [in] hwnd      Window handle.
+     * @param [in] bVisible  TRUE to show, FALSE to hide.
+     * @return TRUE if the window was found, FALSE otherwise.
+     */
+    BOOL SetWindowVisible(ULONG hwnd, BOOL bVisible);
+
+
 
 private:
     void Lock();
