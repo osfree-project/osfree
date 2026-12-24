@@ -5,7 +5,32 @@
 #ifndef FS_WND_HPP
 #define FS_WND_HPP
 
+class Fs_Wnd;
 class Fs_WndList;
+
+#if defined(__OS2__) || defined(__OS2V2__)
+/*!
+ * @def PMCAPIENTRY
+ * @brief Calling convention for PMTCP handler/callback typedefs (OS/2).
+ */
+#define PMCAPIENTRY _System
+#elif defined(__WIN32__) || defined(_WIN32)
+/*!
+ * @def PMCAPIENTRY
+ * @brief Calling convention for PMTCP handler/callback typedefs (Win32).
+ */
+#define PMCAPIENTRY __stdcall
+#endif
+
+/*!
+ * @brief Server-side window procedure signature.
+ *
+ * Unlike PM's PFNWP (HWND, ULONG, MPARAM, MPARAM), the server variant
+ * passes the window object pointer directly, since server-side subclass
+ * procedures need access to the Fs_Wnd state.
+ */
+typedef MRESULT (PMCAPIENTRY *PFNWNDPROC)(Fs_Wnd *pWnd, Fs_WndList *pOwner, 
+                                          ULONG msg, MPARAM mp1, MPARAM mp2);
 
 /*!
  * @brief Base server-side window class.
@@ -105,6 +130,17 @@ public:
     void SetTitle(const char *t);
     void SetClass(const char *c);
 
+    /*! @brief Return the subclass procedure, or NULL if none is set. */
+    PFNWNDPROC GetWndProc() const { return m_pfnwp; }
+
+    /*!
+     * @brief Replace this window's procedure (WinSubclassWindow).
+     * @param [in] pfnwpNew  New procedure, or NULL to revert to the
+     *                       class virtual WndProc.
+     * @return Previous procedure (NULL if none was set).
+     */
+    PFNWNDPROC SetWndProc(PFNWNDPROC pfnwpNew);
+
     /* ---- Hierarchy / Z-order / class / id ---- */
     ULONG GetParent() const { return m_iParent; }
     ULONG GetOwner()  const { return m_iOwner;  }
@@ -140,6 +176,7 @@ public:
 
 protected:
     BOOL  m_bUsed;
+    PFNWNDPROC m_pfnwp;    /*!< Subclass procedure, NULL if none. */
     ULONG m_iHwnd;
     ULONG m_iHab;
     HDC   m_hdc;

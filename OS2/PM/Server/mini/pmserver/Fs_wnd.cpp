@@ -26,7 +26,7 @@ Fs_Wnd::Fs_Wnd()
       m_iParent(0), m_iOwner(0), m_lZOrder(0), m_ulId(0),
       m_pCtlData(NULL), m_cbCtlData(0),
       m_pPresParams(NULL), m_cbPresParams(0),
-      m_bUpdateSet(FALSE)
+      m_bUpdateSet(FALSE), m_pfnwp(NULL)
 {
     m_szTitle[0] = '\0';
     m_szClass[0] = '\0';
@@ -337,6 +337,19 @@ void Fs_Wnd::SetClass(const char *c)
     if (!c) { m_szClass[0] = '\0'; return; }
     strncpy(m_szClass, c, sizeof(m_szClass) - 1);
     m_szClass[sizeof(m_szClass) - 1] = '\0';
+}
+
+/*!
+ * @brief Replace this window's procedure (WinSubclassWindow).
+ * @param [in] pfnwpNew  New procedure, or NULL to revert to the
+ *                       class virtual WndProc.
+ * @return Previous procedure (NULL if none was set).
+ */
+PFNWNDPROC Fs_Wnd::SetWndProc(PFNWNDPROC pfnwpNew)
+{
+    PFNWNDPROC pfnwpOld = m_pfnwp;
+    m_pfnwp = pfnwpNew;
+    return pfnwpOld;
 }
 
 /*!
@@ -831,18 +844,30 @@ Destroy(toDestroy[i]);F_DbgCtxExitf(ctx, "%d window(s) destroyed", nDestroy);
 */
 MRESULT Fs_WndList::DispatchMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
-Fs_Wnd *pWnd;
-MRESULT mres;
-int     ctx;ctx = F_DbgCtxEnterf(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
-"[WNDLIST] DispatchMsg(hwnd=%lu, msg=0x%lx)",
-(unsigned long)hwnd, (unsigned long)msg);pWnd = Find((ULONG)hwnd);
-if (!pWnd) {
-F_DbgCtxExitf(ctx, "0 (hwnd not found)");
-return 0;
-}mres = pWnd->WndProc(this, msg, mp1, mp2);F_DbgCtxExitf(ctx, "0x%lx (class=%s)",
-(unsigned long)mres, pWnd->GetClass());
-return mres;
+    Fs_Wnd *pWnd;
+    MRESULT mres;
+    int     ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
+            "[WNDLIST] DispatchMsg(hwnd=%lu, msg=0x%lx)",
+            (unsigned long)hwnd, (unsigned long)msg);pWnd = Find((ULONG)hwnd);
+
+    if (!pWnd) {
+        F_DbgCtxExitf(ctx, "0 (hwnd not found)");
+        return 0;
+    }
+
+    PFNWNDPROC pfnwp = pWnd->GetWndProc();
+    if (pfnwp != NULL)
+        mres = pfnwp(pWnd, this, msg, mp1, mp2);
+    else
+        mres = pWnd->WndProc(this, msg, mp1, mp2);
+
+    F_DbgCtxExitf(ctx, "0x%lx (class=%s)",
+            (unsigned long)mres, pWnd->GetClass());
+    return mres;
 }
+
 /*! @brief Global server instance defined in pmserver.cpp. */
 extern Fs_Server *g_pServer;
 
