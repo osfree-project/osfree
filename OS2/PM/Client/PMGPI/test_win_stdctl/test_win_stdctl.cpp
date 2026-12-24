@@ -274,6 +274,38 @@ int main(void)
         }
     }
 
+    /* S3-13: WC_ENTRYFIELD (ES_MARGIN, WM_PAINT, WM_CHAR -> EN_CHANGE) */
+    {
+        HWND hOwner = create(HWND_DESKTOP, "WC_FRAME", "EfHost", 280, 160, 180, 60);
+        HWND hEf    = WinCreateWindow(hOwner, "WC_ENTRYFIELD", "abc",
+                                      WS_VISIBLE | ES_MARGIN,
+                                      285, 170, 140, 22,
+                                      hOwner, HWND_TOP, 401, NULL, NULL);
+        check(hOwner != NULLHANDLE && hEf != NULLHANDLE, "S3-13: create WC_ENTRYFIELD");
+        if (hOwner && hEf) {
+            QMSG qmsg;
+            WinOpenWindowDC(hEf);
+            post_and_dispatch(hab, hEf, WM_PAINT, 0, 0);
+
+            /* Type 'X' via WM_CHAR -> queues WM_PAINT for hEf and WM_CONTROL(EN_CHANGE) for hOwner */
+            post_and_dispatch(hab, hEf, WM_CHAR,
+                              MPFROMSHORT(KC_CHAR), MPFROMSHORT('X'));
+
+            check(WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) &&
+                  qmsg.msg == WM_PAINT && qmsg.hwnd == hEf,
+                  "S3-13: entryfield WM_PAINT on char");
+            (void)WinDispatchMsg(hab, &qmsg);
+
+            check(WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) &&
+                  qmsg.msg == WM_CONTROL && qmsg.hwnd == hOwner &&
+                  SHORT1FROMMP(qmsg.mp1) == 401 &&
+                  SHORT2FROMMP(qmsg.mp1) == EN_CHANGE,
+                  "S3-13: owner notified EN_CHANGE");
+            (void)WinDispatchMsg(hab, &qmsg);
+        }
+        if (hOwner) WinDestroyWindow(hOwner);
+    }
+
     check(WinDestroyMsgQueue(hmq), "WinDestroyMsgQueue");
 
 

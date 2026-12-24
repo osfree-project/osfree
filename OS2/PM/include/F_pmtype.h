@@ -450,6 +450,30 @@ static inline void F_PmTypeInit(void)
                    F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
     F_PmTypeRegMsg(TBM_QUERYHILITE,     F_PM_DT_NONE, F_PM_DIR_NONE,
                    F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_QUERYCHANGED,    F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_QUERYSEL,        F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_ULONG);
+    F_PmTypeRegMsg(EM_SETFIRSTCHAR,    F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_SETSEL,          F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_SETTEXTLIMIT,    F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_SETREADONLY,     F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_QUERYREADONLY,   F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_QUERYFIRSTCHAR,  F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_USHORT);
+    F_PmTypeRegMsg(EM_CLEAR,           F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(EM_CUT,             F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
+    F_PmTypeRegMsg(WM_SETFOCUS,        F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_ULONG);
+    F_PmTypeRegMsg(WM_CHAR,            F_PM_DT_NONE, F_PM_DIR_NONE,
+                   F_PM_DT_NONE, F_PM_DIR_NONE, DTYP_BOOL);
 }
 
 #ifdef __cplusplus

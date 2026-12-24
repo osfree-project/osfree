@@ -7,6 +7,7 @@
 #include "Fs_wnd_titlebar.hpp"
 #include "Fs_wnd_button.hpp"
 #include "Fs_wnd_static.hpp"
+#include "Fs_wnd_entryfield.hpp"
 
 #include <string.h>
 
@@ -338,6 +339,7 @@ static Fs_Wnd *CreateWndInstance(const char *pszClass)
         if (strcmp(pszClass, "WC_TITLEBAR") == 0) return new Fs_WndTitleBar();
         if (strcmp(pszClass, "WC_BUTTON") == 0)   return new Fs_WndButton();
         if (strcmp(pszClass, "WC_STATIC") == 0)   return new Fs_WndStatic();
+        if (strcmp(pszClass, "WC_ENTRYFIELD") == 0) return new Fs_WndEntryField();
     }
     return new Fs_Wnd();
 }

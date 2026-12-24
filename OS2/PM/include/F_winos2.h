@@ -16,6 +16,7 @@
 #define INCL_WINFRAMEMGR
 #define INCL_WINTRACKRECT
 #define INCL_WINTYPES
+#define INCL_WINENTRYFIELDS
 #endif
 
 
@@ -3130,6 +3131,86 @@ typedef struct _WNDPARAMS {
 #define DTYP_PWRECT             (-55)
 #define DTYP_PXYWINSIZE         (-52)
 #endif
+
+#endif
+
+#ifdef INCL_WINENTRYFIELDS
+
+#define ES_LEFT       0x00000000
+#define ES_CENTER     0x00000001
+#define ES_RIGHT      0x00000002
+#define ES_AUTOSCROLL 0x00000004
+#define ES_MARGIN     0x00000008
+#define ES_AUTOTAB    0x00000010
+#define ES_READONLY   0x00000020
+#define ES_COMMAND    0x00000040
+#define ES_UNREADABLE 0x00000080
+#define ES_AUTOSIZE   0x00000200
+
+#define ES_ANY        0x00000000
+#define ES_SBCS       0x00001000
+#define ES_DBCS       0x00002000
+#define ES_MIXED      0x00003000
+
+#define CBM_SHOWLIST      0x0170
+#define CBM_HILITE        0x0171
+#define CBM_ISLISTSHOWING 0x0172
+
+#define CBID_LIST 0x029A
+#define CBID_EDIT 0x029B
+
+#define CBN_EFCHANGE 1
+#define CBN_EFSCROLL 2
+#define CBN_MEMERROR 3
+#define CBN_LBSELECT 4
+#define CBN_LBSCROLL 5
+#define CBN_SHOWLIST 6
+#define CBN_ENTER    7
+
+#define CBS_SIMPLE       1
+#define CBS_DROPDOWN     2
+#define CBS_DROPDOWNLIST 4
+#define CBS_COMPATIBLE   8
+
+#define EN_SETFOCUS         0x0001
+#define EN_KILLFOCUS        0x0002
+#define EN_CHANGE           0x0004
+#define EN_SCROLL           0x0008
+#define EN_MEMERROR         0x0010
+#define EN_OVERFLOW         0x0020
+#define EN_INSERTMODETOGGLE 0x0040
+
+#define EM_QUERYCHANGED   0x0140
+#define EM_QUERYSEL       0x0141
+#define EM_SETSEL         0x0142
+#define EM_SETTEXTLIMIT   0x0143
+#define EM_CUT            0x0144
+#define EM_COPY           0x0145
+#define EM_CLEAR          0x0146
+#define EM_PASTE          0x0147
+#define EM_QUERYFIRSTCHAR 0x0148
+#define EM_SETFIRSTCHAR   0x0149
+#define EM_QUERYREADONLY  0x014a
+#define EM_SETREADONLY    0x014b
+#define EM_SETINSERTMODE  0x014c
+
+#pragma pack(2)
+
+typedef struct _COMBOCDATA {
+    ULONG cbSize;
+    ULONG reserved;
+    PVOID pHWXCtlData;
+} COMBOCDATA, *PCOMBOCDATA;
+
+typedef struct _ENTRYFDATA {
+    USHORT cb;
+    USHORT cchEditLimit;
+    USHORT ichMinSel;
+    USHORT ichMaxSel;
+    PVOID  pHWXCtlData;
+} ENTRYFDATA, *PENTRYFDATA;
+
+#pragma pack()
 
 #endif
 
