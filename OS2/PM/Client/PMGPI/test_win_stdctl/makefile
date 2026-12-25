@@ -20,16 +20,24 @@ IMPORTS = Fc_SesPostCommand         PMCLIENT.1, &
           F_DbgCtxEnterf   PMDEBUG.15, &
           F_DbgCtxExitf    PMDEBUG.16, &
           DevOpenDC        PMGPI.0610, &
-#WinInitialize      PMWIN.246, &
-#          WinCreateMsgQueue  PMWIN.58,  &
-#          WinTerminate       PMWIN.247, &
-#          WinGetScreenPS     PMWIN.42,  &
-#          WinDestroyMsgQueue PMWIN.59,  &
+          WinInitialize      PMWIN.246, &
+          WinCreateMsgQueue  PMWIN.58,  &
+          WinTerminate       PMWIN.247, &
+          WinGetScreenPS     PMWIN.42,  &
+          WinDestroyMsgQueue PMWIN.59,  &
+          WinReleasePS       PMWIN.44,  &
+          WinSendMsg         PMWIN.920, &
+          WinDestroyWindow   PMWIN.728, &
+          WinOpenWindowDC    PMWIN.794, &
+          WinPeekMsg         PMWIN.918, &
+          WinDispatchMsg     PMWIN.912, &
+          WinGetMsg          PMWIN.915, &
+          WinPostMsg         PMWIN.919, &
+          WinCreateWindow    PMWIN.909, &
           GpiSetColor        PMGPI.517, &
           GpiMove            PMGPI.404, &
           GpiLine            PMGPI.398, &
           GpiBox             PMGPI.356, &
-#          WinReleasePS       PMWIN.44, &
           GpiSetDrawingMode  PMGPI.522, &
           GpiOpenSegment     PMGPI.408, &
           GpiCloseSegment    PMGPI.361, &

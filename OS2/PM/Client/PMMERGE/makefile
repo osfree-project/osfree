@@ -8,7 +8,7 @@ DIRS     = win32
 PROJ     = pmmerge
 TARGET_CLASS  = LIBRARY
 DESC     = OS/2 PM Merged Library
-SOURCES = init habmgr windowmgr load gre unimpl
+SOURCES = common init habmgr windowmgr load gre messages unimpl
 
 !ifndef TARGETBLD
 #SOURCES += pmgpi16

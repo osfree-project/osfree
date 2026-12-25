@@ -2138,9 +2138,6 @@ APIRET APIENTRY Win32CreateMenu(void)
 }
 
 
-//APIRET APIENTRY Win32CreateMsgQueue(void);
-
-
 APIRET APIENTRY Win32CreatePointer(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2441,12 +2438,6 @@ APIRET APIENTRY Win32GetMinPosition(void)
     return unimplemented(__FUNCTION__);
 }
 
-//APIRET APIENTRY Win32GetMsg(void)
-//{
-//    return unimplemented(__FUNCTION__);
-//}
-
-
 APIRET APIENTRY Win32GetNextWindow(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2703,19 +2694,7 @@ APIRET APIENTRY Win32OpenClipbrd(void)
 }
 
 
-APIRET APIENTRY Win32PeekMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32PopupMenu(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32PostMsg(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3139,24 +3118,10 @@ APIRET APIENTRY Win32RegisterSeamlessProc(void)
     return unimplemented(__FUNCTION__);
 }
 
-
-APIRET APIENTRY Win32RegisterUserDatatype(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32RegisterUserMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32ReleaseErasePS(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
 
 APIRET APIENTRY Win32ReleaseHook(void)
 {
@@ -5499,11 +5464,6 @@ APIRET APIENTRY Win16SendDlgItemMsg(void)
 
 
 APIRET APIENTRY Win16SendMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-APIRET APIENTRY Win32SendMsg(void)
 {
     return unimplemented(__FUNCTION__);
 }

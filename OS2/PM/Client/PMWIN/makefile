@@ -11,17 +11,18 @@ TARGET_CLASS = LIBRARY
 #ADD_LINKOPT  = lib os2386.lib lib clib3r.lib segment type DATA shared
 #DLL     = 1
 DLLOPT  = initinstance terminstance
-OPTIONS = manyautodata, caseexact
 #ADD_COPT = -i=..\include
 #ADD_LINKOPT  = lib os2386.lib lib clib3r.lib
 
 !ifndef TARGETBLD
 SRCDIR  = $(MYDIR)
+OPTIONS = manyautodata,
 !else
 SRCDIR  = $(MYDIR)..$(SEP)
 ADD_COPT = -bt=nt
 !endif
 
+OPTIONS += caseexact
 
 IMPORTS = WinInitialize      PMMERGE.5201,  &
           WinTerminate       PMMERGE.5396,  &
@@ -764,7 +765,7 @@ IMPORTS = WinInitialize      PMMERGE.5201,  &
           LookupAtom                   PMMERGE.10020,  &
           DaxOpenClipbrd               PMMERGE.10021
 
-EXPORTS = WinInitialize.              00763,  &
+EXPORTS = WinInitialize.763,  &
           WinTerminate.               00888,  &
           WinCreateMsgQueue.          00716,  &
           WinDestroyMsgQueue.         00726,  &
