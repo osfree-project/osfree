@@ -2042,12 +2042,6 @@ APIRET APIENTRY Win32CallMsgFilter(void)
 }
 
 
-APIRET APIENTRY Win32CancelShutdown(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32ChangeSwitchEntry(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2903,12 +2897,6 @@ APIRET APIENTRY Win32QueryProcessCP(void)
 }
 
 
-APIRET APIENTRY Win32QueryQueueInfo(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32QuerySendMsg(void)
 {
     return unimplemented(__FUNCTION__);
@@ -3126,12 +3114,6 @@ APIRET APIENTRY Win32ReplyMsg(void)
 }
 
 
-APIRET APIENTRY Win32RequestMutexSem(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32SaveWindowPos(void)
 {
     return unimplemented(__FUNCTION__);
@@ -3199,12 +3181,6 @@ APIRET APIENTRY Win32SetCapture(void)
 
 
 APIRET APIENTRY Win32SetCharXlateTbl(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32SetClassMsgInterest(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3288,24 +3264,6 @@ APIRET APIENTRY Win32SetKeyboardStateTable(void)
 }
 
 
-APIRET APIENTRY Win32SetMsgInterest(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32SetMsgMode(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-//APIRET APIENTRY Win32SetMultWindowPos(void);
-
-
-//APIRET APIENTRY Win32SetOwner(void);
-
-
 APIRET APIENTRY WinSetPaletteMode(void)
 {
     return unimplemented(__FUNCTION__);
@@ -3346,12 +3304,6 @@ APIRET APIENTRY Win32SetRect(void)
 
 
 APIRET APIENTRY Win32SetRectEmpty(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32SetSynchroMode(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3590,18 +3542,6 @@ APIRET APIENTRY Win32ValidateRegion(void)
 
 
 APIRET APIENTRY Win32VisRegionNotify(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32WaitEventSem(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32WaitMuxWaitSem(void)
 {
     return unimplemented(__FUNCTION__);
 }
