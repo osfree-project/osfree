@@ -1,3 +1,12 @@
+/*!
+ * @file windowmgr.cpp
+ * @brief Client-side window manager proxies (PMMERGE).
+ *
+ * Implements the Win* window-lifecycle entry points exported by
+ * PMMERGE.DLL on the client. Each proxy packs its arguments into a
+ * Win*_Args structure and posts it to the server via SendWinAsync /
+ * Fc_SesSendCommand, then returns the server's ulResult.
+ */
 #define INCL_PM
 #include "F_platform.h"
 #include "F_cmd.h"

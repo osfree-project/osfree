@@ -1,3 +1,11 @@
+/*!
+ * @file load.cpp
+ * @brief Client-side dynamic loading helpers (PMMERGE).
+ *
+ * Implements WinLoadLibrary and WinLoadProcedure on top of the
+ * OS/2 module manager (DosLoadModule / DosQueryProcAddr).
+ */
+
 #define INCL_DOSERRORS
 #define INCL_DOSMODULEMGR
 #define INCL_WINLOAD
@@ -6,6 +14,14 @@
 extern "C"
 {
 
+/*!
+ * @brief Load a dynamic link library.
+ * @param [in] hab        Anchor block handle.
+ * @param [in] pszLibName Module file name.
+ * @return Module handle cast to HLIB.
+ * @retval !NULL  Module loaded successfully.
+ * @retval NULLHANDLE  DosLoadModule failed.
+ */
 HLIB APIENTRY Win32LoadLibrary(HAB hab, PCSZ pszLibName)
 {
   APIRET rc;
@@ -18,6 +34,15 @@ HLIB APIENTRY Win32LoadLibrary(HAB hab, PCSZ pszLibName)
   return (HLIB)hmod;
 };
 
+/*!
+ * @brief Query the address of a procedure in a loaded module.
+ * @param [in] a  Anchor block handle.
+ * @param [in] b  Module handle (HLIB).
+ * @param [in] c  Procedure name.
+ * @return Procedure address cast to PFNWP.
+ * @retval !NULL  Address resolved.
+ * @retval NULL   DosQueryProcAddr failed.
+ */
 PFNWP APIENTRY Win32LoadProcedure(HAB a, HLIB b, PCSZ c)
 {
   APIRET rc;

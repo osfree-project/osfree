@@ -17,7 +17,8 @@
 /* ======================================================================== */
 
 /*!
- * @brief Default constructor.
+ * @brief Default constructor for an unused window slot.
+ * @return Nothing.
  */
 Fs_Wnd::Fs_Wnd()
     : m_bUsed(FALSE), m_iHwnd(0), m_iHab(0), m_hdc(NULL),
@@ -37,7 +38,8 @@ Fs_Wnd::Fs_Wnd()
 }
 
 /*!
- * @brief Virtual destructor.
+ * @brief Destructor for the window.
+ * @return Nothing.
  */
 Fs_Wnd::~Fs_Wnd()
 {
@@ -45,10 +47,12 @@ Fs_Wnd::~Fs_Wnd()
 }
 
 /*!
- * @brief Initialise window identity.
- * @param [in] iHwnd  Server-assigned HWND.
- * @param [in] iHab   Owning HAB id.
- * @return TRUE on success, FALSE if iHwnd == 0.
+ * @brief Initialize window identity.
+ * @param [in] iHwnd  Server-assigned window handle.
+ * @param [in] iHab   Owning HAB identifier.
+ * @return TRUE on success, FALSE if hwnd is 0.
+ * @retval TRUE   Slot initialized.
+ * @retval FALSE  hwnd is 0 (reserved for NULLHANDLE).
  */
 BOOL Fs_Wnd::Init(ULONG iHwnd, ULONG iHab)
 {
@@ -81,8 +85,10 @@ void Fs_Wnd::Shutdown()
 }
 
 /*!
- * @brief Return the window DC, opening it on first use.
- * @return Valid HDC or NULLHANDLE on error.
+ * @brief Ensure the window has a device context.
+ * @return HDC handle, or NULLHANDLE on failure.
+ * @retval !NULLHANDLE  DC created or already present.
+ * @retval NULLHANDLE   DC creation failed.
  */
 HDC Fs_Wnd::EnsureDC()
 {
@@ -148,11 +154,12 @@ void Fs_Wnd::ResetDC()
 }
 
 /*!
- * @brief Server-side equivalent of WinBeginPaint.
- * @param [in] hpsIn       Caller presentation space, or NULLHANDLE.
- * @param [in] prclBounds  Bounding rectangle in window coordinates,
- *                         NULL means no bounding rectangle.
- * @return Presentation space handle, NULLHANDLE on error.
+ * @brief Begin a paint cycle for the window.
+ * @param [in] hpsIn       Optional PS to reuse, or NULLHANDLE.
+ * @param [in] prclBounds  Optional bounding rectangle, or NULL.
+ * @return Paint PS handle, or NULLHANDLE on failure.
+ * @retval !NULLHANDLE  Paint PS ready for drawing.
+ * @retval NULLHANDLE   Paint already owned or PS creation failed.
  */
 HPS Fs_Wnd::BeginPaint(HPS hpsIn, const RECTL *prclBounds)
 {
@@ -236,9 +243,11 @@ HPS Fs_Wnd::BeginPaint(HPS hpsIn, const RECTL *prclBounds)
 }
 
 /*!
- * @brief Server-side equivalent of WinEndPaint.
- * @param [in] hps  Presentation space returned by BeginPaint.
- * @return TRUE on success, FALSE if hps does not match the paint.
+ * @brief End a paint cycle.
+ * @param [in] hps  Paint PS returned by BeginPaint.
+ * @return TRUE on success, FALSE if hps does not match.
+ * @retval TRUE   Paint cycle ended, PS released.
+ * @retval FALSE  hps is NULLHANDLE or does not match the paint PS.
  */
 BOOL Fs_Wnd::EndPaint(HPS hps)
 {
@@ -277,11 +286,12 @@ BOOL Fs_Wnd::EndPaint(HPS hps)
 }
 
 /*!
- * @brief Union a rectangle into the window update region.
- * @param [in] prcl  Rectangle in window coordinates; NULL means the
- *                   whole window.
- * @return TRUE if the update region was empty before this call.
- */
+@brief Add a rectangle to the update region.
+@param [in] prcl  Rectangle in window coordinates; NULL means the whole window.
+@return TRUE if the region was empty before this call.
+@retval TRUE   Region was empty, now contains prcl.
+@retval FALSE  Region already had rectangles, prcl merged in.
+*/
 BOOL Fs_Wnd::AddUpdateRect(const RECTL *prcl)
 {
     RECTL rcl;
@@ -351,15 +361,17 @@ PFNWNDPROC Fs_Wnd::SetWndProc(PFNWNDPROC pfnwpNew)
     m_pfnwp = pfnwpNew;
     return pfnwpOld;
 }
-
 /*!
- * @brief Server-side default window procedure (DefWindowProc).
- * @param [in] pOwner  Owning registry.
- * @param [in] msg     Message id.
- * @param [in] mp1     First message parameter.
- * @param [in] mp2     Second message parameter.
- * @return Message result (MRESULT).
- */
+@brief Window procedure for message dispatch.
+@param [in] pOwner  Owning registry.
+@param [in] msg     Message identifier.
+@param [in] mp1     First message parameter.
+@param [in] mp2     Second message parameter.
+@return Message result.
+@retval 0              Default processing or no result.
+@retval MRFROMSHORT    Short result packed in MRESULT.
+@retval MRFROMLONG     Long result packed in MRESULT.
+*/
 MRESULT Fs_Wnd::WndProc(Fs_WndList *pOwner, ULONG msg,
                         MPARAM mp1, MPARAM mp2)
 {
@@ -476,8 +488,9 @@ MRESULT Fs_Wnd::WndProc(Fs_WndList *pOwner, ULONG msg,
 /* ======================================================================== */
 
 /*!
- * @brief Create the window registry and its OS/2 mutex.
- */
+@brief Create the window registry and its OS/2 mutex.
+@return Nothing (constructor).
+*/
 Fs_WndList::Fs_WndList()
     : m_ulNextHwnd(1)
 {
@@ -494,8 +507,9 @@ Fs_WndList::Fs_WndList()
 }
 
 /*!
- * @brief Delete all remaining windows and close the registry mutex.
- */
+@brief Delete all remaining windows and close the registry mutex.
+@return Nothing (destructor).
+*/
 Fs_WndList::~Fs_WndList()
 {
     int i;
@@ -546,11 +560,13 @@ static Fs_Wnd *CreateWndInstance(const char *pszClass)
 }
 
 /*!
- * @brief Allocate a new window slot and instantiate its class object.
- * @param [in]  iHab      Owning HAB id.
- * @param [in]  pszClass  Window class name.
- * @param [out] pNewHwnd  Receives the freshly assigned HWND.
- * @return Allocated Fs_Wnd* pointer, or NULL on failure.
+ * @brief Create a new window in the registry.
+ * @param [in] iHab      Owning HAB identifier.
+ * @param [in] pszClass  Window class name, or NULL for base class.
+ * @param [out] pNewHwnd Receives the new window handle.
+ * @return Pointer to the new window, or NULL on failure.
+ * @retval !NULL  Window created and registered.
+ * @retval NULL   No free slot or registry limit reached.
  */
 Fs_Wnd *Fs_WndList::Create(ULONG iHab, const char *pszClass, ULONG *pNewHwnd)
 {
@@ -600,9 +616,11 @@ Fs_Wnd *Fs_WndList::Create(ULONG iHab, const char *pszClass, ULONG *pNewHwnd)
 }
 
 /*!
- * @brief Find a window by HWND.
+ * @brief Find a window by handle.
  * @param [in] iHwnd  Window handle.
- * @return Window pointer or NULL if not found.
+ * @return Window pointer, or NULL if not found.
+ * @retval !NULL  Window with the given handle.
+ * @retval NULL   iHwnd is 0 or no window matches.
  */
 Fs_Wnd *Fs_WndList::Find(ULONG iHwnd)
 {
@@ -623,10 +641,12 @@ Fs_Wnd *Fs_WndList::Find(ULONG iHwnd)
 }
 
 /*!
- * @brief Find a child window of parent by id.
- * @param [in] hwndParent  Parent HWND.
- * @param [in] id          Child window id.
- * @return Matching child pointer or NULL.
+ * @brief Find a child window by parent and ID.
+ * @param [in] hwndParent  Parent window handle.
+ * @param [in] id          Child window ID.
+ * @return Child window pointer, or NULL if not found.
+ * @retval !NULL  Child window with the given parent and ID.
+ * @retval NULL   No matching child window.
  */
 Fs_Wnd *Fs_WndList::WindowFromID(ULONG hwndParent, ULONG id)
 {
@@ -649,9 +669,11 @@ Fs_Wnd *Fs_WndList::WindowFromID(ULONG hwndParent, ULONG id)
 }
 
 /*!
- * @brief Destroy one window slot and delete its C++ object.
- * @param [in] iHwnd  Window handle.
- * @return TRUE if found and destroyed.
+ * @brief Destroy a window and remove it from the registry.
+ * @param [in] iHwnd  Window handle to destroy.
+ * @return TRUE on success, FALSE if the window was not found.
+ * @retval TRUE   Window destroyed and slot freed.
+ * @retval FALSE  iHwnd is 0 or no window matches.
  */
 BOOL Fs_WndList::Destroy(ULONG iHwnd)
 {
@@ -689,10 +711,12 @@ BOOL Fs_WndList::Destroy(ULONG iHwnd)
 }
 
 /*!
-• @brief Destroy all windows owned by a given HAB.
-• @param [in] iHab  Owning HAB id.
-• @return Number of windows destroyed.
-*/
+ * @brief Destroy all windows owned by a HAB.
+ * @param [in] iHab  HAB identifier.
+ * @return Number of windows destroyed.
+ * @retval 0   No windows owned by iHab.
+ * @retval >0  Count of destroyed windows.
+ */
 int Fs_WndList::DestroyByHab(ULONG iHab)
 {
 Fs_Wnd *apToDelete[F_MAX_WINDOWS];
@@ -709,11 +733,14 @@ delete apToDelete[i];F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
 (unsigned long)iHab, n);
 return n;
 }
+
 /*!
-• @brief Count windows owned by a given HAB.
-• @param [in] iHab  Owning HAB id.
-• @return Count of matching windows.
-*/
+ * @brief Count windows owned by a HAB.
+ * @param [in] iHab  Owning HAB id.
+ * @return Count of matching windows.
+ * @retval 0   No windows owned by iHab.
+ * @retval >0  Count of windows.
+ */
 int Fs_WndList::CountByHab(ULONG iHab)
 {
 int n = 0, i;if (iHab == 0) return 0;Lock();
@@ -724,10 +751,13 @@ n++;
 Unlock();
 return n;
 }
+
 /*!
-• @brief Count all active windows in the registry.
-• @return Number of used slots.
-*/
+ * @brief Count all active windows in the registry.
+ * @return Number of used slots.
+ * @retval 0   Registry is empty.
+ * @retval >0  Count of active windows.
+ */
 int Fs_WndList::CountActive()
 {
 int n = 0, i;Lock();
@@ -736,11 +766,12 @@ if (m_apWnds[i]) n++;
 Unlock();
 return n;
 }
+
 /*!
-• @brief Place hwnd in the sibling Z-order.
-• @param [in] hwnd              Window to move.
-• @param [in] hwndInsertBehind  HWND_TOP, HWND_BOTTOM, or a sibling.
-*/
+ * @brief Place a window in the sibling Z-order.
+ * @param [in] hwnd              Window to move.
+ * @param [in] hwndInsertBehind  HWND_TOP, HWND_BOTTOM, or a sibling.
+ */
 void Fs_WndList::PlaceWindow(ULONG hwnd, ULONG hwndInsertBehind)
 {
 int   hwndSlot = -1;
@@ -834,14 +865,16 @@ stack[nStack++] = m_apWnds[i]->GetHwnd();
 Unlock();for (i = nDestroy - 1; i >= 0; i--)
 Destroy(toDestroy[i]);F_DbgCtxExitf(ctx, "%d window(s) destroyed", nDestroy);
 }
+
 /*!
-• @brief Route one message to its target window's virtual WndProc.
-• @param [in] hwnd  Target window handle.
-• @param [in] msg   Message identifier.
-• @param [in] mp1   First message parameter.
-• @param [in] mp2   Second message parameter.
-• @return Message result (MRESULT).
-*/
+ * @brief Dispatch a message to a window.
+ * @param [in] hwnd  Target window handle.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return Message result from the window procedure.
+ * @retval 0   Window not found or default processing.
+ */
 MRESULT Fs_WndList::DispatchMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
     Fs_Wnd *pWnd;
@@ -872,12 +905,14 @@ MRESULT Fs_WndList::DispatchMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 extern Fs_Server *g_pServer;
 
 /*!
- * @brief Post a message asynchronously to a window's owning HAB queue.
+ * @brief Post a message to a window's queue.
  * @param [in] hwnd  Target window handle.
  * @param [in] msg   Message identifier.
  * @param [in] mp1   First message parameter.
  * @param [in] mp2   Second message parameter.
- * @return TRUE if queued, FALSE otherwise.
+ * @return TRUE on success, FALSE if the window or queue was not found.
+ * @retval TRUE   Message posted to the queue.
+ * @retval FALSE  Window not found, no queue, or queue full.
  */
 BOOL Fs_WndList::PostMsg(ULONG hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
@@ -938,14 +973,13 @@ BOOL Fs_WndList::PostQuit(ULONG iHwnd)
 }
 
 /*!
- * @brief Post WM_PAINT to all visible windows intersecting a region.
- * @param [in] x           Left edge of the invalidated region.
- * @param [in] y           Bottom edge of the invalidated region.
- * @param [in] cx          Width of the invalidated region.
- * @param [in] cy          Height of the invalidated region.
- * @param [in] hwndExclude Window to skip (0 to skip none).
- * @return Nothing.
- */
+@brief Post WM_PAINT to all visible windows intersecting a region.
+@param [in] x           Left edge of the invalidated region.
+@param [in] y           Bottom edge of the invalidated region.
+@param [in] cx          Width of the invalidated region.
+@param [in] cy          Height of the invalidated region.
+@param [in] hwndExclude Window to skip (0 to skip none).
+*/
 void Fs_WndList::InvalidateRect(LONG x, LONG y, LONG cx, LONG cy,
                                 ULONG hwndExclude)
 {
@@ -983,10 +1017,12 @@ void Fs_WndList::InvalidateRect(LONG x, LONG y, LONG cx, LONG cy,
 }
 
 /*!
- * @brief Change window visibility and trigger expose repaints.
+ * @brief Set the window visibility state.
  * @param [in] hwnd      Window handle.
  * @param [in] bVisible  TRUE to show, FALSE to hide.
- * @return TRUE if the window was found, FALSE otherwise.
+ * @return TRUE if the state changed, FALSE if already in that state.
+ * @retval TRUE   Visibility changed.
+ * @retval FALSE  Window not found or already in requested state.
  */
 BOOL Fs_WndList::SetWindowVisible(ULONG hwnd, BOOL bVisible)
 {
@@ -1017,13 +1053,14 @@ BOOL Fs_WndList::SetWindowVisible(ULONG hwnd, BOOL bVisible)
 }
 
 /*!
- * @brief Invalidate a window rectangle and queue WM_PAINT if needed.
- * @param [in] hwnd    Target window handle.
- * @param [in] prcl    Rectangle in window coordinates; NULL means the
- *                     whole window.
- * @param [in] bErase  Accepted for API compatibility; unused yet.
- * @return TRUE if the window was found, FALSE otherwise.
- */
+@brief Invalidate a rectangle for repaint.
+@param [in] hwnd      Target window handle.
+@param [in] prcl      Rectangle to invalidate, or NULL for the whole window.
+@param [in] bErase    TRUE to erase the background.
+@return TRUE if the rectangle was added to the update region.
+@retval TRUE   Rectangle invalidated.
+@retval FALSE  Invalid rectangle or window not visible.
+*/
 BOOL Fs_WndList::InvalidateRect(ULONG hwnd, const RECTL *prcl, BOOL bErase)
 {
     Fs_Wnd *pWnd;
@@ -1041,9 +1078,11 @@ BOOL Fs_WndList::InvalidateRect(ULONG hwnd, const RECTL *prcl, BOOL bErase)
 }
 
 /*!
- * @brief Find the window whose BeginPaint handed out this PS.
- * @param [in] hps  Presentation space handle.
- * @return Window pointer, or NULL if no paint owns this PS.
+ * @brief Find a window by its paint PS handle.
+ * @param [in] hps  Paint PS handle.
+ * @return Window pointer, or NULL if not found.
+ * @retval !NULL  Window with the given paint PS.
+ * @retval NULL   hps is NULLHANDLE or no window matches.
  */
 Fs_Wnd *Fs_WndList::FindByPaintPS(HPS hps)
 {

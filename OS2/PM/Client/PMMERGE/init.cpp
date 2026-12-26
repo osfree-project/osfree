@@ -1,3 +1,11 @@
+/*!
+ * @file init.cpp
+ * @brief PMMERGE.DLL initialisation and termination support.
+ *
+ * Resolves optional DOSCALLS entry points used for diagnostic
+ * logging of the client library.
+ */
+
 /*  PMMERGE.DLL init/term: 
  *  (Load the communication backend)
  */
@@ -14,13 +22,30 @@
 
 //class F_ClientConfig FPM_config;
 
-// DosLogWrite ordinal
+/*!
+ * @def LOG_ORD
+ * @brief DOSCALLS ordinal number of the DosLogWrite entry point.
+ */
 #define LOG_ORD 1112
 
+/*!
+ * @typedef logwrt_t
+ * @brief Prototype of the DosLogWrite DOSCALLS entry point.
+ * @param [in] s  NUL-terminated message string.
+ * @return OS/2 APIRET status code.
+ */
 typedef APIRET APIENTRY (*logwrt_t)(PSZ s);
 
+/*! @brief Resolved DosLogWrite address; NULL until log_init succeeds. */
 logwrt_t DosLogWrite = 0;
 
+/*!
+ * @brief Resolve the optional DosLogWrite entry point from DOSCALLS.
+ *
+ * Looks up DOSCALLS ordinal LOG_ORD and stores the address in
+ * DosLogWrite. Returns silently when the module or the ordinal is
+ * unavailable.
+ */
 void log_init(void)
 {
   long __syscall (*pfn)(void);

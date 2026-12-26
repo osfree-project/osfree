@@ -1,3 +1,13 @@
+/*!
+ * @file common.cpp
+ * @brief Client-side transport helpers for the PMMERGE wire protocol.
+ *
+ * Implements the asynchronous command/response helpers used by the
+ * Win* client proxies: SendWinAsync for commands whose reply payload
+ * is not needed by the caller, and SendWinAsyncData for commands whose
+ * reply payload must be copied back into the caller's argument block.
+ */
+
 #define INCL_PM
 #define INCL_WINWINDOWMGR
 #define INCL_WINMESSAGEMGR
@@ -21,7 +31,21 @@ struct FPM_RESP_HEADER {
     ULONG ulLastError;
 };
 
-/*! @brief Send one async WIN command with payload; return server ulResult. */
+/*!
+ * @brief Send one async WIN command with payload and return the server result.
+ *
+ * Posts the command, the argument size and the argument payload to the
+ * session, then waits for the 16-byte response header. Any reply payload
+ * is discarded; use SendWinAsyncData when the caller must receive it.
+ *
+ * @param [in] fnCode  NWin* opcode, async form without NWIN_SYNC_FLAG.
+ * @param [in] data    Primary handle passed to Fc_SesPostCommand.
+ * @param [in] args    Input payload; may be NULL when cbArgs is 0.
+ * @param [in] cbArgs  Size of @p args in bytes.
+ * @return Server ulResult on success.
+ * @retval 0   Transport error, non-zero ulStatus, or short response.
+ * @retval >0  Server ulResult: BOOL, handle, or MRESULT.
+ */
 ULONG SendWinAsync(ULONG fnCode, ULONG data, const void *args, ULONG cbArgs)
 {
     struct FPM_RESP_HEADER resp;

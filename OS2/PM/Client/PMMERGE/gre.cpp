@@ -1,3 +1,8 @@
+/*!
+ * @file gre.cpp
+ * @brief Client-side GPI / GRE entry points (PMMERGE).
+ */
+
 #define INCL_PM
 #include "F_platform.h"
 #include "F_cmd.h"

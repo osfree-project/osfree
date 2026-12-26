@@ -1,3 +1,7 @@
+/*!
+ * @file messagemgr.cpp
+ * @brief Client-side message manager proxies (PMMERGE).
+ */
 #define INCL_BASE
 #define INCL_PM
 #define INCL_WINWINDOWMGR

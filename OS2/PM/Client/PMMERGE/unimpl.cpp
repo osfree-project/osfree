@@ -1,3 +1,12 @@
+/*!
+ * @file unimpl.cpp
+ * @brief Stub implementations for unimplemented Presentation Manager functions.
+ *
+ * This file provides placeholder entry points for PM API functions that
+ * have not yet been implemented in the client proxy layer. Each function
+ * logs a diagnostic message and returns a default failure or zero value.
+ */
+
 extern "C" {
 
 #define INCL_BASE
@@ -138,11 +147,6 @@ BOOL    APIENTRY Win32EnableWindow(HWND hwnd,  BOOL fEnable)
 {
     return unimplemented(__FUNCTION__);
 }
-
-//BOOL    APIENTRY Win32EndPaint(HPS hps)
-//{
-//    return unimplemented(__FUNCTION__);
-//}
 
 BOOL    APIENTRY Win32ReleasePS(HPS hps)
 {
@@ -2012,12 +2016,6 @@ APIRET APIENTRY Win32BeginEnumWindows(void)
 }
 
 
-//APIRET APIENTRY Win32BeginPaint(void)
-//{
-//    return unimplemented(__FUNCTION__);
-//}
-
-
 APIRET APIENTRY Win32BuildPtrHandle(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2138,16 +2136,10 @@ APIRET APIENTRY Win32CreatePointerIndirect(void)
 }
 
 
-//APIRET APIENTRY Win32CreateStdWindow(void);
-
-
 APIRET APIENTRY Win32CreateSwitchEntry(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32CreateWindow(void);
 
 
 APIRET APIENTRY Win32DdeInitiate(void)
@@ -2180,19 +2172,10 @@ APIRET APIENTRY Win32DefDlgProc(void)
 }
 
 
-//APIRET APIENTRY Win32DefWindowProc(void);
-
-
 APIRET APIENTRY Win32DeleteAtom(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32DeleteLibrary(void);
-
-
-//APIRET APIENTRY Win32DeleteProcedure(void);
 
 
 APIRET APIENTRY Win32DestroyAccelTable(void)
@@ -2213,25 +2196,16 @@ APIRET APIENTRY Win32DestroyCursor(void)
 }
 
 
-//APIRET APIENTRY Win32DestroyMsgQueue(void);
-
-
 APIRET APIENTRY Win32DestroyPointer(void)
 {
     return unimplemented(__FUNCTION__);
 }
 
 
-//APIRET APIENTRY Win32DestroyWindow(void);
-
-
 APIRET APIENTRY Win32DismissDlg(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32DispatchMsg(void);
 
 
 APIRET APIENTRY Win32DlgBox(void)
@@ -2276,19 +2250,10 @@ APIRET APIENTRY Win32EnablePhysInput(void)
 }
 
 
-//APIRET APIENTRY Win32EnableWindow(void);
-
-
-//APIRET APIENTRY Win32EnableWindowUpdate(void);
-
-
 APIRET APIENTRY Win32EndEnumWindows(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32EndPaint(void);
 
 
 APIRET APIENTRY Win32EndProgram(void)
@@ -2494,9 +2459,6 @@ APIRET APIENTRY Win32InvertRect(void)
 }
 
 
-//APIRET APIENTRY Win32IsChild(void);
-
-
 APIRET APIENTRY Win32IsPhysInputEnabled(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2516,19 +2478,10 @@ APIRET APIENTRY Win32IsThreadActive(void)
 }
 
 
-//APIRET APIENTRY Win32IsWindow(void);
-
-
-//APIRET APIENTRY Win32IsWindowEnabled(void);
-
-
 APIRET APIENTRY Win32IsWindowShowing(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32IsWindowVisible(void);
 
 
 APIRET APIENTRY Win32JiggleMouse(void)
@@ -2555,9 +2508,6 @@ APIRET APIENTRY Win32LoadDlg(void)
 }
 
 
-//APIRET APIENTRY Win32LoadLibrary(void);
-
-
 APIRET APIENTRY Win32LoadMenu(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2574,9 +2524,6 @@ APIRET APIENTRY Win32LoadPointer(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32LoadProcedure(void);
 
 
 APIRET APIENTRY Win32LoadString(void)
@@ -2653,9 +2600,6 @@ APIRET APIENTRY Win32MsgSemWait(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32MultWindowFromIDs(void);
 
 
 APIRET APIENTRY Win32NextChar(void)
@@ -2999,19 +2943,10 @@ APIRET APIENTRY Win32QueryVisibleRegion(void)
 }
 
 
-//APIRET APIENTRY Win32QueryWindow(void);
-
-
-//APIRET APIENTRY Win32QueryWindowDC(void);
-
-
 APIRET APIENTRY Win32QueryWindowModel(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32QueryWindowPos(void);
 
 
 APIRET APIENTRY Win32QueryWindowProcess(void)
@@ -3024,15 +2959,6 @@ APIRET APIENTRY Win32QueryWindowPtr(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32QueryWindowRect(void);
-
-
-//APIRET APIENTRY Win32QueryWindowText(void);
-
-
-//APIRET APIENTRY Win32QueryWindowTextLength(void);
 
 
 APIRET APIENTRY Win32QueryWindowThunkProc(void)
@@ -3091,9 +3017,6 @@ APIRET APIENTRY Win32ReleaseHook(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32ReleasePS(void);
 
 
 APIRET APIENTRY Win32RemovePresParam(void)
@@ -3270,9 +3193,6 @@ APIRET APIENTRY WinSetPaletteMode(void)
 }
 
 
-//APIRET APIENTRY Win32SetParent(void);
-
-
 APIRET APIENTRY Win32SetPointer(void)
 {
     return unimplemented(__FUNCTION__);
@@ -3357,16 +3277,10 @@ APIRET APIENTRY Win32SetWindowBits(void)
 }
 
 
-//APIRET APIENTRY Win32SetWindowPos(void);
-
-
 APIRET APIENTRY Win32SetWindowPtr(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32SetWindowText(void);
 
 
 APIRET APIENTRY Win32SetWindowThunkProc(void)
@@ -3403,9 +3317,6 @@ APIRET APIENTRY Win32ShowTrackRect(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32ShowWindow(void);
 
 
 APIRET APIENTRY Win32StartApp(void)
@@ -3471,9 +3382,6 @@ APIRET APIENTRY Win32SystemShutdown(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32Terminate(void);
 
 
 APIRET APIENTRY Win32TerminateApp(void)
@@ -3551,12 +3459,6 @@ APIRET APIENTRY Win32WakeThread(void)
 {
     return unimplemented(__FUNCTION__);
 }
-
-
-//APIRET APIENTRY Win32WindowFromDC(void);
-
-
-//APIRET APIENTRY Win32WindowFromID(void);
 
 
 APIRET APIENTRY Win32WindowFromPoint(void)
