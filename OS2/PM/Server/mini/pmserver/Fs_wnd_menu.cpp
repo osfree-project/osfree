@@ -8,29 +8,69 @@
 
 #include <string.h>
 
-/*! @brief Default horizontal padding per action-bar item in pels. */
+/*!
+ * @def F_MENU_HBAR_PAD_X
+ * @brief Default horizontal padding per action-bar item in pels.
+ */
 #define F_MENU_HBAR_PAD_X   12L
-/*! @brief Estimated character cell width in pels (placeholder font metric). */
+
+/*!
+ * @def F_MENU_CHAR_W
+ * @brief Estimated character cell width in pels (placeholder font metric).
+ */
 #define F_MENU_CHAR_W       8L
-/*! @brief Default vertical item height in pels. */
+
+/*!
+ * @def F_MENU_ITEM_H
+ * @brief Default vertical item height in pels.
+ */
 #define F_MENU_ITEM_H       20L
-/*! @brief Vertical separator height in pels. */
+
+/*!
+ * @def F_MENU_SEP_H
+ * @brief Vertical separator height in pels.
+ */
 #define F_MENU_SEP_H        6L
-/*! @brief Horizontal separator width in pels. */
+
+/*!
+ * @def F_MENU_SEP_W
+ * @brief Horizontal separator width in pels.
+ */
 #define F_MENU_SEP_W        6L
-/*! @brief Left text inset in a vertical item, clearing the check glyph. */
+
+/*!
+ * @def F_MENU_TEXT_X0
+ * @brief Left text inset in a vertical item, clearing the check glyph.
+ */
 #define F_MENU_TEXT_X0      16L
-/*! @brief Right text reserve in a vertical item, clearing the submenu arrow. */
+
+/*!
+ * @def F_MENU_TEXT_X1
+ * @brief Right text reserve in a vertical item, clearing the submenu arrow.
+ */
 #define F_MENU_TEXT_X1      12L
-/*! @brief Horizontal text inset on each side of an action-bar item. */
+
+/*!
+ * @def F_MENU_TEXT_HPAD
+ * @brief Horizontal text inset on each side of an action-bar item.
+ */
 #define F_MENU_TEXT_HPAD    6L
-/*! @brief Vertical text inset inside an item rectangle. */
+
+/*!
+ * @def F_MENU_TEXT_PAD_Y
+ * @brief Vertical text inset inside an item rectangle.
+ */
 #define F_MENU_TEXT_PAD_Y   4L
-/*! @brief Outer margin of a vertical popup frame, in pels. */
+
+/*!
+ * @def F_MENU_POPUP_MARGIN
+ * @brief Outer margin of a vertical popup frame, in pels.
+ */
 #define F_MENU_POPUP_MARGIN 2L
 
 /*!
  * @brief Construct a WC_MENU window.
+ * @return Nothing (constructor).
  */
 Fs_WndMenu::Fs_WndMenu()
     : m_cItems(0),
@@ -43,13 +83,17 @@ Fs_WndMenu::Fs_WndMenu()
 
 /*!
  * @brief Destroy a WC_MENU window.
+ * @return Nothing (destructor).
  */
 Fs_WndMenu::~Fs_WndMenu()
 {
 }
 
 /*!
- * @brief Return TRUE if this menu acts as a horizontal action bar.
+ * @brief Test whether this menu acts as a horizontal action bar.
+ * @return TRUE for action bar, FALSE for popup menu.
+ * @retval TRUE   Menu has MS_ACTIONBAR style or FID_MENU id.
+ * @retval FALSE  Menu is a popup or submenu.
  */
 BOOL Fs_WndMenu::IsActionBar() const
 {
@@ -59,7 +103,14 @@ BOOL Fs_WndMenu::IsActionBar() const
 }
 
 /*!
- * @brief Find item index by command ID (optionally recursing into submenus).
+ * @brief Find item index by command ID, optionally recursing into submenus.
+ * @param [in] id                 Command ID to find.
+ * @param [in] bIncludeSubmenus   TRUE to search recursively.
+ * @param [in] pOwner             Owning window registry.
+ * @param [out] ppTargetMenu      Receives the menu containing the item.
+ * @return Index of the item, or -1 if not found.
+ * @retval >=0  Index of the menu item.
+ * @retval -1   Item not found.
  */
 SHORT Fs_WndMenu::FindIndexById(USHORT id, BOOL bIncludeSubmenus,
                                 Fs_WndList *pOwner,
@@ -91,6 +142,8 @@ SHORT Fs_WndMenu::FindIndexById(USHORT id, BOOL bIncludeSubmenus,
 
 /*!
  * @brief Compute the preferred size of a vertical popup from its items.
+ * @param [out] pcx  Receives the preferred width.
+ * @param [out] pcy  Receives the preferred height.
  */
 void Fs_WndMenu::CalcPreferredSize(LONG *pcx, LONG *pcy) const
 {
@@ -115,6 +168,10 @@ void Fs_WndMenu::CalcPreferredSize(LONG *pcx, LONG *pcy) const
 
 /*!
  * @brief Outline the rectangle a caption will occupy.
+ * @param [in] hdc   Device context.
+ * @param [in] idx   Menu item index.
+ * @param [in] bSel  TRUE if the item is selected.
+ * @param [in] bDis  TRUE if the item is disabled.
  */
 void Fs_WndMenu::DrawTextPlaceholder(HDC hdc, SHORT idx,
                                      BOOL bSel, BOOL bDis) const
@@ -203,7 +260,12 @@ void Fs_WndMenu::RecalcLayout()
 }
 
 /*!
- * @brief Return item index containing window-relative point (x, y), or -1.
+ * @brief Return item index containing window-relative point, or -1.
+ * @param [in] x  X coordinate in window space.
+ * @param [in] y  Y coordinate in window space.
+ * @return Index of the hit item, or -1 if none.
+ * @retval >=0  Index of the menu item under the point.
+ * @retval -1   No item at the given coordinates.
  */
 SHORT Fs_WndMenu::HitTestItem(SHORT x, SHORT y) const
 {
@@ -220,6 +282,8 @@ SHORT Fs_WndMenu::HitTestItem(SHORT x, SHORT y) const
 
 /*!
  * @brief Post WM_MENUSELECT to owner/parent when selection changes.
+ * @param [in] pOwner  Owning window registry.
+ * @param [in] idx     Menu item index, or -1 for deselect.
  */
 void Fs_WndMenu::NotifyOwnerSelect(Fs_WndList *pOwner, SHORT idx)
 {
@@ -244,6 +308,9 @@ void Fs_WndMenu::NotifyOwnerSelect(Fs_WndList *pOwner, SHORT idx)
 
 /*!
  * @brief Update m_iSelected, schedule repaint, and optionally notify owner.
+ * @param [in] pOwner   Owning window registry.
+ * @param [in] newIdx   New selection index, or -1 to clear.
+ * @param [in] bNotify  TRUE to send notification to owner.
  */
 void Fs_WndMenu::SelectIndex(Fs_WndList *pOwner, SHORT newIdx, BOOL bNotify)
 {
@@ -261,7 +328,12 @@ void Fs_WndMenu::SelectIndex(Fs_WndList *pOwner, SHORT newIdx, BOOL bNotify)
 }
 
 /*!
- * @brief Find next non-separator, non-disabled item in direction step (+1/-1).
+ * @brief Find next non-separator, non-disabled item in direction step.
+ * @param [in] startIdx  Starting index.
+ * @param [in] step      Direction (+1 forward, -1 backward).
+ * @return Index of the next selectable item, or -1 if none.
+ * @retval >=0  Index of the next selectable item.
+ * @retval -1   No selectable item found.
  */
 SHORT Fs_WndMenu::NextSelectableIndex(SHORT startIdx, SHORT step) const
 {
@@ -284,6 +356,8 @@ SHORT Fs_WndMenu::NextSelectableIndex(SHORT startIdx, SHORT step) const
 
 /*!
  * @brief Enter interactive menu mode and notify owner with WM_INITMENU.
+ * @param [in] pOwner        Owning window registry.
+ * @param [in] bSelectFirst  TRUE to select the first item.
  */
 void Fs_WndMenu::EnterMenuMode(Fs_WndList *pOwner, BOOL bSelectFirst)
 {
@@ -305,6 +379,8 @@ void Fs_WndMenu::EnterMenuMode(Fs_WndList *pOwner, BOOL bSelectFirst)
 
 /*!
  * @brief Exit interactive menu mode, clear selection, and notify WM_MENUEND.
+ * @param [in] pOwner    Owning window registry.
+ * @param [in] bDismiss  TRUE to dismiss the menu.
  */
 void Fs_WndMenu::ExitMenuMode(Fs_WndList *pOwner, BOOL bDismiss)
 {
@@ -333,6 +409,10 @@ void Fs_WndMenu::ExitMenuMode(Fs_WndList *pOwner, BOOL bDismiss)
 
 /*!
  * @brief Execute or open submenu for item at idx.
+ * @param [in] pOwner    Owning window registry.
+ * @param [in] idx       Menu item index.
+ * @param [in] usCmdSrc  Command source (CMDSRC_MENU, CMDSRC_PUSHBUTTON, etc).
+ * @param [in] bPointer  TRUE if activated by pointer.
  */
 void Fs_WndMenu::ActivateItem(Fs_WndList *pOwner, SHORT idx,
                               USHORT usCmdSrc, BOOL bPointer)
@@ -384,7 +464,17 @@ void Fs_WndMenu::ActivateItem(Fs_WndList *pOwner, SHORT idx,
 }
 
 /*!
- * @brief Insert a menu item at iPos (or MIT_END / MIT_MEMERROR).
+ * @brief Insert a menu item at iPos.
+ * @param [in] iPos          Insertion position, or MIT_FIRST/MIT_END.
+ * @param [in] afStyle       Menu item style flags (MIS_*).
+ * @param [in] afAttr        Menu item attribute flags (MIA_*).
+ * @param [in] id            Menu item command ID.
+ * @param [in] hwndSubMenu   Submenu window handle, or NULLHANDLE.
+ * @param [in] hItem         Item handle.
+ * @param [in] pszText       Menu item text, or NULL.
+ * @return Index of the inserted item, or MIT_MEMERROR on failure.
+ * @retval >=0          Index of the inserted item.
+ * @retval MIT_MEMERROR Menu is full.
  */
 SHORT Fs_WndMenu::InsertEntry(SHORT iPos, USHORT afStyle, USHORT afAttr,
                               USHORT id, HWND hwndSubMenu, ULONG hItem,
@@ -427,8 +517,14 @@ SHORT Fs_WndMenu::InsertEntry(SHORT iPos, USHORT afStyle, USHORT afAttr,
 }
 
 /*!
-• @brief Remove item at idx, optionally destroying its attached submenu.
-*/
+ * @brief Remove item at idx, optionally destroying its attached submenu.
+ * @param [in] idx              Entry index.
+ * @param [in] bDestroySubmenu  TRUE to destroy the submenu window.
+ * @param [in] pOwner           Owning window registry.
+ * @return TRUE on success, FALSE if index is invalid.
+ * @retval TRUE   Entry deleted.
+ * @retval FALSE  Invalid index.
+ */
 BOOL Fs_WndMenu::DeleteEntryAt(SHORT idx, BOOL bDestroySubmenu, Fs_WndList *pOwner)
 {
     SHORT i;
@@ -450,13 +546,16 @@ BOOL Fs_WndMenu::DeleteEntryAt(SHORT idx, BOOL bDestroySubmenu, Fs_WndList *pOwn
 }
 
 /*!
-• @brief Menu (WC_MENU) window procedure.
-• @param [in] pOwner  Owning registry.
-• @param [in] msg     Message id.
-• @param [in] mp1     First message parameter.
-• @param [in] mp2     Second message parameter.
-• @return Message result (MRESULT).
-*/
+ * @brief Menu (WC_MENU) window procedure.
+ * @param [in] pOwner  Owning registry.
+ * @param [in] msg     Message identifier.
+ * @param [in] mp1     First message parameter.
+ * @param [in] mp2     Second message parameter.
+ * @return Message result (MRESULT).
+ * @retval 0              Default processing or no result.
+ * @retval MRFROMSHORT    Short result packed in MRESULT.
+ * @retval MRFROMLONG     Long result packed in MRESULT.
+ */
 MRESULT Fs_WndMenu::WndProc(Fs_WndList *pOwner, ULONG msg,
 MPARAM mp1, MPARAM mp2)
 {
