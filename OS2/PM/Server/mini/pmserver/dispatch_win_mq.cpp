@@ -452,10 +452,10 @@ case NWinSendMsg: {
         }
     }
 
-    Fs_Hab *pHabSend = m_habs.FindByIHab(pThread->GetIHab());
-    if (pHabSend) pHabSend->IncInSendMsg();
+    Fs_Hab *pHabSend = pThread->GetHab();
+    pHabSend->IncInSendMsg();
     MRESULT mres = m_wnds.DispatchMsg(a->hwnd, a->msg, mp1, mp2);
-    if (pHabSend) pHabSend->DecInSendMsg();
+    pHabSend->DecInSendMsg();
 
     /* Repack INOUT/OUT parameters back into the payload buffer.
        Format: [WinSendMsg_Args][cbBlob1][blob1][cbBlob2][blob2]. */
@@ -618,12 +618,7 @@ case NWinInSendMsg: {
         F_DbgCtxExitf(ctx, "0 (bad args)");
         return 0;
     }
-    pHab = m_habs.FindByIHab(a->iHab);
-    if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
-        F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
-                      (unsigned long)a->iHab);
-        return 0;
-    }
+    pHab = pThread->GetHab();
     lDepth = pHab->GetInSendMsg();
     F_DbgCtxExitf(ctx, "%d (depth=%ld)", lDepth > 0 ? 1 : 0, (long)lDepth);
     return (lDepth > 0) ? 1 : 0;
@@ -682,13 +677,8 @@ case NWinQueryQueueStatus: {
             F_DbgCtxExitf(ctx, "0 (bad args)");
             return 0;
         }
-        pHab = m_habs.FindByIHab(a->iHab);
-        if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
-            F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
-                          (unsigned long)a->iHab);
-            return 0;
-        }
-        pQ = pHab->GetQueue();
+        pHab = pThread->GetHab();
+        pQ   = pHab ? pHab->GetQueue() : NULL;
         if (!pQ || !pQ->HasLastMsg()) {
             F_DbgCtxExitf(ctx, "0 (no last message)");
             return 0;
@@ -716,12 +706,8 @@ case NWinQueryQueueStatus: {
             F_DbgCtxExitf(ctx, "0 (bad args)");
             return 0;
         }
-        pHab = m_habs.FindByIHab(a->iHab);
-        if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
-            F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
-                          (unsigned long)a->iHab);
-            return 0;
-        }
+        pHab = pThread->GetHab();
+        pQ   = pHab ? pHab->GetQueue() : NULL;
         pQ = pHab->GetQueue();
         t = (pQ && pQ->HasLastMsg()) ? pQ->GetLastMsgTime() : 0;
         F_DbgCtxExitf(ctx, "%lu", (unsigned long)t);
@@ -872,7 +858,7 @@ case NWinSetMsgInterest: {
         return 0;
     }
     pWnd = m_wnds.Find((ULONG)a->hwnd);
-    if (!pWnd || !pWnd->IsUsed() || pWnd->GetHab() != pHab->GetIHab()) {
+    if (!pWnd || !pWnd->IsUsed()) {
         F_DbgCtxExitf(ctx, "0 (hwnd=%lu not owned by caller)",
                       (unsigned long)a->hwnd);
         return 0;

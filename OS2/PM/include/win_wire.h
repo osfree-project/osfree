@@ -230,7 +230,6 @@ typedef struct _WinSetSynchroMode_Args {
  * flInterest widened from ULONG to LONG to match the PM prototype.
  */
 typedef struct _WinSetMsgInterest_Args {
-    ULONG iHab;       /*!< Anchor block handle of the caller. */
     HWND  hwnd;       /*!< Target window. */
     ULONG ulClass;    /*!< Message class selector. */
     LONG  lInterest;  /*!< Interest flags. */

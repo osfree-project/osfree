@@ -653,7 +653,6 @@ BOOL APIENTRY Win32SetMsgInterest(HWND hwnd, ULONG ulClass, LONG lInterest)
     F_DbgEnterContext("hwnd=%lu ulClass=0x%lx lInterest=%ld",
                       (unsigned long)hwnd, (unsigned long)ulClass,
                       (long)lInterest);
-    a.iHab      = 0;
     a.hwnd      = hwnd;
     a.ulClass   = ulClass;
     a.lInterest = lInterest;
