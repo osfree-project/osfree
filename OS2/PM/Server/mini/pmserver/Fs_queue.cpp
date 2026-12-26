@@ -15,7 +15,7 @@
 Fs_Queue::Fs_Queue(ULONG iHab, ULONG hmq)
     : m_hHab(iHab), m_hmq(hmq),
       m_pQueue(NULL), m_cbQueue(0), m_lLength(0),
-      m_hmtx(NULL), m_hevMsg(NULL)
+      m_hmtx(NULL), m_hevMsg(NULL), m_fCancelShutdown(FALSE)
 {
     if (DosCreateMutexSem(NULL, &m_hmtx, 0, FALSE) != 0) {
         F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_ERROR,
@@ -204,6 +204,88 @@ BOOL Fs_Queue::Get(PQMSG pmsg)
         if (DosWaitEventSem(m_hevMsg, SEM_INDEFINITE_WAIT) != 0)
             return FALSE;
     }
+}
+
+/*!
+ @brief Test a message id against a WinWaitMsg range filter.
+ @param [in] msg       Message identifier.
+ @param [in] msgFirst  First id of the range (0 with msgLast 0 = all).
+ @param [in] msgLast   Last id of the range.
+ @return TRUE if the message passes the filter.
+ @retval TRUE   Message id is inside the range, or the range is 0..0.
+ @retval FALSE  Message id is outside the range.
+*/
+static BOOL QueueMsgInRange(ULONG msg, ULONG msgFirst, ULONG msgLast)
+{
+    if (msgFirst == 0 && msgLast == 0) return TRUE;
+    return (msg >= msgFirst && msg <= msgLast) ? TRUE : FALSE;
+}
+
+/*!
+ @brief Block until a message in the given range is queued.
+ @param [in] msgFirst  First message id of the range.
+ @param [in] msgLast   Last message id of the range.
+ @return TRUE when a matching message is present, FALSE on wait failure.
+ @retval TRUE   Matching message present; queue unchanged.
+ @retval FALSE  Event semaphore unavailable or the wait failed.
+*/
+BOOL Fs_Queue::WaitMsg(ULONG msgFirst, ULONG msgLast)
+{
+    if (!m_hevMsg) return FALSE;
+
+    for (;;) {
+        BOOL found = FALSE;
+        LONG i;
+
+        Lock();
+        if (m_pQueue) {
+            for (i = 0; i < m_lLength; i++) {
+                if (QueueMsgInRange(m_pQueue[i].msg, msgFirst, msgLast)) {
+                    found = TRUE;
+                    break;
+                }
+            }
+        }
+        /* Reset before waiting: Add posts after its Unlock, so a post
+         * that races this reset is still seen by the wait below. */
+        if (!found) DosResetEventSem(m_hevMsg, NULL);
+        Unlock();
+
+        if (found) return TRUE;
+        if (DosWaitEventSem(m_hevMsg, SEM_INDEFINITE_WAIT) != 0)
+            return FALSE;
+    }
+}
+
+/*!
+ * @brief Build the QS_* source mask of the queued messages.
+ * @return QS_* bitmask; 0 when the queue is empty.
+ */
+ULONG Fs_Queue::QueryFlags()
+{
+    ULONG fl = 0;
+    LONG  i;
+
+    Lock();
+    if (m_pQueue) {
+        for (i = 0; i < m_lLength; i++) {
+            ULONG msg = m_pQueue[i].msg;
+            if (msg == WM_PAINT)
+                fl |= QS_PAINT;
+            else if (msg == WM_TIMER)
+                fl |= QS_TIMER;
+            else if (msg == WM_MOUSEMOVE)
+                fl |= QS_MOUSEMOVE;
+            else if (msg >= WM_BUTTON1DOWN && msg <= WM_BUTTON3DBLCLK)
+                fl |= QS_MOUSEBUTTON;
+            else if (msg == WM_CHAR)
+                fl |= QS_KEY;
+            else
+                fl |= QS_POSTMSG;
+        }
+    }
+    Unlock();
+    return fl;
 }
 
 /*!

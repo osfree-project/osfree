@@ -7,6 +7,10 @@
       extern "C" {
 #endif
 
+#ifdef INCL_BASE
+#define INCL_DOSSEMAPHORES
+#endif
+
 #ifdef INCL_PM
 #define INCL_WINSYS
 #define INCL_WINBUTTONS
@@ -58,6 +62,7 @@
   typedef unsigned char BYTE;
   typedef unsigned char UCHAR;
   typedef char          CHAR;
+  typedef void         VOID;
   typedef void         *PVOID;
   typedef PVOID        *PPVOID;
   typedef char         *PCH;
@@ -436,8 +441,6 @@
   #define ERROR_QUE_EMPTY           342L
   #define ERROR_QUE_NAME_NOT_EXIST      343L
 
-  #define DC_SEM_SHARED        0x00000001UL   /* ignored on Win32 */
-
   /* ---------- DosExecPgm constants & RESULTCODES ---------- */
     #define EXEC_ASYNC          0L
     #define EXEC_ASYNCB         1L
@@ -495,6 +498,7 @@
       STARTUPINFOA_LITE        *lpStartupInfo,
       PROCESS_INFORMATION_LITE *lpProcessInformation);
 
+  __declspec(dllimport) DWORD __stdcall WaitForMultipleObjects(DWORD nCount, const HANDLE *lpHandles, BOOL bWaitAll, DWORD dwMilliseconds);
   __declspec(dllimport) DWORD __stdcall WaitForSingleObject(HANDLE hHandle, DWORD dwMilliseconds);
   __declspec(dllimport) BOOL  __stdcall ReleaseMutex(HANDLE hMutex);
   __declspec(dllimport) HANDLE __stdcall CreateThread(void *lpThreadAttributes,
@@ -514,11 +518,12 @@
 
   #define CCHMAXPATH   260
 
-    #define SEM_INDEFINITE_WAIT  0xFFFFFFFFUL
     #define INFINITE             0xFFFFFFFFUL
     #define WAIT_OBJECT_0        0x00000000UL
     #define WAIT_ABANDONED       0x00000080UL
 
+#define WAIT_TIMEOUT         0x00000102UL
+#define WAIT_FAILED          0xFFFFFFFFUL
 
   static inline APIRET DosBeep(ULONG freq, ULONG duration)
   {
@@ -864,17 +869,6 @@ static inline APIRET DosGetNamedSharedMem(PVOID *ppv, const char *pszName,
       return CloseHandle(hmtx) ? 0 : 1;
   }
 
-  /* ---------- Semaphore helpers for Fs_ClientList ---------- */
-
-
-  static inline APIRET DosRequestMutexSem(HMTX hmtx, ULONG ulTimeout) {
-      DWORD dwTimeout = (ulTimeout == SEM_INDEFINITE_WAIT) ? INFINITE : (DWORD)ulTimeout;
-      DWORD dwWait = WaitForSingleObject((HANDLE)hmtx, dwTimeout);
-      return (dwWait == WAIT_OBJECT_0 || dwWait == WAIT_ABANDONED) ? 0 : 1;
-  }
-  static inline APIRET DosReleaseMutexSem(HMTX hmtx) {
-      return ReleaseMutex((HANDLE)hmtx) ? 0 : 1;
-  }
 
   /* ---------- Thread-local storage (Win32) ---------- */
    #define TLS_OUT_OF_INDEXES  ((DWORD)0xFFFFFFFF)
@@ -2043,39 +2037,6 @@ __declspec(dllimport) HANDLE __stdcall CreateEventA(void *lpEventAttributes,
 __declspec(dllimport) BOOL   __stdcall SetEvent(HANDLE hEvent);
 __declspec(dllimport) BOOL   __stdcall ResetEvent(HANDLE hEvent);
 
-static inline APIRET DosCreateEventSem(const char *pszName, HEV *phev,
-                                       ULONG flAttr, BOOL fState)
-{
-    (void)flAttr;
-    *phev = CreateEventA(NULL, TRUE, fState ? TRUE : FALSE, pszName);
-    return (*phev != NULL) ? 0 : 1;
-}
-
-static inline APIRET DosPostEventSem(HEV hev)
-{
-    return SetEvent((HANDLE)hev) ? 0 : 1;
-}
-
-static inline APIRET DosResetEventSem(HEV hev, PULONG pulPostCt)
-{
-    BOOL ok = ResetEvent((HANDLE)hev);
-    if (pulPostCt) *pulPostCt = 0;
-    return ok ? 0 : 1;
-}
-
-static inline APIRET DosWaitEventSem(HEV hev, ULONG ulTimeout)
-{
-    DWORD dwTimeout = (ulTimeout == SEM_INDEFINITE_WAIT)
-                      ? INFINITE : (DWORD)ulTimeout;
-    DWORD dwWait = WaitForSingleObject((HANDLE)hev, dwTimeout);
-    return (dwWait == WAIT_OBJECT_0) ? 0 : 1;
-}
-
-static inline APIRET DosCloseEventSem(HEV hev)
-{
-    return CloseHandle((HANDLE)hev) ? 0 : 1;
-}
-
 #define WS_VISIBLE         0x80000000
 #define WS_DISABLED        0x40000000
 #define WS_CLIPCHILDREN    0x20000000
@@ -2862,6 +2823,7 @@ typedef struct _TRACKINFO {
 #endif
 
 #ifdef INCL_WINMESSAGEMGR
+
 #define HT_NORMAL      0
 #define HT_TRANSPARENT (-1)
 #define HT_DISCARD     (-2)
@@ -2869,6 +2831,26 @@ typedef struct _TRACKINFO {
 
 #define PM_REMOVE   1
 #define PM_NOREMOVE 0
+
+#define BMSG_POST        0x0000
+#define BMSG_SEND        0x0001
+#define BMSG_POSTQUEUE   0x0002
+#define BMSG_DESCENDANTS 0x0004
+#define BMSG_FRAMEONLY   0x0008
+
+#define QS_KEY                     0x0001
+#define QS_MOUSEBUTTON             0x0002
+#define QS_MOUSEMOVE               0x0004
+#define QS_MOUSE                   (QS_MOUSEMOVE | QS_MOUSEBUTTON)
+#define QS_TIMER                   0x0008
+#define QS_PAINT                   0x0010
+#define QS_POSTMSG                 0x0020
+#define QS_SEM1                    0x0040
+#define QS_SEM2                    0x0080
+#define QS_SEM3                    0x0100
+#define QS_SEM4                    0x0200
+#define QS_SENDMSG                 0x0400
+#define QS_MSGINPUT                0x0800
 
 #define WPM_TEXT         0x0001
 #define WPM_CTLDATA      0x0002
@@ -2891,6 +2873,13 @@ typedef struct _WNDPARAMS {
 #define RUM_OUT   2
 #define RUM_INOUT 3
 
+typedef struct _MQINFO {
+    ULONG cb;
+    PID   pid;
+    TID   tid;
+    ULONG cmsgs;
+    PVOID pReserved;
+} MQINFO, *PMQINFO;
 
 #ifdef INCL_WINTYPES
 #define DTYP_USER               (16384)
@@ -3334,6 +3323,190 @@ typedef struct _MENUITEM {
 } MENUITEM, *PMENUITEM;
 
 #pragma pack()
+
+#endif
+
+#ifdef INCL_DOSSEMAPHORES
+
+#define DC_SEM_SHARED   1
+#define DCMW_WAIT_ANY   2
+#define DCMW_WAIT_ALL   4
+
+#define DCE_POSTONE     0x0800
+#define DCE_AUTORESET   0x1000
+
+#define SEM_IMMEDIATE_RETURN 0
+#define SEM_INDEFINITE_WAIT  (-1)
+
+typedef VOID    *HSEM;
+typedef HSEM    *PHSEM;
+typedef ULONG   HMUX, *PHMUX;
+
+typedef struct _SEMRECORD {
+    HSEM  hsemCur;
+    ULONG ulUser;
+} SEMRECORD, *PSEMRECORD;
+
+
+/* ---------- MuxWait semaphores (Win32 emulation) ----------
+* OS/2 HMUX groups several semaphores; DosWaitMuxWaitSem waits on the
+* group (WAIT_ANY / WAIT_ALL) and returns the ulUser of the signalled
+* record. Emulated with WaitForMultipleObjects. HMUX -> PWQMUX.
+* hsemCur in SEMRECORD is an HSEM, which in this emulation is a Win32
+* HANDLE produced by DosCreateEventSem / DosCreateMutexSem.
+*/
+#define F_QMUX_MAX 64   /* WaitForMultipleObjects limit (MAXIMUM_WAIT_OBJECTS) */
+
+typedef struct _WQMUX {
+    ULONG  flAttr;                    /* DCMW_WAIT_ANY / DCMW_WAIT_ALL */
+    ULONG  cSem;
+    HANDLE ahSem[F_QMUX_MAX];
+    ULONG  aulUser[F_QMUX_MAX];
+} WQMUX, *PWQMUX;
+
+static inline APIRET DosCreateMuxWaitSem(const char *pszName, PHMUX phmux,
+    ULONG flAttr, PSEMRECORD pSemRec, ULONG cSem)
+{
+    PWQMUX q;
+    ULONG i;
+    (void)pszName;
+    if (!phmux) return 1;
+    q = (PWQMUX)VirtualAlloc(NULL, sizeof(WQMUX), MEM_COMMIT, PAGE_READWRITE);
+    if (!q) return ERROR_QUE_NO_MEMORY;
+    q->flAttr = flAttr;
+    q->cSem   = 0;
+    if (pSemRec && cSem > 0) {
+        if (cSem > F_QMUX_MAX) cSem = F_QMUX_MAX;
+        for (i = 0; i < cSem; i++) {
+            q->ahSem[i]   = (HANDLE)pSemRec[i].hsemCur;
+            q->aulUser[i] = pSemRec[i].ulUser;
+            q->cSem++;
+        }
+    }
+    *phmux = (HMUX)q;
+    return 0;
+}
+
+static inline APIRET DosAddMuxWaitSem(HMUX hmux, PSEMRECORD pSemRec)
+{
+    PWQMUX q = (PWQMUX)hmux;
+    if (!q || !pSemRec) return 1;
+    if (q->cSem >= F_QMUX_MAX) return ERROR_QUE_NO_MEMORY;
+    q->ahSem[q->cSem]   = (HANDLE)pSemRec->hsemCur;
+    q->aulUser[q->cSem] = pSemRec->ulUser;
+    q->cSem++;
+    return 0;
+}
+
+static inline APIRET DosDeleteMuxWaitSem(HMUX hmux, HSEM hsem)
+{
+    PWQMUX q = (PWQMUX)hmux;
+    ULONG i;
+    if (!q) return 1;
+    for (i = 0; i < q->cSem; i++) {
+        if (q->ahSem[i] == (HANDLE)hsem) {
+            for (; i + 1 < q->cSem; i++) {
+                q->ahSem[i]   = q->ahSem[i + 1];
+                q->aulUser[i] = q->aulUser[i + 1];
+            }
+            q->cSem--;
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static inline APIRET DosWaitMuxWaitSem(HMUX hmux, ULONG ulTimeout, PULONG pulUser)
+{
+    PWQMUX q = (PWQMUX)hmux;
+    DWORD  dwTimeout = (ulTimeout == SEM_INDEFINITE_WAIT)
+                       ? INFINITE : (DWORD)ulTimeout;
+    BOOL   fWaitAll  = (q && (q->flAttr & DCMW_WAIT_ALL)) ? TRUE : FALSE;
+    DWORD  dwWait;
+    if (!q || q->cSem == 0) return 1;
+    dwWait = WaitForMultipleObjects(q->cSem, q->ahSem, fWaitAll, dwTimeout);
+    if (dwWait == WAIT_TIMEOUT) return 1;               /* sem timeout */
+    if (dwWait == WAIT_FAILED)  return 1;
+    if (!fWaitAll &&
+        dwWait >= WAIT_OBJECT_0 && dwWait < WAIT_OBJECT_0 + q->cSem) {
+        if (pulUser) *pulUser = q->aulUser[dwWait - WAIT_OBJECT_0];
+    } else if (pulUser) {
+        *pulUser = 0;
+    }
+    return 0;
+}
+
+static inline APIRET DosQueryMuxWaitSem(HMUX hmux, PULONG pcSem,
+    PSEMRECORD pSemRec, PULONG pulFlags)
+{
+    PWQMUX q = (PWQMUX)hmux;
+    ULONG i;
+    if (!q) return 1;
+    if (pulFlags) *pulFlags = q->flAttr;
+    if (pcSem)    *pcSem    = q->cSem;
+    if (pSemRec) {
+        for (i = 0; i < q->cSem; i++) {
+            pSemRec[i].hsemCur = (HSEM)q->ahSem[i];
+            pSemRec[i].ulUser  = q->aulUser[i];
+        }
+    }
+    return 0;
+}
+
+static inline APIRET DosCloseMuxWaitSem(HMUX hmux)
+{
+    PWQMUX q = (PWQMUX)hmux;
+    if (!q) return 0;
+    VirtualFree(q, 0, MEM_RELEASE);
+    return 0;
+}
+
+  /* ---------- Semaphore helpers for Fs_ClientList ---------- */
+
+
+  static inline APIRET DosRequestMutexSem(HMTX hmtx, ULONG ulTimeout) {
+      DWORD dwTimeout = (ulTimeout == SEM_INDEFINITE_WAIT) ? INFINITE : (DWORD)ulTimeout;
+      DWORD dwWait = WaitForSingleObject((HANDLE)hmtx, dwTimeout);
+      return (dwWait == WAIT_OBJECT_0 || dwWait == WAIT_ABANDONED) ? 0 : 1;
+  }
+  static inline APIRET DosReleaseMutexSem(HMTX hmtx) {
+      return ReleaseMutex((HANDLE)hmtx) ? 0 : 1;
+  }
+
+//APIRET APIENTRY DosWaitMuxWaitSem(HMUX,ULONG,PULONG);
+
+static inline APIRET DosCreateEventSem(const char *pszName, HEV *phev,
+                                       ULONG flAttr, BOOL fState)
+{
+    (void)flAttr;
+    *phev = CreateEventA(NULL, TRUE, fState ? TRUE : FALSE, pszName);
+    return (*phev != NULL) ? 0 : 1;
+}
+
+static inline APIRET DosPostEventSem(HEV hev)
+{
+    return SetEvent((HANDLE)hev) ? 0 : 1;
+}
+
+static inline APIRET DosResetEventSem(HEV hev, PULONG pulPostCt)
+{
+    BOOL ok = ResetEvent((HANDLE)hev);
+    if (pulPostCt) *pulPostCt = 0;
+    return ok ? 0 : 1;
+}
+
+static inline APIRET DosWaitEventSem(HEV hev, ULONG ulTimeout)
+{
+    DWORD dwTimeout = (ulTimeout == SEM_INDEFINITE_WAIT)
+                      ? INFINITE : (DWORD)ulTimeout;
+    DWORD dwWait = WaitForSingleObject((HANDLE)hev, dwTimeout);
+    return (dwWait == WAIT_OBJECT_0) ? 0 : 1;
+}
+
+static inline APIRET DosCloseEventSem(HEV hev)
+{
+    return CloseHandle((HANDLE)hev) ? 0 : 1;
+}
 
 #endif
 

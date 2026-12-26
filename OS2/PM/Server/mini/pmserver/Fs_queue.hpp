@@ -112,6 +112,33 @@ public:
     BOOL Get(PQMSG pmsg);
 
     /*!
+     * @brief Block until a message in the given range is queued.
+     *
+     * Server-side equivalent of WinWaitMsg. The message is NOT removed:
+     * a subsequent Get/Remove still returns it. A zero/zero range matches
+     * every message. The event semaphore is reset under the lock before
+     * waiting, so a producer that posted between Unlock and the reset
+     * cannot leave the semaphore posted with no matching message.
+     *
+     * @param [in] msgFirst  First message id of the range.
+     * @param [in] msgLast   Last message id of the range.
+     * @return TRUE when a matching message is present, FALSE if the
+     *         event semaphore is unavailable or the wait failed.
+     */
+    BOOL WaitMsg(ULONG msgFirst, ULONG msgLast);
+
+    /*!
+     * @brief Build the QS_* source mask of the queued messages.
+     *
+     * Server-side equivalent of WinQueryQueueStatus. Unlike QueryStatus,
+     * which returns the message count, this classifies every queued
+     * message by its id and ORs the corresponding QS_* bit.
+     *
+     * @return QS_* bitmask; 0 when the queue is empty.
+     */
+    ULONG QueryFlags();
+
+    /*!
      * @brief Number of messages currently queued
      *        (WinQueryQueueStatus).
      * @return Message count in the range 0..current capacity.
@@ -125,6 +152,21 @@ public:
     ULONG GetHab() const { return m_hHab; }
     /*! @brief HMQ assigned to this queue (set at construction). */
     ULONG GetHmq() const { return m_hmq;  }
+
+    /*!
+     * @brief Set the WinCancelShutdown state of this queue.
+     * @param [in] fCancel  TRUE to refuse shutdown, FALSE to allow it.
+     * @return Nothing.
+     */
+    void SetCancelShutdown(BOOL fCancel) { m_fCancelShutdown = fCancel; }
+
+    /*!
+     * @brief Current WinCancelShutdown state.
+     * @return TRUE when shutdown is refused.
+     * @retval TRUE   Shutdown refused by WinCancelShutdown.
+     * @retval FALSE  Shutdown allowed (default).
+     */
+    BOOL GetCancelShutdown() const { return m_fCancelShutdown; }
 
 private:
     /*! @brief Grow the buffer; returns FALSE on OOM. */
@@ -141,6 +183,7 @@ private:
     LONG   m_lLength;   /*!< Number of queued messages.                   */
     HMTX   m_hmtx;      /*!< Queue mutex; NULL if creation failed.        */
     HEV    m_hevMsg;    /*!< Message-available event sem; NULL on failure.*/
+    BOOL   m_fCancelShutdown; /*!< WinCancelShutdown state; FALSE by default. */
 };
 
 #endif /* FS_QUEUE_HPP */

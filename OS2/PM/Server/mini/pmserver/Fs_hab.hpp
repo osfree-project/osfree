@@ -24,6 +24,34 @@
 /* Phase 4 forward declaration. Not implemented yet. */
 class Fs_ClassInfo;
 
+/*! @brief Maximum per-HAB message-interest records (window and class). */
+#define F_MAX_MSG_INTEREST 8
+
+/*!
+ * @brief One window message-interest record (WinSetMsgInterest).
+ *
+ * Kept on the HAB rather than on Fs_Wnd: a window belongs to exactly
+ * one HAB, so a per-HAB table keyed by HWND is equivalent and needs
+ * no change to the window registry.
+ */
+typedef struct _F_WNDINTEREST {
+    HWND  hwnd;       /*!< Target window; NULLHANDLE = free slot. */
+    ULONG ulClass;    /*!< Message class selector. */
+    LONG  lInterest;  /*!< Interest flags. */
+} F_WNDINTEREST, *PF_WNDINTEREST;
+
+/*!
+ * @brief One class message-interest record (WinSetClassMsgInterest).
+ *
+ * The server has no class registry yet (Fs_ClassInfo is Phase 4), so
+ * the class name is stored directly in a small per-HAB table.
+ */
+typedef struct _F_CLSINTEREST {
+    char  szClass[32]; /*!< Class name; empty string = free slot. */
+    ULONG ulClass;     /*!< Message class selector. */
+    LONG  lInterest;   /*!< Interest flags. */
+} F_CLSINTEREST, *PF_CLSINTEREST;
+
 /*!
  * @brief One per-thread anchor block slot.
  *
@@ -61,6 +89,15 @@ public:
     /*! @brief Set the per-thread last error (PMERR_*). */
     void   SetLastError(int err) { m_lastError = err; }
 
+    /*! @brief Nesting depth of WinSendMsg on this HAB's thread. */
+    LONG GetInSendMsg() const { return m_lInSendMsg; }
+
+    /*! @brief Enter a WinSendMsg dispatch (NWinSendMsg). */
+    void IncInSendMsg() { m_lInSendMsg++; }
+
+    /*! @brief Leave a WinSendMsg dispatch; never goes negative. */
+    void DecInSendMsg() { if (m_lInSendMsg > 0) m_lInSendMsg--; }
+
     /*!
      * @brief Owning message queue attached to this HAB, or NULL.
      * @return Queue pointer, or NULL if WinCreateMsgQueue was not
@@ -82,14 +119,76 @@ public:
      */
     void      ClearQueue()      { m_pQueue = NULL; }
 
+    /*!
+     * @brief Set the per-HAB message processing mode (WinSetMsgMode).
+     * @param [in] lMode  Mode value supplied by the caller.
+     * @return Nothing.
+     */
+    void SetMsgMode(LONG lMode) { m_lMsgMode = lMode; }
+
+    /*!
+     * @brief Current message processing mode.
+     * @return Mode last set by WinSetMsgMode; 0 if never set.
+     */
+    LONG GetMsgMode() const { return m_lMsgMode; }
+
+    /*!
+     * @brief Set the per-HAB synchronisation mode (WinSetSynchroMode).
+     * @param [in] lMode  Mode value supplied by the caller.
+     * @return Nothing.
+     */
+    void SetSynchroMode(LONG lMode) { m_lSynchroMode = lMode; }
+
+    /*!
+     * @brief Current synchronisation mode.
+     * @return Mode last set by WinSetSynchroMode; 0 if never set.
+     */
+    LONG GetSynchroMode() const { return m_lSynchroMode; }
+
+    /*!
+     * @brief Record window message interest (WinSetMsgInterest).
+     *
+     * Replaces an existing record for the same HWND, otherwise takes
+     * a free slot. With no hook support the state is inert; it is kept
+     * so a later WinSetHook implementation can consume it.
+     *
+     * @param [in] hwnd       Target window.
+     * @param [in] ulClass    Message class selector.
+     * @param [in] lInterest  Interest flags.
+     * @return TRUE when the record was stored.
+     * @retval TRUE   Record replaced or inserted.
+     * @retval FALSE  hwnd is NULLHANDLE or the table is full.
+     */
+    BOOL SetWndInterest(HWND hwnd, ULONG ulClass, LONG lInterest);
+
+    /*!
+     * @brief Record class message interest (WinSetClassMsgInterest).
+     *
+     * Replaces an existing record for the same class name, otherwise
+     * takes a free slot.
+     *
+     * @param [in] pszClass   Class name, NUL-terminated, max 31 chars.
+     * @param [in] ulClass    Message class selector.
+     * @param [in] lInterest  Interest flags.
+     * @return TRUE when the record was stored.
+     * @retval TRUE   Record replaced or inserted.
+     * @retval FALSE  pszClass NULL/empty/too long, or the table is full.
+     */
+    BOOL SetClsInterest(const char *pszClass, ULONG ulClass, LONG lInterest);
+
 private:
     BOOL     m_bUsed;
     ULONG    m_iHab;        /*!< Monotonic, unique, never reused. */
     ULONG    m_idClient;    /*!< Owning session (stable across reconnect). */
     ULONG    m_tid;         /*!< Client thread id (unique within process). */
     int      m_lastError;   /*!< Per-thread last error (PMERR_*). */
+    LONG     m_lInSendMsg;  /*!< WinSendMsg nesting depth; 0 when idle. */
 
     Fs_Queue *m_pQueue;     /*!< Owning message queue; NULL if none. */
+    LONG          m_lMsgMode;      /*!< WinSetMsgMode value; 0 default. */
+    LONG          m_lSynchroMode;  /*!< WinSetSynchroMode value; 0 default. */
+    F_WNDINTEREST m_aWndInterest[F_MAX_MSG_INTEREST]; /*!< Per-window interest. */
+    F_CLSINTEREST m_aClsInterest[F_MAX_MSG_INTEREST]; /*!< Per-class interest. */
     /* Phase 4: Fs_ClassInfo *m_pClassList; */
 };
 
@@ -153,6 +252,15 @@ public:
     Fs_Hab *FindByTid(ULONG idClient, ULONG tid);
 
     /*!
+     @brief Find the HAB that owns the given message queue handle.
+     @param [in] hmq  Queue handle assigned by AllocHmq.
+     @return Owning HAB, or NULL if hmq is 0 or no queue matches.
+     @retval !NULL  HAB whose queue carries this HMQ.
+     @retval NULL   hmq is 0, or no active HAB owns such a queue.
+     */
+    Fs_Hab *FindByHmq(ULONG hmq);
+
+    /*!
      * @brief Destroy one HAB, verifying that idClient, tid and iHab all
      *        refer to the same slot.
      *
@@ -191,6 +299,21 @@ public:
 
     /*! @brief Table capacity (F_MAX_HABS). */
     int     Capacity() const { return F_MAX_HABS; }
+
+    /*!
+     * @brief Direct slot access by index [0..F_MAX_HABS-1].
+     *
+     * Required by NWinBroadcastMsg with BMSG_POSTQUEUE, which must
+     * reach every thread that owns a message queue, not only the
+     * caller's. Mirrors Fs_WndList::GetByIndex.
+     *
+     * @param [in] idx  Slot index.
+     * @return Slot pointer, or NULL when idx is out of range.
+     * @retval !NULL  Slot address; check IsUsed() before use.
+     * @retval NULL   idx outside [0..F_MAX_HABS-1].
+     */
+    Fs_Hab *GetByIndex(int idx)
+    { return (idx >= 0 && idx < F_MAX_HABS) ? &m_aHabs[idx] : NULL; }
 
     /*!
      * @brief Set the runtime HAB limit (clamped to [0, F_MAX_HABS]).

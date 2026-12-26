@@ -11,47 +11,47 @@ ADD_COPT = -bt=nt
 
 ADD_COPT += -i=$(SRCDIR).. -i=$(SRCDIR)..$(SEP)..$(SEP)include -i=$(SRCDIR)..$(SEP)..$(SEP)..$(SEP)include
 
-IMPORTS = Fc_SesPostCommand         PMCLIENT.1, &
-          Fc_SesPostData            PMCLIENT.2, &
-          Fc_SesGetData             PMCLIENT.3, &
-          Fc_SesSendCommand         PMCLIENT.4, &
-          Fc_SesConnect             PMCLIENT.6, &
-          Fc_SesDisconnect          PMCLIENT.7, &
-          F_DbgCtxEnterf   PMDEBUG.15, &
-          F_DbgCtxExitf    PMDEBUG.16, &
-          DevOpenDC        PMGPI.0610, &
-          WinInitialize      PMWIN.246, &
-          WinCreateMsgQueue  PMWIN.58,  &
-          WinTerminate       PMWIN.247, &
-          WinGetScreenPS     PMWIN.42,  &
-          WinDestroyMsgQueue PMWIN.59,  &
-          WinReleasePS       PMWIN.44,  &
-          WinSendMsg         PMWIN.920, &
-          WinDestroyWindow   PMWIN.728, &
-          WinOpenWindowDC    PMWIN.794, &
-          WinPeekMsg         PMWIN.918, &
-          WinDispatchMsg     PMWIN.912, &
-          WinGetMsg          PMWIN.915, &
-          WinPostMsg         PMWIN.919, &
-          WinCreateWindow    PMWIN.909, &
-          GpiSetColor        PMGPI.517, &
-          GpiMove            PMGPI.404, &
-          GpiLine            PMGPI.398, &
-          GpiBox             PMGPI.356, &
-          GpiSetDrawingMode  PMGPI.522, &
-          GpiOpenSegment     PMGPI.408, &
-          GpiCloseSegment    PMGPI.361, &
-          GpiDrawSegment     PMGPI.383, &
-          GpiQuerySegmentNames    PMGPI.483, &
-          GpiQuerySegmentAttrs    PMGPI.482, &
-          GpiSetSegmentAttrs PMGPI.547, &
-          GpiGetData         PMGPI.394, &
-          GpiPutData         PMGPI.421, &
-          GpiDeleteSegment   PMGPI.376, &
-          GpiDrawChain       PMGPI.380, &
-          GpiDrawDynamics    PMGPI.381, &
-          GpiRemoveDynamics  PMGPI.496, &
-          GpiDrawFrom        PMGPI.382, &
+IMPORTS = Fc_SesPostCommand               PMCLIENT.1, &
+          Fc_SesPostData                  PMCLIENT.2, &
+          Fc_SesGetData                   PMCLIENT.3, &
+          Fc_SesSendCommand               PMCLIENT.4, &
+          Fc_SesConnect                   PMCLIENT.6, &
+          Fc_SesDisconnect                PMCLIENT.7, &
+          F_DbgCtxEnterf                  PMDEBUG.15, &
+          F_DbgCtxExitf                   PMDEBUG.16, &
+          WinInitialize                   PMWIN.763, &
+          WinCreateMsgQueue               PMWIN.716, &
+          WinTerminate                    PMWIN.888, &
+          WinGetScreenPS                  PMWIN.759, &
+          WinDestroyMsgQueue              PMWIN.726, &
+          WinReleasePS                    PMWIN.848, &
+          WinSendMsg                      PMWIN.920, &
+          WinDestroyWindow                PMWIN.728, &
+          WinOpenWindowDC                 PMWIN.794, &
+          WinPeekMsg                      PMWIN.918, &
+          WinDispatchMsg                  PMWIN.912, &
+          WinGetMsg                       PMWIN.915, &
+          WinPostMsg                      PMWIN.919, &
+          WinCreateWindow                 PMWIN.909, &
+          DevOpenDC                       PMGPI.0610, &
+          GpiSetColor                     PMGPI.517, &
+          GpiMove                         PMGPI.404, &
+          GpiLine                         PMGPI.398, &
+          GpiBox                          PMGPI.356, &
+          GpiSetDrawingMode               PMGPI.522, &
+          GpiOpenSegment                  PMGPI.408, &
+          GpiCloseSegment                 PMGPI.361, &
+          GpiDrawSegment                  PMGPI.383, &
+          GpiQuerySegmentNames            PMGPI.483, &
+          GpiQuerySegmentAttrs            PMGPI.482, &
+          GpiSetSegmentAttrs              PMGPI.547, &
+          GpiGetData                      PMGPI.394, &
+          GpiPutData                      PMGPI.421, &
+          GpiDeleteSegment                PMGPI.376, &
+          GpiDrawChain                    PMGPI.380, &
+          GpiDrawDynamics                 PMGPI.381, &
+          GpiRemoveDynamics               PMGPI.496, &
+          GpiDrawFrom                     PMGPI.382, &
           GpiQuerySegmentPriority         PMGPI.484, &
           GpiSetSegmentPriority           PMGPI.548, &
           GpiDeleteSegments               PMGPI.377, &

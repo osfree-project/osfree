@@ -20,8 +20,13 @@ Fs_Hab::Fs_Hab()
       m_idClient(0),
       m_tid(0),
       m_lastError(0),
-      m_pQueue(NULL)
+      m_lInSendMsg(0),
+      m_pQueue(NULL),
+      m_lMsgMode(0),
+      m_lSynchroMode(0)
 {
+    memset(m_aWndInterest, 0, sizeof(m_aWndInterest));
+    memset(m_aClsInterest, 0, sizeof(m_aClsInterest));
 }
 
 /*!
@@ -49,7 +54,12 @@ BOOL Fs_Hab::Init(ULONG idClient, ULONG tid, ULONG iHab)
     m_idClient  = idClient;
     m_tid       = tid;
     m_lastError = 0;
+    m_lInSendMsg = 0;
     m_pQueue    = NULL;
+    m_lMsgMode     = 0;
+    m_lSynchroMode = 0;
+    memset(m_aWndInterest, 0, sizeof(m_aWndInterest));
+    memset(m_aClsInterest, 0, sizeof(m_aClsInterest));
     return TRUE;
 }
 
@@ -67,6 +77,77 @@ void Fs_Hab::Shutdown()
     m_idClient  = 0;
     m_tid       = 0;
     m_lastError = 0;
+    m_lMsgMode     = 0;
+    m_lSynchroMode = 0;
+    memset(m_aWndInterest, 0, sizeof(m_aWndInterest));
+    memset(m_aClsInterest, 0, sizeof(m_aClsInterest));
+    m_lInSendMsg = 0;
+}
+
+/*!
+@brief Record window message interest (WinSetMsgInterest).
+@param [in] hwnd       Target window.
+@param [in] ulClass    Message class selector.
+@param [in] lInterest  Interest flags.
+@return TRUE when the record was stored.
+@retval TRUE   Record replaced or inserted.
+@retval FALSE  hwnd is NULLHANDLE or the table is full.
+*/
+BOOL Fs_Hab::SetWndInterest(HWND hwnd, ULONG ulClass, LONG lInterest)
+{
+    int i, iFree = -1;
+
+    if (hwnd == NULLHANDLE) return FALSE;
+
+    for (i = 0; i < F_MAX_MSG_INTEREST; i++) {
+        if (m_aWndInterest[i].hwnd == hwnd) {
+            m_aWndInterest[i].ulClass   = ulClass;
+            m_aWndInterest[i].lInterest = lInterest;
+            return TRUE;
+        }
+        if (iFree < 0 && m_aWndInterest[i].hwnd == NULLHANDLE)
+            iFree = i;
+    }
+    if (iFree < 0) return FALSE;
+
+    m_aWndInterest[iFree].hwnd      = hwnd;
+    m_aWndInterest[iFree].ulClass   = ulClass;
+    m_aWndInterest[iFree].lInterest = lInterest;
+    return TRUE;
+}
+
+/*!
+@brief Record class message interest (WinSetClassMsgInterest).
+@param [in] pszClass   Class name, NUL-terminated, max 31 chars.
+@param [in] ulClass    Message class selector.
+@param [in] lInterest  Interest flags.
+@return TRUE when the record was stored.
+@retval TRUE   Record replaced or inserted.
+@retval FALSE  pszClass NULL/empty/too long, or the table is full.
+*/
+BOOL Fs_Hab::SetClsInterest(const char *pszClass, ULONG ulClass, LONG lInterest)
+{
+    int i, iFree = -1;
+
+    if (!pszClass || !pszClass[0]) return FALSE;
+    if (strlen(pszClass) >= sizeof(m_aClsInterest[0].szClass)) return FALSE;
+
+    for (i = 0; i < F_MAX_MSG_INTEREST; i++) {
+        if (m_aClsInterest[i].szClass[0] &&
+            strcmp(m_aClsInterest[i].szClass, pszClass) == 0) {
+            m_aClsInterest[i].ulClass   = ulClass;
+            m_aClsInterest[i].lInterest = lInterest;
+            return TRUE;
+        }
+        if (iFree < 0 && !m_aClsInterest[i].szClass[0])
+            iFree = i;
+    }
+    if (iFree < 0) return FALSE;
+
+    strcpy(m_aClsInterest[iFree].szClass, pszClass);
+    m_aClsInterest[iFree].ulClass   = ulClass;
+    m_aClsInterest[iFree].lInterest = lInterest;
+    return TRUE;
 }
 
 /* ======================================================================== */
@@ -258,6 +339,30 @@ Fs_Hab *Fs_HabList::FindByTid(ULONG idClient, ULONG tid)
         if (m_aHabs[i].IsUsed() &&
             m_aHabs[i].GetIdClient() == idClient &&
             m_aHabs[i].GetTid()      == tid) {
+            pFound = &m_aHabs[i];
+            break;
+        }
+    }
+    Unlock();
+    return pFound;
+}
+
+/*!
+ * @brief Find the HAB that owns the given message queue handle.
+ * @param [in] hmq  Queue handle assigned by AllocHmq.
+ * @return Owning HAB, or NULL if hmq is 0 or no queue matches.
+ */
+Fs_Hab *Fs_HabList::FindByHmq(ULONG hmq)
+{
+    Fs_Hab *pFound = NULL;
+    int     i;
+
+    if (hmq == 0) return NULL;
+
+    Lock();
+    for (i = 0; i < F_MAX_HABS; i++) {
+        if (m_aHabs[i].IsUsed() && m_aHabs[i].GetQueue() != NULL &&
+            m_aHabs[i].GetQueue()->GetHmq() == hmq) {
             pFound = &m_aHabs[i];
             break;
         }

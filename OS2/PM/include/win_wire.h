@@ -28,7 +28,7 @@
 /*  Domain ranges                                                             */
 /* ========================================================================== */
 /*  0x0001-0x000F  HAB lifecycle                                             */
-/*  0x0010-0x0021  Message queue                                             */
+/*  0x0010-0x0029  Message queue                                             */
 /*  0x01C0-0x01DF  Window lifecycle                                          */
 /*  0x01E0-0x01FF  Window queries                                            */
 /*  0x0060-0x007F  Paint / PS / DC                                           */
@@ -89,6 +89,14 @@ typedef struct _WinQueryVersion_Args {
 #define NWinQueryQueueStatus          0x001FL
 #define NWinRegisterUserMsg           0x0020L
 #define NWinRegisterUserDatatype      0x0021L
+#define NWinQueryQueueInfo            0x0022L
+#define NWinCancelShutdown            0x0023L
+#define NWinSetMsgMode                0x0024L
+#define NWinSetSynchroMode            0x0025L
+#define NWinSetMsgInterest            0x0026L
+#define NWinSetClassMsgInterest       0x0027L
+#define NWinQueryMsgPos               0x0028L
+#define NWinQueryMsgTime              0x0029L
 
 /* MRESULT WinSendMsg(HWND, ULONG msg, MPARAM mp1, MPARAM mp2) */
 typedef struct _WinSendMsg_Args {
@@ -151,6 +159,82 @@ typedef struct _WinReplyMsg_Args { ULONG hmq; ULONG msg; MRESULT mres; MPARAM mp
 typedef struct _WinWakeThread_Args { ULONG hmq; } WinWakeThread_Args, *PWinWakeThread_Args;
 /* ULONG WinQueryQueueStatus(HAB) */
 typedef struct _WinQueryQueueStatus_Args { ULONG iHab; } WinQueryQueueStatus_Args, *PWinQueryQueueStatus_Args;
+
+/*!
+ * @brief Wire args for NWinQueryQueueInfo.
+ *
+ * BOOL WinQueryQueueInfo(HMQ hmq, PMQINFO pmqinfo, ULONG cbCopied).
+ * The reply payload is a raw MQINFO record:
+ *   ULONG cb; PID pid; TID tid; ULONG cmsgs; PVOID pReserved;
+ * pcbPayload = min(cbCopy, sizeof(MQINFO)).
+ */
+typedef struct _WinQueryQueueInfo_Args {
+    ULONG hmq;      /*!< Queue handle to query. */
+    ULONG cbCopy;   /*!< Caller buffer size in bytes. */
+} WinQueryQueueInfo_Args, *PWinQueryQueueInfo_Args;
+
+/*!
+ * @brief Wire args for NWinCancelShutdown.
+ *
+ * BOOL WinCancelShutdown(HMQ hmq, BOOL fCancelAlways).
+ * The first field was iHab; PM takes a queue handle.
+ */
+typedef struct _WinCancelShutdown_Args {
+    ULONG hmq;      /*!< Queue handle, not a HAB. */
+    BOOL  fCancel;  /*!< TRUE to refuse shutdown, FALSE to allow. */
+} WinCancelShutdown_Args, *PWinCancelShutdown_Args;
+
+/*!
+ * @brief Wire args for NWinSetMsgMode.
+ *
+ * BOOL WinSetMsgMode(HAB hab, PCSZ pszClass, LONG lMode).
+ * Followed by cbClass bytes of the class name, no NUL on the wire.
+ */
+typedef struct _WinSetMsgMode_Args {
+    ULONG iHab;     /*!< Anchor block handle. */
+    ULONG cbClass;  /*!< Class name length in bytes. */
+    char  szClass[1]; /*!< First class name byte; cbClass bytes follow. */
+    LONG  lMode;    /*!< Message processing mode. */
+} WinSetMsgMode_Args, *PWinSetMsgMode_Args;
+
+/*!
+ * @brief Wire args for NWinSetSynchroMode.
+ *
+ * BOOL WinSetSynchroMode(HAB hab, LONG lMode).
+ * cbClass/szClass removed: the PM entry point takes two parameters.
+ */
+typedef struct _WinSetSynchroMode_Args {
+    ULONG iHab;     /*!< Anchor block handle. */
+    LONG  lMode;    /*!< Synchronisation mode. */
+} WinSetSynchroMode_Args, *PWinSetSynchroMode_Args;
+
+/*!
+ * @brief Wire args for NWinSetMsgInterest.
+ *
+ * BOOL WinSetMsgInterest(HWND hwnd, ULONG ulClass, LONG lInterest).
+ * flInterest widened from ULONG to LONG to match the PM prototype.
+ */
+typedef struct _WinSetMsgInterest_Args {
+    ULONG iHab;       /*!< Anchor block handle of the caller. */
+    HWND  hwnd;       /*!< Target window. */
+    ULONG ulClass;    /*!< Message class selector. */
+    LONG  lInterest;  /*!< Interest flags. */
+} WinSetMsgInterest_Args, *PWinSetMsgInterest_Args;
+
+/*!
+ * @brief Wire args for NWinSetClassMsgInterest.
+ *
+ * BOOL WinSetClassMsgInterest(HAB hab, PCSZ pszClass,
+ *                             ULONG ulClass, LONG lInterest).
+ * Followed by cbClass bytes of the class name, no NUL on the wire.
+ */
+typedef struct _WinSetClassMsgInterest_Args {
+    ULONG iHab;       /*!< Anchor block handle. */
+    ULONG cbClass;    /*!< Class name length in bytes. */
+    char  szClass[1]; /*!< First class name byte; cbClass bytes follow. */
+    ULONG ulClass;    /*!< Message class selector. */
+    LONG  lInterest;  /*!< Interest flags. */
+} WinSetClassMsgInterest_Args, *PWinSetClassMsgInterest_Args;
 
 /* ========================================================================== */
 /*  Window lifecycle                                                          */
@@ -793,8 +877,6 @@ typedef struct _WinSetAtomTableOwner_Args { ULONG hatomtbl; ULONG pid; } WinSetA
 #define NWinSetHook                   0x011AL
 #define NWinReleaseHook               0x011BL
 #define NWinCallMsgFilter             0x011CL
-#define NWinSetMsgInterest            0x011DL
-#define NWinSetClassMsgInterest       0x011EL
 
 /* LONG WinLoadString(HAB, HMODULE, ULONG id, LONG cchMax, PSZ) */
 typedef struct _WinLoadString_Args { ULONG iHab; HMODULE hmod; ULONG id; LONG cchMax; /* out: cchMax chars, pcbPayload = cb */ } WinLoadString_Args, *PWinLoadString_Args;
@@ -858,9 +940,6 @@ typedef struct _WinSetHook_Args { ULONG iHab; ULONG hmq; LONG idHook; ULONG pfnH
 typedef struct _WinReleaseHook_Args { ULONG iHab; ULONG hmq; LONG idHook; ULONG pfnHook; HMODULE hmod; } WinReleaseHook_Args, *PWinReleaseHook_Args;
 /* BOOL WinCallMsgFilter(HAB, PQMSG, LONG idFilter) */
 typedef struct _WinCallMsgFilter_Args { ULONG iHab; HWND hwnd; ULONG msg; MPARAM mp1; MPARAM mp2; ULONG time; POINTL ptl; ULONG ulReserved; LONG idFilter; } WinCallMsgFilter_Args, *PWinCallMsgFilter_Args;
-typedef struct _WinSetMsgInterest_Args { ULONG iHab; HWND hwnd; ULONG ulClass; ULONG flInterest; } WinSetMsgInterest_Args, *PWinSetMsgInterest_Args;
-/* BOOL WinSetClassMsgInterest(HAB, PCSZ class, ULONG ulClass, ULONG flInterest) */
-typedef struct _WinSetClassMsgInterest_Args { ULONG iHab; ULONG cbClass; char szClass[1]; ULONG ulClass; ULONG flInterest; } WinSetClassMsgInterest_Args, *PWinSetClassMsgInterest_Args;
 
 
 /* ========================================================================== */
@@ -896,7 +975,6 @@ typedef struct _WinSetErrorInfo_Args { ULONG errid; } WinSetErrorInfo_Args, *PWi
 #define NWinSetVisibleRegionNotify    0x014BL
 #define NWinSetSysPointerData         0x014CL
 #define NWinQuerySysPointerData       0x014DL
-#define NWinQueryQueueInfo            0x014EL
 
 /* BOOL WinSetSysColors(LONG format, LONG first, LONG count, PLONG alColors) */
 typedef struct _WinSetSysColors_Args { LONG lFormat; LONG lFirst; LONG lCount; /* in: lCount LONGs; pcbPayload */ } WinSetSysColors_Args, *PWinSetSysColors_Args;
@@ -926,8 +1004,6 @@ typedef struct _WinSetVisibleRegionNotify_Args { HWND hwnd; BOOL fNotify; } WinS
 typedef struct _WinSetSysPointerData_Args { HWND hwndDesktop; LONG id; ULONG cbPointerInfo; char abPointerInfo[1]; } WinSetSysPointerData_Args, *PWinSetSysPointerData_Args;
 /* BOOL WinQuerySysPointerData(HWND desktop, LONG id, PPOINTERINFO) — TBD */
 typedef struct _WinQuerySysPointerData_Args { HWND hwndDesktop; LONG id; /* out: POINTERINFO */ } WinQuerySysPointerData_Args, *PWinQuerySysPointerData_Args;
-/* BOOL WinQueryQueueInfo(HMQ, PMQINFO, ULONG cbCopied) — TBD layout */
-typedef struct _WinQueryQueueInfo_Args { ULONG hmq; ULONG cbCopy; /* out: MQINFO bytes */ } WinQueryQueueInfo_Args, *PWinQueryQueueInfo_Args;
 
 /* ========================================================================== */
 /*  Rect helpers                                                              */
@@ -1049,7 +1125,6 @@ typedef struct _WinTrackRect_Args { HWND hwnd; HPS hps; ULONG cbTrackInfo; char 
 #define NWinGetFrameTreePPs           0x0165L
 #define NWinSetFrameTreePPs           0x0166L
 #define NWinQueryProcessCP            0x0167L
-#define NWinCancelShutdown            0x0168L
 #define NWinSystemShutdown            0x0169L
 
 /* BOOL WinCalcFrameRect(HWND frame, PRECTL, BOOL fClient) */
@@ -1068,8 +1143,6 @@ typedef struct _WinGetFrameTreePPs_Args { HWND hwndFrame; ULONG size; /* out: si
 typedef struct _WinSetFrameTreePPs_Args { HWND hwndFrame; ULONG size; char abData[1]; } WinSetFrameTreePPs_Args, *PWinSetFrameTreePPs_Args;
 /* ULONG WinQueryProcessCP(HAB) */
 typedef struct _WinQueryProcessCP_Args { ULONG iHab; } WinQueryProcessCP_Args, *PWinQueryProcessCP_Args;
-/* BOOL WinCancelShutdown(HAB, BOOL) */
-typedef struct _WinCancelShutdown_Args { ULONG iHab; BOOL fCancel; } WinCancelShutdown_Args, *PWinCancelShutdown_Args;
 /* BOOL WinSystemShutdown(VOID) */
 typedef struct _WinSystemShutdown_Args { ULONG dummy; } WinSystemShutdown_Args, *PWinSystemShutdown_Args;
 
@@ -1079,15 +1152,10 @@ typedef struct _WinSystemShutdown_Args { ULONG dummy; } WinSystemShutdown_Args, 
 
 #define NWinMsgSemWait                0x0170L
 #define NWinMsgMuxSemWait             0x0171L
-#define NWinSetMsgMode                0x0172L
-#define NWinSetSynchroMode            0x0173L
 #define NWinSemQuery                  0x0174L
 #define NWinSemEnter                  0x0175L
 #define NWinSemLeave                  0x0176L
 #define NWinSemEnterTimeout           0x0177L
-#define NWinWaitEventSem              0x0178L
-#define NWinRequestMutexSem           0x0179L
-#define NWinWaitMuxWaitSem            0x017AL
 #define NWinQueueFromID               0x017BL
 #define NWinThreadAssocQueue          0x017CL
 #define NWinBuildPtrHandle            0x017DL
@@ -1096,10 +1164,6 @@ typedef struct _WinSystemShutdown_Args { ULONG dummy; } WinSystemShutdown_Args, 
 typedef struct _WinMsgSemWait_Args { ULONG cbSemRecord; char abSemRecord[1]; } WinMsgSemWait_Args, *PWinMsgSemWait_Args;
 /* BOOL WinMsgMuxSemWait(PMUXWAIT) — TBD layout */
 typedef struct _WinMsgMuxSemWait_Args { ULONG cbMuxWait; char abMuxWait[1]; } WinMsgMuxSemWait_Args, *PWinMsgMuxSemWait_Args;
-/* BOOL WinSetMsgMode(HAB, PCSZ class, LONG mode) */
-typedef struct _WinSetMsgMode_Args { ULONG iHab; ULONG cbClass; char szClass[1]; LONG mode; } WinSetMsgMode_Args, *PWinSetMsgMode_Args;
-/* BOOL WinSetSynchroMode(HAB, PCSZ class, LONG mode) */
-typedef struct _WinSetSynchroMode_Args { ULONG iHab; ULONG cbClass; char szClass[1]; LONG mode; } WinSetSynchroMode_Args, *PWinSetSynchroMode_Args;
 /* BOOL WinSemQuery(HSEM, PULONG count, PULONG flags) */
 typedef struct _WinSemQuery_Args { ULONG hsem; /* out */ ULONG count; ULONG flags; } WinSemQuery_Args, *PWinSemQuery_Args;
 /* BOOL WinSemEnter(HSEM) */
@@ -1108,13 +1172,7 @@ typedef struct _WinSemEnter_Args { ULONG hsem; } WinSemEnter_Args, *PWinSemEnter
 typedef struct _WinSemLeave_Args { ULONG hsem; } WinSemLeave_Args, *PWinSemLeave_Args;
 /* BOOL WinSemEnterTimeout(HSEM, ULONG timeout) */
 typedef struct _WinSemEnterTimeout_Args { ULONG hsem; ULONG ulTimeout; } WinSemEnterTimeout_Args, *PWinSemEnterTimeout_Args;
-/* BOOL WinWaitEventSem(HEV, ULONG timeout) */
-typedef struct _WinWaitEventSem_Args { ULONG hev; ULONG ulTimeout; } WinWaitEventSem_Args, *PWinWaitEventSem_Args;
 /* BOOL WinRequestMutexSem(HMTX, ULONG timeout) */
-typedef struct _WinRequestMutexSem_Args { HMTX hmtx; ULONG ulTimeout; } WinRequestMutexSem_Args, *PWinRequestMutexSem_Args;
-/* BOOL WinWaitMuxWaitSem(HMUX, PULONG user, ULONG timeout) */
-typedef struct _WinWaitMuxWaitSem_Args { ULONG hmux; ULONG ulTimeout; /* out */ ULONG ulUser; } WinWaitMuxWaitSem_Args, *PWinWaitMuxWaitSem_Args;
-/* HMQ WinQueueFromID(HAB, PID, TID) */
 typedef struct _WinQueueFromID_Args { ULONG iHab; ULONG pid; ULONG tid; } WinQueueFromID_Args, *PWinQueueFromID_Args;
 /* BOOL WinThreadAssocQueue(HAB, TID) */
 typedef struct _WinThreadAssocQueue_Args { ULONG iHab; ULONG tid; } WinThreadAssocQueue_Args, *PWinThreadAssocQueue_Args;

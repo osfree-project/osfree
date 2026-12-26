@@ -8,7 +8,7 @@ DIRS     = win32
 PROJ     = pmmerge
 TARGET_CLASS  = LIBRARY
 DESC     = OS/2 PM Merged Library
-SOURCES = common init habmgr windowmgr load gre messages unimpl
+SOURCES = common init habmgr windowmgr load gre messagemgr unimpl
 
 !ifndef TARGETBLD
 #SOURCES += pmgpi16
@@ -33,6 +33,7 @@ OPTIONS += caseexact
 
 IMPORTS = &
 # utlapi
+!ifdef librect
 	  RectCopy utlapi.1,                    &
           RectSet utlapi.2,                     &
           RectIsEmpty utlapi.3,                 &
@@ -46,6 +47,7 @@ IMPORTS = &
           RectSubtract utlapi.11,               &
           RectMakeRect utlapi.12,               &
           RectMakePoints utlapi.13,             &
+!endif
           Fc_SesPostCommand          PMCLIENT.1, &
           Fc_SesPostData             PMCLIENT.2, &
           Fc_SesGetData              PMCLIENT.3, &

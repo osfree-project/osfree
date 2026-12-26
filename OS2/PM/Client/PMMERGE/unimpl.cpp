@@ -2018,12 +2018,6 @@ APIRET APIENTRY Win32BeginEnumWindows(void)
 //}
 
 
-APIRET APIENTRY Win32BroadcastMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32BuildPtrHandle(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2481,12 +2475,6 @@ APIRET APIENTRY Win32InflateRect(void)
 }
 
 
-APIRET APIENTRY Win32InSendMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32IntersectRect(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2695,12 +2683,6 @@ APIRET APIENTRY Win32OpenClipbrd(void)
 
 
 APIRET APIENTRY Win32PopupMenu(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32PostQueueMsg(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -2922,12 +2904,6 @@ APIRET APIENTRY Win32QueryProcessCP(void)
 
 
 APIRET APIENTRY Win32QueryQueueInfo(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32QueryQueueStatus(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3620,12 +3596,6 @@ APIRET APIENTRY Win32VisRegionNotify(void)
 
 
 APIRET APIENTRY Win32WaitEventSem(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32WaitMsg(void)
 {
     return unimplemented(__FUNCTION__);
 }

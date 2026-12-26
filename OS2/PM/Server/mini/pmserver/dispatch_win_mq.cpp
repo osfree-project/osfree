@@ -44,6 +44,82 @@
 FS_PMSTORE g_PmStore;
 
 /*!
+ * @brief Test whether a message carries inbound pointer parameters.
+ *
+ * Posted delivery cannot carry marshalled pointers yet: the blob
+ * would have to outlive the call and be owned by the queue until the
+ * message is extracted. Callers reject such messages instead of
+ * copying a client-side address into the queue.
+ *
+ * @param [in] msg  Message identifier.
+ * @return TRUE if mp1 or mp2 is an IN/INOUT pointer.
+ * @retval TRUE   At least one parameter is an inbound pointer.
+ * @retval FALSE  No inbound pointer parameters, or message not registered.
+ */
+static BOOL MsgHasPointerParams(ULONG msg)
+{
+    const FS_MSGDESC *pDesc;
+
+    F_PmTypeInit();
+    pDesc = F_PmTypeFindMsg(msg);
+    if (!pDesc) return FALSE;
+
+    if (F_PmTypeIsPointer(pDesc->dt1) &&
+        (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT))
+        return TRUE;
+    if (F_PmTypeIsPointer(pDesc->dt2) &&
+        (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT))
+        return TRUE;
+    return FALSE;
+}
+
+/*!
+ * @brief Test whether pWnd is a strict descendant of hwndAncestor.
+ * @param [in] pWnds         Window registry.
+ * @param [in] pWnd          Candidate window.
+ * @param [in] hwndAncestor  Ancestor handle.
+ * @return TRUE if hwndAncestor appears in pWnd's parent chain.
+ * @retval TRUE   hwndAncestor found in the parent chain.
+ * @retval FALSE  pWnd is NULL, the chain is broken, or ancestor not found.
+ */
+static BOOL WndIsDescendant(Fs_WndList *pWnds, Fs_Wnd *pWnd,
+                            ULONG hwndAncestor)
+{
+    ULONG hwndParent;
+    int   guard = 0;
+
+    if (!pWnd) return FALSE;
+    hwndParent = pWnd->GetParent();
+    while (hwndParent != 0 && guard++ < F_MAX_WINDOWS) {
+        if (hwndParent == hwndAncestor) return TRUE;
+        pWnd = pWnds->Find(hwndParent);
+        if (!pWnd) return FALSE;
+        hwndParent = pWnd->GetParent();
+    }
+    return FALSE;
+}
+
+/*!
+ * @brief Test whether a window belongs to a frame class (BMSG_FRAMEONLY).
+ *
+ * PM selects by the CS_FRAME class style. The server has no class
+ * registry yet (Fs_ClassInfo is Phase 4), so only the built-in
+ * WC_FRAME class is recognised.
+ *
+ * @param [in] pWnd  Candidate window.
+ * @return TRUE for frame windows.
+ * @retval TRUE   Class name is WC_FRAME.
+ * @retval FALSE  Any other class, or class name unavailable.
+ */
+static BOOL WndIsFrame(Fs_Wnd *pWnd)
+{
+    const char *pszClass = pWnd->GetClass();
+
+    if (!pszClass) return FALSE;
+    return (strcmp(pszClass, "WC_FRAME") == 0) ? TRUE : FALSE;
+}
+
+/*!
  * @brief Dispatch NWin* commands in the message-queue domain
  *        (0x0010..0x0021).
  *
@@ -361,7 +437,10 @@ case NWinSendMsg: {
         }
     }
 
+    Fs_Hab *pHabSend = m_habs.FindByIHab(pThread->GetIHab());
+    if (pHabSend) pHabSend->IncInSendMsg();
     MRESULT mres = m_wnds.DispatchMsg(a->hwnd, a->msg, mp1, mp2);
+    if (pHabSend) pHabSend->DecInSendMsg();
 
     /* Repack INOUT/OUT parameters back into the payload buffer.
        Format: [WinSendMsg_Args][cbBlob1][blob1][cbBlob2][blob2]. */
@@ -442,6 +521,476 @@ case NWinSendMsg: {
                       (int)bRemove);
         return 1;
     }
+
+case NWinWaitMsg: {
+    /* Async: pArgs = WinWaitMsg_Args. Blocks until a message in the
+     * requested range is present; the message is left in the queue. */
+    PWinWaitMsg_Args a = (PWinWaitMsg_Args)pArgs;
+    Fs_Hab   *pHab = pThread->GetHab();
+    Fs_Queue *pQ   = pHab ? pHab->GetQueue() : NULL;
+    BOOL      ok;
+    int       ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinWaitMsg(first=0x%lx, last=0x%lx)",
+                         a ? (unsigned long)a->msgFirst : 0,
+                         a ? (unsigned long)a->msgLast : 0);
+    if (!a || cbArgs < sizeof(*a) || !pQ) {
+        F_DbgCtxExitf(ctx, "0 (bad args or no queue)");
+        return 0;
+    }
+    ok = pQ->WaitMsg(a->msgFirst, a->msgLast);
+    F_DbgCtxExitf(ctx, "%d", ok ? 1 : 0);
+    return ok ? 1 : 0;
+}
+
+case NWinPostQueueMsg: {
+    /* Async: pArgs = WinPostQueueMsg_Args. The queue is addressed by
+     * HMQ, not by HWND, so the owning HAB is looked up via FindByHmq. */
+    PWinPostQueueMsg_Args a = (PWinPostQueueMsg_Args)pArgs;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    QMSG      qmsg;
+    BOOL      ok;
+    int       ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinPostQueueMsg(hmq=%lu, msg=0x%lx)",
+                         a ? (unsigned long)a->hmq : 0,
+                         a ? (unsigned long)a->msg : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByHmq(a->hmq);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) {
+        F_DbgCtxExitf(ctx, "0 (hmq=%lu not found)", (unsigned long)a->hmq);
+        return 0;
+    }
+    if (MsgHasPointerParams(a->msg)) {
+        F_DbgCtxExitf(ctx, "0 (pointer params unsupported for posted msg)");
+        return 0;
+    }
+    qmsg.hwnd  = NULLHANDLE;
+    qmsg.msg   = a->msg;
+    qmsg.mp1   = a->mp1;
+    qmsg.mp2   = a->mp2;
+    qmsg.time  = 0;
+    qmsg.ptl.x = 0;
+    qmsg.ptl.y = 0;
+    ok = pQ->Add(&qmsg);
+    F_DbgCtxExitf(ctx, "%d (iHab=%lu)", ok ? 1 : 0,
+                  (unsigned long)pHab->GetIHab());
+    return ok ? 1 : 0;
+}
+
+case NWinInSendMsg: {
+    /* Async: pArgs = WinInSendMsg_Args. Reports whether the target
+     * HAB's thread is currently inside a WinSendMsg dispatch. */
+    PWinInSendMsg_Args a = (PWinInSendMsg_Args)pArgs;
+    Fs_Hab *pHab;
+    LONG    lDepth;
+    int     ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinInSendMsg(iHab=%lu)",
+                         a ? (unsigned long)a->iHab : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByIHab(a->iHab);
+    if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
+        F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
+                      (unsigned long)a->iHab);
+        return 0;
+    }
+    lDepth = pHab->GetInSendMsg();
+    F_DbgCtxExitf(ctx, "%d (depth=%ld)", lDepth > 0 ? 1 : 0, (long)lDepth);
+    return (lDepth > 0) ? 1 : 0;
+}
+
+case NWinQueryQueueStatus: {
+    /* Async: pArgs = WinQueryQueueStatus_Args. Returns the QS_* mask
+     * of the caller's queue; an empty or absent queue yields 0. */
+    PWinQueryQueueStatus_Args a = (PWinQueryQueueStatus_Args)pArgs;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    ULONG     fl;
+    int       ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinQueryQueueStatus(iHab=%lu)",
+                         a ? (unsigned long)a->iHab : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByIHab(a->iHab);
+    if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
+        F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
+                      (unsigned long)a->iHab);
+        return 0;
+    }
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    fl   = pQ ? pQ->QueryFlags() : 0;
+    F_DbgCtxExitf(ctx, "0x%lx", (unsigned long)fl);
+    return fl;
+}
+
+
+case NWinQueryQueueInfo: {
+    /* Async: pArgs = WinQueryQueueInfo_Args; reply = raw MQINFO. */
+    PWinQueryQueueInfo_Args a = (PWinQueryQueueInfo_Args)pArgs;
+    Fs_Hab    *pHab;
+    Fs_Queue  *pQ;
+    MQINFO     mqi;
+    ULONG      cbOut;
+    int        ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinQueryQueueInfo(hmq=%lu, cbCopy=%lu)",
+                         a ? (unsigned long)a->hmq : 0,
+                         a ? (unsigned long)a->cbCopy : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByHmq(a->hmq);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) {
+        F_DbgCtxExitf(ctx, "0 (hmq=%lu not found)", (unsigned long)a->hmq);
+        return 0;
+    }
+    memset(&mqi, 0, sizeof(mqi));
+    mqi.cb        = sizeof(MQINFO);
+    /* No client PID on the wire: idClient is the process identity. */
+    mqi.pid       = pHab->GetIdClient();
+    mqi.tid       = pHab->GetTid();
+    mqi.cmsgs     = (ULONG)pQ->QueryStatus();
+    mqi.pReserved = NULL;
+
+    cbOut = (a->cbCopy < sizeof(MQINFO)) ? a->cbCopy : (ULONG)sizeof(MQINFO);
+    if (cbOut > cbArgs) cbOut = cbArgs;
+    memcpy(pArgs, &mqi, cbOut);
+    if (pcbPayload) *pcbPayload = cbOut;
+    F_DbgCtxExitf(ctx, "1 (tid=%lu, cmsgs=%lu, cbOut=%lu)",
+                  (unsigned long)mqi.tid, (unsigned long)mqi.cmsgs,
+                  (unsigned long)cbOut);
+    return 1;
+}
+
+case NWinCancelShutdown: {
+    /* Async: pArgs = WinCancelShutdown_Args. Queue-level flag. */
+    PWinCancelShutdown_Args a = (PWinCancelShutdown_Args)pArgs;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    int       ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinCancelShutdown(hmq=%lu, fCancel=%d)",
+                         a ? (unsigned long)a->hmq : 0,
+                         a ? (int)a->fCancel : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByHmq(a->hmq);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) {
+        F_DbgCtxExitf(ctx, "0 (hmq=%lu not found)", (unsigned long)a->hmq);
+        return 0;
+    }
+    pQ->SetCancelShutdown(a->fCancel ? TRUE : FALSE);
+    F_DbgCtxExitf(ctx, "1");
+    return 1;
+}
+
+case NWinSetMsgMode: {
+    /* Async: [WinSetMsgMode_Args fixed][cbClass bytes][LONG lMode].
+     * lMode follows the variable class name, so it is read by offset. */
+    PWinSetMsgMode_Args a = (PWinSetMsgMode_Args)pArgs;
+    Fs_Hab *pHab = pThread->GetHab();
+    char    szClass[32];
+    ULONG   offMode;
+    LONG    lMode;
+    int     ctx;
+    ULONG offClass;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinSetMsgMode(cbClass=%lu)",
+                         a ? (unsigned long)a->cbClass : 0);
+    offClass = sizeof(ULONG) * 2;
+    if (!a || cbArgs < offClass) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    if (a->cbClass >= sizeof(szClass)) {
+        F_DbgCtxExitf(ctx, "0 (class name too long)");
+        return 0;
+    }
+    offMode = offClass + a->cbClass;
+    if (offMode + sizeof(LONG) > cbArgs) {
+        F_DbgCtxExitf(ctx, "0 (truncated payload)");
+        return 0;
+    }
+    if (a->cbClass) memcpy(szClass, pArgs + offClass, a->cbClass);
+    szClass[a->cbClass] = '\0';
+    memcpy(&lMode, pArgs + offMode, sizeof(LONG));
+
+    /* The class name is accepted but not keyed: the server has no
+     * class registry yet, so the mode is stored per HAB. */
+    pHab->SetMsgMode(lMode);
+    F_DbgCtxExitf(ctx, "1 (class=%s, mode=%ld)", szClass, (long)lMode);
+    return 1;
+}
+
+case NWinSetSynchroMode: {
+    /* Async: pArgs = WinSetSynchroMode_Args (two fixed fields). */
+    PWinSetSynchroMode_Args a = (PWinSetSynchroMode_Args)pArgs;
+    Fs_Hab *pHab = pThread->GetHab();
+    int     ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinSetSynchroMode(mode=%ld)",
+                         a ? (long)a->lMode : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab->SetSynchroMode(a->lMode);
+    F_DbgCtxExitf(ctx, "1");
+    return 1;
+}
+
+case NWinSetMsgInterest: {
+    /* Async: pArgs = WinSetMsgInterest_Args. Stored on the HAB,
+     * keyed by HWND; the window must belong to the caller. */
+    PWinSetMsgInterest_Args a = (PWinSetMsgInterest_Args)pArgs;
+    Fs_Hab *pHab = pThread->GetHab();
+    Fs_Wnd *pWnd;
+    BOOL    ok;
+    int     ctx;
+
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinSetMsgInterest(hwnd=%lu, "
+                         "ulClass=0x%lx, lInterest=%ld)",
+                         a ? (unsigned long)a->hwnd : 0,
+                         a ? (unsigned long)a->ulClass : 0,
+                         a ? (long)a->lInterest : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pWnd = m_wnds.Find((ULONG)a->hwnd);
+    if (!pWnd || !pWnd->IsUsed() || pWnd->GetHab() != pHab->GetIHab()) {
+        F_DbgCtxExitf(ctx, "0 (hwnd=%lu not owned by caller)",
+                      (unsigned long)a->hwnd);
+        return 0;
+    }
+    ok = pHab->SetWndInterest(a->hwnd, a->ulClass, a->lInterest);
+    F_DbgCtxExitf(ctx, "%d", ok ? 1 : 0);
+    return ok ? 1 : 0;
+}
+
+case NWinBroadcastMsg: {
+/* Async: pArgs = WinBroadcastMsg_Args, optionally followed by
+* [cbBlob1][blob1][cbBlob2][blob2] when BMSG_SEND is selected
+* (same layout as NWinSendMsg). */
+PWinBroadcastMsg_Args a = (PWinBroadcastMsg_Args)pArgs;
+const FS_MSGDESC *pDesc;
+Fs_Wnd *pWnd;
+MPARAM  mp1, mp2;
+BYTE    unpackBuf1[F_PM_MAX_MARSHAL];
+BYTE    unpackBuf2[F_PM_MAX_MARSHAL];
+BOOL    bMarshalled1 = FALSE, bMarshalled2 = FALSE;
+BOOL    bSend, bPostQueue, bDescendants, bFrameOnly;
+BOOL    bOk = TRUE;
+ULONG   off, cbBlob1 = 0, cbBlob2 = 0;
+PBYTE   pBlob1 = NULL, pBlob2 = NULL;
+ULONG   cbReply = 0, cbOut1 = 0, cbOut2 = 0;
+PBYTE   pOut = NULL;
+int     i, nTarget = 0;
+int     ctx;
+ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                      "[PMSERVER] NWinBroadcastMsg(hwnd=%lu, "
+                      "msg=0x%lx, fl=0x%lx)",
+                      a ? (unsigned long)a->hwnd : 0,
+                      a ? (unsigned long)a->msg : 0,
+                      a ? (unsigned long)a->fl : 0);
+ if (!a || cbArgs < sizeof(*a)) {
+     F_DbgCtxExitf(ctx, "0 (bad args)");
+     return 0;
+ }
+ bSend        = (a->fl & BMSG_SEND)        ? TRUE : FALSE;
+ bPostQueue   = (a->fl & BMSG_POSTQUEUE)   ? TRUE : FALSE;
+ bDescendants = (a->fl & BMSG_DESCENDANTS) ? TRUE : FALSE;
+ bFrameOnly   = (a->fl & BMSG_FRAMEONLY)   ? TRUE : FALSE;
+ /* EDM2: BMSG_POST / BMSG_SEND / BMSG_POSTQUEUE are mutually
+  * exclusive. BMSG_POST is 0, so only the two non-zero bits
+  * can conflict. */
+ if (bSend && bPostQueue) {
+     F_DbgCtxExitf(ctx, "0 (SEND and POSTQUEUE are exclusive)");
+     return 0;
+ }
+ F_PmTypeInit();
+ pDesc = F_PmTypeFindMsg(a->msg);
+ mp1   = a->mp1;
+ mp2   = a->mp2;
+ if (!bSend && MsgHasPointerParams(a->msg)) {
+     F_DbgCtxExitf(ctx, "0 (pointer params unsupported for posted msg)");
+     return 0;
+ }
+ off = sizeof(*a);
+ if (bSend) {
+     if (off + sizeof(ULONG) <= cbArgs) {
+         cbBlob1 = *(ULONG *)(pArgs + off);
+         off += sizeof(ULONG);
+         if (cbBlob1 > 0 && off + cbBlob1 <= cbArgs) {
+             pBlob1 = pArgs + off;
+             off += cbBlob1;
+         }
+     }
+     if (off + sizeof(ULONG) <= cbArgs) {
+         cbBlob2 = *(ULONG *)(pArgs + off);
+         off += sizeof(ULONG);
+         if (cbBlob2 > 0 && off + cbBlob2 <= cbArgs) {
+             pBlob2 = pArgs + off;
+             off += cbBlob2;
+         }
+     }
+     if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0 &&
+         cbBlob1 > 0 && pBlob1 != NULL) {
+         if (F_PmUnpackParam(pDesc->dt1, pBlob1, cbBlob1, unpackBuf1)) {
+             mp1 = (MPARAM)unpackBuf1;
+             bMarshalled1 = TRUE;
+         }
+     }
+     if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && a->mp2 == 0 &&
+         cbBlob2 > 0 && pBlob2 != NULL) {
+         if (F_PmUnpackParam(pDesc->dt2, pBlob2, cbBlob2, unpackBuf2)) {
+             mp2 = (MPARAM)unpackBuf2;
+             bMarshalled2 = TRUE;
+         }
+     }
+ }
+ if (bPostQueue) {
+     /* EDM2: post to every thread that has a message queue;
+      * the QMSG hwnd field is NULLHANDLE. hwndParent, scope and
+      * FRAMEONLY do not apply to this mode. */
+     QMSG qmsg;
+     qmsg.hwnd  = NULLHANDLE;
+     qmsg.msg   = a->msg;
+     qmsg.mp1   = mp1;
+     qmsg.mp2   = mp2;
+     qmsg.time  = 0;
+     qmsg.ptl.x = 0;
+     qmsg.ptl.y = 0;
+     for (i = 0; i < m_habs.Capacity(); i++) {
+         Fs_Hab   *pHab = m_habs.GetByIndex(i);
+         Fs_Queue *pQ;
+         if (!pHab || !pHab->IsUsed()) continue;
+         pQ = pHab->GetQueue();
+         if (!pQ) continue;
+         if (!pQ->Add(&qmsg)) bOk = FALSE;
+         nTarget++;
+     }
+ } else {
+     /* EDM2: immediate children of hwndParent, or all descendants
+      * when BMSG_DESCENDANTS is set. Delivery order is registry
+      * slot order. */
+     for (i = 0; i < F_MAX_WINDOWS; i++) {
+         BOOL bTarget;
+         pWnd = m_wnds.GetByIndex(i);
+         if (!pWnd || !pWnd->IsUsed()) continue;
+         if (pWnd->GetHwnd() == (ULONG)a->hwnd) continue;
+         if (bFrameOnly && !WndIsFrame(pWnd)) continue;
+         bTarget = bDescendants
+                 ? WndIsDescendant(&m_wnds, pWnd, (ULONG)a->hwnd)
+                 : ((pWnd->GetParent() == (ULONG)a->hwnd) ? TRUE : FALSE);
+         if (!bTarget) continue;
+         if (bSend)
+             m_wnds.DispatchMsg((HWND)pWnd->GetHwnd(), a->msg, mp1, mp2);
+         else if (!m_wnds.PostMsg(pWnd->GetHwnd(), a->msg, mp1, mp2))
+             bOk = FALSE;
+         nTarget++;
+     }
+ }
+ /* Reply layout mirrors NWinSendMsg so the client unpacks
+  * INOUT/OUT parameters with the same code path. Posted delivery
+  * carries no blobs: cbArgs == sizeof(*a), so nothing is written
+  * back and pcbPayload stays 0. */
+ if (bSend) {
+     cbReply = sizeof(*a);
+     pOut    = pArgs + sizeof(*a);
+     if (bMarshalled1 && pDesc &&
+         (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT)) {
+         ULONG maxBlob1 = cbArgs - sizeof(*a) - sizeof(ULONG) * 2;
+         cbOut1 = F_PmPackParam(pDesc->dt1, unpackBuf1,
+                                pOut + sizeof(ULONG), maxBlob1);
+     }
+     *(ULONG *)pOut = cbOut1;
+     pOut += sizeof(ULONG) + cbOut1;
+     cbReply += sizeof(ULONG) + cbOut1;
+     if (bMarshalled2 && pDesc &&
+         (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT)) {
+         ULONG maxBlob2 = (cbReply + sizeof(ULONG) <= cbArgs)
+                        ? cbArgs - cbReply - sizeof(ULONG) : 0;
+         cbOut2 = F_PmPackParam(pDesc->dt2, unpackBuf2,
+                                pOut + sizeof(ULONG), maxBlob2);
+     }
+     *(ULONG *)pOut = cbOut2;
+     cbReply += sizeof(ULONG) + cbOut2;
+     if (pcbPayload) *pcbPayload = cbReply;
+ }
+ F_DbgCtxExitf(ctx, "%d (%d targets, send=%d, postqueue=%d)",
+               bOk ? 1 : 0, nTarget, bSend ? 1 : 0, bPostQueue ? 1 : 0);
+ return bOk ? 1 : 0;
+}
+
+case NWinSetClassMsgInterest: {
+/* Async: [iHab][cbClass][class bytes][ULONG ulClass][LONG lInterest].
+* ulClass/lInterest follow the variable class name, so they are
+* read by offset, not as struct fields. */
+PWinSetClassMsgInterest_Args a = (PWinSetClassMsgInterest_Args)pArgs;
+Fs_Hab *pHab = pThread->GetHab();
+char    szClass[32];
+ULONG   offClass, offTail, ulClass;
+LONG    lInterest;
+BOOL    ok;
+int     ctx;
+
+ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                     "[PMSERVER] NWinSetClassMsgInterest(cbClass=%lu)",
+                     a ? (unsigned long)a->cbClass : 0);
+
+/* iHab + cbClass are the only fixed fields before szClass. */
+offClass = sizeof(ULONG) * 2;
+if (!a || cbArgs < offClass) {
+    F_DbgCtxExitf(ctx, "0 (bad args)");
+    return 0;
+}
+if (a->cbClass == 0 || a->cbClass >= sizeof(szClass)) {
+    F_DbgCtxExitf(ctx, "0 (bad class name length)");
+    return 0;
+}
+offTail = offClass + a->cbClass;
+if (offTail + sizeof(ULONG) + sizeof(LONG) > cbArgs) {
+    F_DbgCtxExitf(ctx, "0 (truncated payload)");
+    return 0;
+}
+memcpy(szClass, pArgs + offClass, a->cbClass);
+szClass[a->cbClass] = '\0';
+memcpy(&ulClass,   pArgs + offTail,                 sizeof(ULONG));
+memcpy(&lInterest, pArgs + offTail + sizeof(ULONG), sizeof(LONG));
+
+ok = pHab->SetClsInterest(szClass, ulClass, lInterest);
+F_DbgCtxExitf(ctx, "%d (class=%s, ulClass=0x%lx, lInterest=%ld)",
+              ok ? 1 : 0, szClass, (unsigned long)ulClass,
+              (long)lInterest);
+return ok ? 1 : 0;
+}
 
     default:
         return 0;
