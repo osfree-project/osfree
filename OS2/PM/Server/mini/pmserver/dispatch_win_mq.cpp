@@ -623,29 +623,38 @@ case NWinInSendMsg: {
 }
 
 case NWinQueryQueueStatus: {
-    /* Async: pArgs = WinQueryQueueStatus_Args. Returns the QS_* mask
-     * of the caller's queue; an empty or absent queue yields 0. */
     PWinQueryQueueStatus_Args a = (PWinQueryQueueStatus_Args)pArgs;
+    Fs_Wnd   *pWnd;
     Fs_Hab   *pHab;
     Fs_Queue *pQ;
     ULONG     fl;
     int       ctx;
 
     ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
-                         "[PMSERVER] NWinQueryQueueStatus(iHab=%lu)",
-                         a ? (unsigned long)a->iHab : 0);
+                         "[PMSERVER] NWinQueryQueueStatus(hwndDesktop=%lu)",
+                         a ? (unsigned long)a->hwndDesktop : 0);
     if (!a || cbArgs < sizeof(*a)) {
         F_DbgCtxExitf(ctx, "0 (bad args)");
         return 0;
     }
-    pHab = m_habs.FindByIHab(a->iHab);
-    if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
-        F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
-                      (unsigned long)a->iHab);
+
+    /* Per EDM2: hwndDesktop is HWND_DESKTOP (or from WinQueryDesktopWindow).
+     * All windows in a thread share the same queue, so we resolve the
+     * HWND -> owner window -> its HAB -> queue. */
+    pWnd = m_wnds.Find((ULONG)a->hwndDesktop);
+    if (!pWnd) {
+        F_DbgCtxExitf(ctx, "0 (hwnd=%lu not found)",
+                      (unsigned long)a->hwndDesktop);
         return 0;
     }
-    pQ   = pHab ? pHab->GetQueue() : NULL;
-    fl   = pQ ? pQ->QueryFlags() : 0;
+    pHab = m_habs.FindByIHab(pWnd->GetHab());
+    if (!pHab) {
+        F_DbgCtxExitf(ctx, "0 (hab for hwnd=%lu not found)",
+                      (unsigned long)a->hwndDesktop);
+        return 0;
+    }
+    pQ = pHab->GetQueue();
+    fl = pQ ? pQ->QueryFlags() : 0;
     F_DbgCtxExitf(ctx, "0x%lx", (unsigned long)fl);
     return fl;
 }

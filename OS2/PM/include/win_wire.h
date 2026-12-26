@@ -157,8 +157,10 @@ typedef struct _WinQuerySendMsg_Args { ULONG iHab; } WinQuerySendMsg_Args, *PWin
 typedef struct _WinReplyMsg_Args { ULONG hmq; ULONG msg; MRESULT mres; MPARAM mp1; MPARAM mp2; } WinReplyMsg_Args, *PWinReplyMsg_Args;
 /* BOOL WinWakeThread(HMQ) */
 typedef struct _WinWakeThread_Args { ULONG hmq; } WinWakeThread_Args, *PWinWakeThread_Args;
-/* ULONG WinQueryQueueStatus(HAB) */
-typedef struct _WinQueryQueueStatus_Args { ULONG iHab; } WinQueryQueueStatus_Args, *PWinQueryQueueStatus_Args;
+/* ULONG WinQueryQueueStatus(HWND) */
+typedef struct _WinQueryQueueStatus_Args {
+    HWND hwndDesktop;
+} WinQueryQueueStatus_Args, *PWinQueryQueueStatus_Args;
 
 /*!
  * @brief Wire args for NWinQueryQueueInfo.
@@ -1172,7 +1174,6 @@ typedef struct _WinSemEnter_Args { ULONG hsem; } WinSemEnter_Args, *PWinSemEnter
 typedef struct _WinSemLeave_Args { ULONG hsem; } WinSemLeave_Args, *PWinSemLeave_Args;
 /* BOOL WinSemEnterTimeout(HSEM, ULONG timeout) */
 typedef struct _WinSemEnterTimeout_Args { ULONG hsem; ULONG ulTimeout; } WinSemEnterTimeout_Args, *PWinSemEnterTimeout_Args;
-/* BOOL WinRequestMutexSem(HMTX, ULONG timeout) */
 typedef struct _WinQueueFromID_Args { ULONG iHab; ULONG pid; ULONG tid; } WinQueueFromID_Args, *PWinQueueFromID_Args;
 /* BOOL WinThreadAssocQueue(HAB, TID) */
 typedef struct _WinThreadAssocQueue_Args { ULONG iHab; ULONG tid; } WinThreadAssocQueue_Args, *PWinThreadAssocQueue_Args;

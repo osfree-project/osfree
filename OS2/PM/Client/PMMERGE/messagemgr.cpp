@@ -186,13 +186,14 @@ MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
         ULONG rCbBlob2 = *(ULONG *)(buf + off); off += sizeof(ULONG);
         PBYTE pReply2 = buf + off;
 
-    if ((pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT) &&
-        mp1 != 0 && rCbBlob1 > 0) {
-        F_PmUnpackReplyParam(pDesc->dt1, pReply1, rCbBlob1, (PVOID)(mp1));
-    }
-    if ((pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT) &&
-        mp2 != 0 && rCbBlob2 > 0) {
-        F_PmUnpackReplyParam(pDesc->dt2, pReply2, rCbBlob2, (PVOID)(mp2));
+        if ((pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT) &&
+            mp1 != 0 && rCbBlob1 > 0) {
+            F_PmUnpackReplyParam(pDesc->dt1, pReply1, rCbBlob1, (PVOID)(mp1));
+        }
+        if ((pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT) &&
+            mp2 != 0 && rCbBlob2 > 0) {
+            F_PmUnpackReplyParam(pDesc->dt2, pReply2, rCbBlob2, (PVOID)(mp2));
+        }
     }
 
     F_DbgExitContext("0x%lx", (unsigned long)rc);
@@ -389,19 +390,14 @@ BOOL APIENTRY Win32InSendMsg(HAB hab)
     return (rc == 1) ? TRUE : FALSE;
 }
 
-/*!
- * @brief Query the QS_* source mask of the calling thread's queue.
- * @param [in] hab  Anchor block handle.
- * @return QS_* bitmask; 0 when the queue is empty or unavailable.
- */
-ULONG APIENTRY Win32QueryQueueStatus(HAB hab)
+ULONG APIENTRY Win32QueryQueueStatus(HWND hwndDesktop)
 {
     WinQueryQueueStatus_Args a;
     ULONG rc;
 
-    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
-    a.iHab = (ULONG)hab;
-    rc = SendWinAsync(NWinQueryQueueStatus, (ULONG)hab, &a, sizeof(a));
+    F_DbgEnterContext("hwndDesktop=%lu", (unsigned long)hwndDesktop);
+    a.hwndDesktop = hwndDesktop;
+    rc = SendWinAsync(NWinQueryQueueStatus, (ULONG)hwndDesktop, &a, sizeof(a));
     F_DbgExitContext("0x%lx", (unsigned long)rc);
     return rc;
 }
