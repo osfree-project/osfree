@@ -17,6 +17,11 @@ Fs_Queue::Fs_Queue(ULONG iHab, ULONG hmq)
       m_pQueue(NULL), m_cbQueue(0), m_lLength(0),
       m_hmtx(NULL), m_hevMsg(NULL), m_fCancelShutdown(FALSE)
 {
+    m_fHasLastMsg = FALSE;
+    m_ptlLast.x   = 0;
+    m_ptlLast.y   = 0;
+    m_timeLast    = 0;
+
     if (DosCreateMutexSem(NULL, &m_hmtx, 0, FALSE) != 0) {
         F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_ERROR,
                    "[QUEUE] ERROR: DosCreateMutexSem failed");
@@ -316,3 +321,16 @@ void Fs_Queue::Shutdown()
     if (m_hevMsg) DosResetEventSem(m_hevMsg, NULL);
     Unlock();
 }
+
+void Fs_Queue::RecordLastMsg(const POINTL *ptl, ULONG time)
+{
+    m_fHasLastMsg = TRUE;
+    if (ptl) {
+        m_ptlLast = *ptl;
+    } else {
+        m_ptlLast.x = 0;
+        m_ptlLast.y = 0;
+    }
+    m_timeLast = time;
+}
+

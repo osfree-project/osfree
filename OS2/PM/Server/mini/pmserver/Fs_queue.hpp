@@ -168,6 +168,11 @@ public:
      */
     BOOL GetCancelShutdown() const { return m_fCancelShutdown; }
 
+    void   RecordLastMsg(const POINTL *ptl, ULONG time);
+    BOOL   HasLastMsg() const { return m_fHasLastMsg; }
+    POINTL GetLastMsgPos() const { return m_ptlLast; }
+    ULONG  GetLastMsgTime() const { return m_timeLast; }
+
 private:
     /*! @brief Grow the buffer; returns FALSE on OOM. */
     BOOL Grow();
@@ -184,6 +189,9 @@ private:
     HMTX   m_hmtx;      /*!< Queue mutex; NULL if creation failed.        */
     HEV    m_hevMsg;    /*!< Message-available event sem; NULL on failure.*/
     BOOL   m_fCancelShutdown; /*!< WinCancelShutdown state; FALSE by default. */
+    BOOL   m_fHasLastMsg;
+    POINTL m_ptlLast;
+    ULONG  m_timeLast;
 };
 
 #endif /* FS_QUEUE_HPP */

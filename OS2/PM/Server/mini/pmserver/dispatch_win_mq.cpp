@@ -290,6 +290,10 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
             return 0;
         }
 
+        /* PM: record position/time of the last retrieved message, including
+         * WM_QUIT (which terminates the loop but is still retrieved). */
+        pQ->RecordLastMsg(&qmsg.ptl, qmsg.time);
+
         /* WM_QUIT terminates the loop without being delivered to the
          * caller (EDM2 WinGetMsg: returns FALSE if WM_QUIT is
          * received). Filtering (hwndFilter / msgFirst / msgLast) is
@@ -516,6 +520,9 @@ case NWinSendMsg: {
             return 0;
         }
 
+        /* PM: peeked message counts as "retrieved", including PM_NOREMOVE. */
+        pQ->RecordLastMsg(&qmsg.ptl, qmsg.time);
+
         /* Same contract as NWinGetMsg: WM_QUIT ends the message loop
          * and is not delivered to the caller. Filtering (hwndFilter /
          * msgFirst / msgLast) is not implemented yet; the values are
@@ -659,6 +666,67 @@ case NWinQueryQueueStatus: {
     return fl;
 }
 
+
+    case NWinQueryMsgPos: {
+        /* Async: pArgs = WinQueryMsgPos_Args. Returns TRUE and writes
+         * ptl out; returns FALSE if no message has been retrieved yet. */
+        PWinQueryMsgPos_Args a = (PWinQueryMsgPos_Args)pArgs;
+        Fs_Hab   *pHab;
+        Fs_Queue *pQ;
+        int       ctx;
+
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinQueryMsgPos(iHab=%lu)",
+                             a ? (unsigned long)a->iHab : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "0 (bad args)");
+            return 0;
+        }
+        pHab = m_habs.FindByIHab(a->iHab);
+        if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
+            F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
+                          (unsigned long)a->iHab);
+            return 0;
+        }
+        pQ = pHab->GetQueue();
+        if (!pQ || !pQ->HasLastMsg()) {
+            F_DbgCtxExitf(ctx, "0 (no last message)");
+            return 0;
+        }
+        a->ptl = pQ->GetLastMsgPos();
+        if (pcbPayload) *pcbPayload = sizeof(*a);
+        F_DbgCtxExitf(ctx, "1 (x=%ld, y=%ld)",
+                      (long)a->ptl.x, (long)a->ptl.y);
+        return 1;
+    }
+
+    case NWinQueryMsgTime: {
+        /* Async: pArgs = WinQueryMsgTime_Args. Returns the time via
+         * ulResult; 0 when no message has been retrieved yet. */
+        PWinQueryMsgTime_Args a = (PWinQueryMsgTime_Args)pArgs;
+        Fs_Hab   *pHab;
+        Fs_Queue *pQ;
+        ULONG     t;
+        int       ctx;
+
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinQueryMsgTime(iHab=%lu)",
+                             a ? (unsigned long)a->iHab : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "0 (bad args)");
+            return 0;
+        }
+        pHab = m_habs.FindByIHab(a->iHab);
+        if (!pHab || pHab->GetIdClient() != pThread->GetHab()->GetIdClient()) {
+            F_DbgCtxExitf(ctx, "0 (iHab=%lu not in caller session)",
+                          (unsigned long)a->iHab);
+            return 0;
+        }
+        pQ = pHab->GetQueue();
+        t = (pQ && pQ->HasLastMsg()) ? pQ->GetLastMsgTime() : 0;
+        F_DbgCtxExitf(ctx, "%lu", (unsigned long)t);
+        return t;
+    }
 
 case NWinQueryQueueInfo: {
     /* Async: pArgs = WinQueryQueueInfo_Args; reply = raw MQINFO. */

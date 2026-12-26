@@ -157,10 +157,23 @@ typedef struct _WinQuerySendMsg_Args { ULONG iHab; } WinQuerySendMsg_Args, *PWin
 typedef struct _WinReplyMsg_Args { ULONG hmq; ULONG msg; MRESULT mres; MPARAM mp1; MPARAM mp2; } WinReplyMsg_Args, *PWinReplyMsg_Args;
 /* BOOL WinWakeThread(HMQ) */
 typedef struct _WinWakeThread_Args { ULONG hmq; } WinWakeThread_Args, *PWinWakeThread_Args;
+
+
 /* ULONG WinQueryQueueStatus(HWND) */
 typedef struct _WinQueryQueueStatus_Args {
     HWND hwndDesktop;
 } WinQueryQueueStatus_Args, *PWinQueryQueueStatus_Args;
+
+/* BOOL WinQueryMsgPos(HAB, PPOINTL) — out: POINTL */
+typedef struct _WinQueryMsgPos_Args {
+    ULONG  iHab;      /* in:  anchor block handle */
+    POINTL ptl;       /* out: position of last message retrieved */
+} WinQueryMsgPos_Args, *PWinQueryMsgPos_Args;
+
+/* ULONG WinQueryMsgTime(HAB) — time of last message retrieved */
+typedef struct _WinQueryMsgTime_Args {
+    ULONG iHab;
+} WinQueryMsgTime_Args, *PWinQueryMsgTime_Args;
 
 /*!
  * @brief Wire args for NWinQueryQueueInfo.

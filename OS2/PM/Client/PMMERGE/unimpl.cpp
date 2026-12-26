@@ -2787,18 +2787,6 @@ APIRET APIENTRY Win32QueryFocus(void)
 }
 
 
-APIRET APIENTRY Win32QueryMsgPos(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32QueryMsgTime(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32QueryObjectWindow(void)
 {
     return unimplemented(__FUNCTION__);

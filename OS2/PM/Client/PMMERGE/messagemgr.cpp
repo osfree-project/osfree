@@ -752,4 +752,50 @@ APIRET APIENTRY Win32WaitMuxWaitSem(HMUX hmux, ULONG ulTimeout, PULONG pulUser)
     return rc;
 }
 
+/*!
+@brief Retrieve the position of the last message retrieved from the queue.
+@param [in]  hab     Anchor block handle.
+@param [out] pPoint  Receives the position of the last message.
+@return TRUE on success, FALSE if no message has been retrieved yet.
+*/
+BOOL APIENTRY Win32QueryMsgPos(HAB hab, PPOINTL pPoint)
+{
+    WinQueryMsgPos_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
+    if (!pPoint) {
+        F_DbgExitContext("FALSE (pPoint NULL)");
+        return FALSE;
+    }
+    a.iHab = (ULONG)hab;
+    a.ptl.x = 0;
+    a.ptl.y = 0;
+    rc = SendWinAsyncData(NWinQueryMsgPos, (ULONG)hab, &a, sizeof(a));
+    if (rc != 1) {
+        F_DbgExitContext("FALSE (rc=0x%lx)", (unsigned long)rc);
+        return FALSE;
+    }
+    *pPoint = a.ptl;
+    F_DbgExitContext("TRUE (x=%ld, y=%ld)", (long)a.ptl.x, (long)a.ptl.y);
+    return TRUE;
+}
+
+/*!
+@brief Return the time the last message was posted to the queue.
+@param [in] hab  Anchor block handle.
+@return Time; 0 if no message has been retrieved yet.
+*/
+ULONG APIENTRY Win32QueryMsgTime(HAB hab)
+{
+    WinQueryMsgTime_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
+    a.iHab = (ULONG)hab;
+    rc = SendWinAsync(NWinQueryMsgTime, (ULONG)hab, &a, sizeof(a));
+    F_DbgExitContext("%lu", (unsigned long)rc);
+    return rc;
+}
+
 }
