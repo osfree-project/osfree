@@ -6,15 +6,24 @@
 #include "Fs_wnd_frame.hpp"
 #include "Fs_gpi.hpp"
 
-/*! @brief Title bar height in pels (fallback for SV_CYTITLEBAR). */
+/*!
+ * @def F_TITLEBAR_HEIGHT
+ * @brief Title bar height in pels (fallback for SV_CYTITLEBAR).
+ */
 #define F_TITLEBAR_HEIGHT 20L
 
-/*! @brief Construct a WC_FRAME window. */
+/*!
+ * @brief Construct a WC_FRAME window.
+ * @return Nothing (constructor).
+ */
 Fs_WndFrame::Fs_WndFrame()
 {
 }
 
-/*! @brief Destroy a WC_FRAME window. */
+/*!
+ * @brief Destroy a WC_FRAME window.
+ * @return Nothing (destructor).
+ */
 Fs_WndFrame::~Fs_WndFrame()
 {
 }
@@ -26,6 +35,7 @@ Fs_WndFrame::~Fs_WndFrame()
  * @param [in] mp1     First message parameter.
  * @param [in] mp2     Second message parameter.
  * @return Message result (MRESULT).
+ * @retval 0  Default processing or unhandled message.
  */
 MRESULT Fs_WndFrame::WndProc(Fs_WndList *pOwner, ULONG msg,
                              MPARAM mp1, MPARAM mp2)

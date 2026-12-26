@@ -48,11 +48,10 @@ static void SrvHalftoneFill(HDC hdc, LONG cx, LONG cy, LONG lColor)
  * @param [in] mp1     First message parameter.
  * @param [in] mp2     Second message parameter.
  * @return Message result (MRESULT).
- * @retval 0                  Default processing (WM_PAINT, WM_HITTEST transparent).
- * @retval MRFROMLONG(hOld)   SM_SETHANDLE returns previous handle.
- * @retval MRFROMLONG(hGraphic) SM_QUERYHANDLE returns current handle.
- * @retval MRFROMSHORT(HT_TRANSPARENT) WM_HITTEST for static controls.
- * @retval mres               Result from base Fs_Wnd::WndProc for unhandled messages.
+ * @retval 0           Default processing (WM_PAINT).
+ * @retval MRFROMLONG  SM_SETHANDLE returns previous handle, SM_QUERYHANDLE returns current handle.
+ * @retval MRFROMSHORT WM_HITTEST for static controls (HT_TRANSPARENT).
+ * @retval mres        Result from base Fs_Wnd::WndProc for unhandled messages.
  */
 MRESULT Fs_WndStatic::WndProc(Fs_WndList *pOwner, ULONG msg,
                               MPARAM mp1, MPARAM mp2)

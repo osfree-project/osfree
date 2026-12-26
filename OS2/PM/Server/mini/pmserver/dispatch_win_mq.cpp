@@ -421,18 +421,29 @@ case NWinSendMsg: {
     }
 
     /* Unpack mp1 if it was marshalled. */
-    if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0 &&
-        cbBlob1 > 0 && pBlob1 != NULL) {
-        if (F_PmUnpackParam(pDesc->dt1, pBlob1, cbBlob1, unpackBuf1)) {
-            mp1 = (MPARAM)(unpackBuf1);
+    if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0) {
+        if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
+            if (cbBlob1 > 0 && pBlob1 != NULL &&
+                F_PmUnpackParam(pDesc->dt1, pBlob1, cbBlob1, unpackBuf1)) {
+                mp1 = (MPARAM)unpackBuf1;
+                bMarshalled1 = TRUE;
+            }
+        } else if (pDesc->dir1 == RUM_OUT) {
+            memset(unpackBuf1, 0, sizeof(unpackBuf1));
+            mp1 = (MPARAM)unpackBuf1;
             bMarshalled1 = TRUE;
         }
     }
-    /* Unpack mp2 if it was marshalled. */
-    if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && a->mp2 == 0 &&
-        cbBlob2 > 0 && pBlob2 != NULL) {
-        if (F_PmUnpackParam(pDesc->dt2, pBlob2, cbBlob2, unpackBuf2)) {
-            mp2 = (MPARAM)(unpackBuf2);
+    if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && a->mp2 == 0) {
+        if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
+            if (cbBlob2 > 0 && pBlob2 != NULL &&
+                F_PmUnpackParam(pDesc->dt2, pBlob2, cbBlob2, unpackBuf2)) {
+                mp2 = (MPARAM)unpackBuf2;
+                bMarshalled2 = TRUE;
+            }
+        } else if (pDesc->dir2 == RUM_OUT) {
+            memset(unpackBuf2, 0, sizeof(unpackBuf2));
+            mp2 = (MPARAM)unpackBuf2;
             bMarshalled2 = TRUE;
         }
     }
@@ -860,16 +871,28 @@ ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
              off += cbBlob2;
          }
      }
-     if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0 &&
-         cbBlob1 > 0 && pBlob1 != NULL) {
-         if (F_PmUnpackParam(pDesc->dt1, pBlob1, cbBlob1, unpackBuf1)) {
+     if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0) {
+         if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
+             if (cbBlob1 > 0 && pBlob1 != NULL &&
+                 F_PmUnpackParam(pDesc->dt1, pBlob1, cbBlob1, unpackBuf1)) {
+                 mp1 = (MPARAM)unpackBuf1;
+                 bMarshalled1 = TRUE;
+             }
+         } else if (pDesc->dir1 == RUM_OUT) {
+             memset(unpackBuf1, 0, sizeof(unpackBuf1));
              mp1 = (MPARAM)unpackBuf1;
              bMarshalled1 = TRUE;
          }
      }
-     if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && a->mp2 == 0 &&
-         cbBlob2 > 0 && pBlob2 != NULL) {
-         if (F_PmUnpackParam(pDesc->dt2, pBlob2, cbBlob2, unpackBuf2)) {
+     if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && a->mp2 == 0) {
+         if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
+             if (cbBlob2 > 0 && pBlob2 != NULL &&
+                 F_PmUnpackParam(pDesc->dt2, pBlob2, cbBlob2, unpackBuf2)) {
+                 mp2 = (MPARAM)unpackBuf2;
+                 bMarshalled2 = TRUE;
+             }
+         } else if (pDesc->dir2 == RUM_OUT) {
+             memset(unpackBuf2, 0, sizeof(unpackBuf2));
              mp2 = (MPARAM)unpackBuf2;
              bMarshalled2 = TRUE;
          }
@@ -927,6 +950,10 @@ ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
      if (bMarshalled1 && pDesc &&
          (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT)) {
          ULONG maxBlob1 = cbArgs - sizeof(*a) - sizeof(ULONG) * 2;
+         if (bMarshalled2 && pDesc &&
+             (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT) &&
+             maxBlob1 > F_PM_MAX_MARSHAL)
+             maxBlob1 -= F_PM_MAX_MARSHAL;
          cbOut1 = F_PmPackParam(pDesc->dt1, unpackBuf1,
                                 pOut + sizeof(ULONG), maxBlob1);
      }

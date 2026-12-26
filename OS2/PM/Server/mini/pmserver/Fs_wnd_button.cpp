@@ -8,13 +8,19 @@
 
 #include <string.h>
 
-/*! @brief Construct a WC_BUTTON window. */
+/*!
+ * @brief Construct a WC_BUTTON window.
+ * @return Nothing (constructor).
+ */
 Fs_WndButton::Fs_WndButton()
     : m_bHilited(FALSE), m_usCheck(0), m_bCaptured(FALSE)
 {
 }
 
-/*! @brief Destroy a WC_BUTTON window. */
+/*!
+ * @brief Destroy a WC_BUTTON window.
+ * @return Nothing (destructor).
+ */
 Fs_WndButton::~Fs_WndButton()
 {
 }
@@ -73,6 +79,8 @@ void Fs_WndButton::UncheckRadioGroup(Fs_WndList *pOwner)
  * @brief Return 0-based index of the checked radio button in this WS_GROUP.
  * @param [in] pOwner  Owning window registry.
  * @return Zero-based index, or -1 if none is checked.
+ * @retval >=0  Index of the checked radio button.
+ * @retval -1   No radio button in the group is checked.
  */
 LONG Fs_WndButton::QueryRadioCheckIndex(Fs_WndList *pOwner) const
 {
@@ -164,6 +172,9 @@ void Fs_WndButton::PerformClick(Fs_WndList *pOwner)
  * @param [in] mp1     First message parameter.
  * @param [in] mp2     Second message parameter.
  * @return Message result (MRESULT).
+ * @retval 0              Default processing or no result.
+ * @retval MRFROMSHORT    Short result packed in MRESULT.
+ * @retval MRFROMLONG     Long result packed in MRESULT.
  */
 MRESULT Fs_WndButton::WndProc(Fs_WndList *pOwner, ULONG msg,
                               MPARAM mp1, MPARAM mp2)

@@ -351,6 +351,8 @@ Fs_Hab *Fs_HabList::FindByTid(ULONG idClient, ULONG tid)
  * @brief Find the HAB that owns the given message queue handle.
  * @param [in] hmq  Queue handle assigned by AllocHmq.
  * @return Owning HAB, or NULL if hmq is 0 or no queue matches.
+ * @retval !NULL  HAB whose queue carries this HMQ.
+ * @retval NULL   hmq is 0, or no active HAB owns such a queue.
  */
 Fs_Hab *Fs_HabList::FindByHmq(ULONG hmq)
 {

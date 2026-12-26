@@ -118,28 +118,44 @@ MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 
     F_DbgEnterContext("hwnd=%d", hwnd);
 
-    /* Pack pointer parameters into local blobs. */
-    if (pDesc) {
-        if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0 &&
-            (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT)) {
-            cbBlob1 = F_PmPackParam(pDesc->dt1, (PVOID)(mp1),
+    if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0) {
+        if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
+            cbBlob1 = F_PmPackParam(pDesc->dt1, (PVOID)mp1,
                                     blob1, sizeof(blob1));
-            if (cbBlob1 > 0) wireMp1 = 0;
-            else cbBlob1 = 0;
+            if (cbBlob1 == 0) {
+                F_DbgExitContext("0 (pack mp1 failed)");
+                return 0;
+            }
         }
-        if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0 &&
-            (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT)) {
-            cbBlob2 = F_PmPackParam(pDesc->dt2, (PVOID)(mp2),
+        wireMp1 = 0;
+    }
+    if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0) {
+        if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
+            cbBlob2 = F_PmPackParam(pDesc->dt2, (PVOID)mp2,
                                     blob2, sizeof(blob2));
-            if (cbBlob2 > 0) wireMp2 = 0;
-            else cbBlob2 = 0;
+            if (cbBlob2 == 0) {
+                F_DbgExitContext("0 (pack mp2 failed)");
+                return 0;
+            }
         }
+        wireMp2 = 0;
     }
 
+
     /* Build wire buffer: [WinSendMsg_Args][cbBlob1][blob1][cbBlob2][blob2] */
+    ULONG outReserve = 0;
+    if (pDesc) {
+        if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0 &&
+            (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT))
+            outReserve += F_PM_MAX_MARSHAL;
+        if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0 &&
+            (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT))
+            outReserve += F_PM_MAX_MARSHAL;
+    }
     ULONG cbTotal = sizeof(WinSendMsg_Args)
                   + sizeof(ULONG) + cbBlob1
-                  + sizeof(ULONG) + cbBlob2;
+                  + sizeof(ULONG) + cbBlob2
+                  + outReserve;
     BYTE buf[sizeof(WinSendMsg_Args) + sizeof(ULONG) * 2 + F_PM_MAX_MARSHAL * 2];
     if (cbTotal > sizeof(buf)) {
         F_DbgExitContext("0 (payload too large)");
@@ -170,14 +186,13 @@ MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
         ULONG rCbBlob2 = *(ULONG *)(buf + off); off += sizeof(ULONG);
         PBYTE pReply2 = buf + off;
 
-        if (cbBlob1 > 0 && (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT) &&
-            mp1 != 0 && rCbBlob1 > 0) {
-            F_PmUnpackReplyParam(pDesc->dt1, pReply1, rCbBlob1, (PVOID)(mp1));
-        }
-        if (cbBlob2 > 0 && (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT) &&
-            mp2 != 0 && rCbBlob2 > 0) {
-            F_PmUnpackReplyParam(pDesc->dt2, pReply2, rCbBlob2, (PVOID)(mp2));
-        }
+    if ((pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT) &&
+        mp1 != 0 && rCbBlob1 > 0) {
+        F_PmUnpackReplyParam(pDesc->dt1, pReply1, rCbBlob1, (PVOID)(mp1));
+    }
+    if ((pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT) &&
+        mp2 != 0 && rCbBlob2 > 0) {
+        F_PmUnpackReplyParam(pDesc->dt2, pReply2, rCbBlob2, (PVOID)(mp2));
     }
 
     F_DbgExitContext("0x%lx", (unsigned long)rc);
@@ -436,23 +451,43 @@ BOOL APIENTRY Win32BroadcastMsg(HWND hwnd, ULONG msg, MPARAM mp1,
     bSend = (fl & BMSG_SEND) ? TRUE : FALSE;
 
     if (bSend && pDesc) {
-        if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0 &&
-            (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT)) {
-            cbBlob1 = F_PmPackParam(pDesc->dt1, (PVOID)mp1,
-                                    blob1, sizeof(blob1));
-            if (cbBlob1 > 0) wireMp1 = 0;
+        if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0) {
+            if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
+                cbBlob1 = F_PmPackParam(pDesc->dt1, (PVOID)mp1,
+                                        blob1, sizeof(blob1));
+                if (cbBlob1 == 0) {
+                    F_DbgExitContext("FALSE (pack mp1 failed)");
+                    return FALSE;
+                }
+            }
+            wireMp1 = 0;
         }
-        if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0 &&
-            (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT)) {
-            cbBlob2 = F_PmPackParam(pDesc->dt2, (PVOID)mp2,
-                                    blob2, sizeof(blob2));
-            if (cbBlob2 > 0) wireMp2 = 0;
+        if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0) {
+            if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
+                cbBlob2 = F_PmPackParam(pDesc->dt2, (PVOID)mp2,
+                                        blob2, sizeof(blob2));
+                if (cbBlob2 == 0) {
+                    F_DbgExitContext("FALSE (pack mp2 failed)");
+                    return FALSE;
+                }
+            }
+            wireMp2 = 0;
         }
     }
 
+    ULONG outReserve = 0;
+    if (bSend && pDesc) {
+        if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0 &&
+            (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT))
+            outReserve += F_PM_MAX_MARSHAL;
+        if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0 &&
+            (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT))
+            outReserve += F_PM_MAX_MARSHAL;
+    }
     cbTotal = sizeof(WinBroadcastMsg_Args);
     if (bSend)
-        cbTotal += sizeof(ULONG) * 2 + cbBlob1 + cbBlob2;
+        cbTotal += sizeof(ULONG) * 2 + cbBlob1 + cbBlob2 + outReserve;
+
     if (cbTotal > sizeof(buf)) {
         F_DbgExitContext("FALSE (payload too large)");
         return FALSE;
@@ -484,10 +519,10 @@ BOOL APIENTRY Win32BroadcastMsg(HWND hwnd, ULONG msg, MPARAM mp1,
         pReply1  = buf + off;             off += rCbBlob1;
         rCbBlob2 = *(ULONG *)(buf + off); off += sizeof(ULONG);
         pReply2  = buf + off;
-        if (cbBlob1 > 0 && rCbBlob1 > 0 && mp1 != 0 &&
+        if (rCbBlob1 > 0 && mp1 != 0 &&
             (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT))
             F_PmUnpackReplyParam(pDesc->dt1, pReply1, rCbBlob1, (PVOID)mp1);
-        if (cbBlob2 > 0 && rCbBlob2 > 0 && mp2 != 0 &&
+        if (rCbBlob2 > 0 && mp2 != 0 &&
             (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT))
             F_PmUnpackReplyParam(pDesc->dt2, pReply2, rCbBlob2, (PVOID)mp2);
     }
