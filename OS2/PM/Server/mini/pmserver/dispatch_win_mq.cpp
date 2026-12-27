@@ -251,9 +251,8 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
         qmsg.msg        = a->msg;
         qmsg.mp1        = a->mp1;
         qmsg.mp2        = a->mp2;
-        qmsg.time       = 0;
-        qmsg.ptl.x      = 0;
-        qmsg.ptl.y      = 0;
+        qmsg.time  = GetCurrentTimeMs();
+        qmsg.ptl   = GetCurrentMousePos();
 
         ok = pQ->Add(&qmsg);
         F_DbgCtxExitf(ctx, "%d (hwnd=%lu, msg=0x%lx, iHab=%lu)",
@@ -723,7 +722,7 @@ case NWinQueryQueueStatus: {
         }
         pHab = pThread->GetHab();
         pQ   = pHab ? pHab->GetQueue() : NULL;
-        pQ = pHab->GetQueue();
+        
         t = (pQ && pQ->HasLastMsg()) ? pQ->GetLastMsgTime() : 0;
         F_DbgCtxExitf(ctx, "%lu", (unsigned long)t);
         return t;
