@@ -36,8 +36,8 @@
 /*  0x00A0-0x00BF  Dialogs                                                   */
 /*  0x00C0-0x00CF  Menus / Timers / Pointer / Cursor                         */
 /*  0x00D0-0x00DF  Clipboard                                                 */
-/*  0x00E0-0x00EF  Atoms                                                     */
-/*  0x00F0-0x00FF  Strings / Codepages / Accel / Hooks / Resource            */
+/*  0x00F0-0x00F9  Atoms                                                     */
+/*  0x00FA-0x00FF  Strings / Codepages / Accel / Hooks / Resource            */
 /*  0x0100-0x010F  Errors / Version                                          */
 /*  0x0110-0x011F  Sys / Desktop                                             */
 /*  0x0120-0x013F  Rect helpers                                              */

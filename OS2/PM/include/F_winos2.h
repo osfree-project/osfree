@@ -23,6 +23,7 @@
 #define INCL_WINTYPES
 #define INCL_WINENTRYFIELDS
 #define INCL_WINMENUS
+#define INCL_WINATOM
 #endif
 
 
@@ -3557,6 +3558,27 @@ static inline APIRET DosQuerySysInfo(ULONG iStart, ULONG iLast, PVOID pBuffer, U
 }
 
 #endif
+
+
+#ifdef INCL_WINATOM
+
+#define MAKEINTATOM(a)  ((PCH)MAKEULONG(a,0xffff))
+
+typedef ULONG ATOM;
+typedef LHANDLE HATOMTBL;
+
+ATOM     APIENTRY WinAddAtom(HATOMTBL,PCSZ);
+HATOMTBL APIENTRY WinCreateAtomTable(ULONG,ULONG);
+ATOM     APIENTRY WinDeleteAtom(HATOMTBL,ATOM);
+HATOMTBL APIENTRY WinDestroyAtomTable(HATOMTBL);
+ATOM     APIENTRY WinFindAtom(HATOMTBL,PCSZ);
+ULONG    APIENTRY WinQueryAtomLength(HATOMTBL,ATOM);
+ULONG    APIENTRY WinQueryAtomName(HATOMTBL,ATOM,PCSZ,ULONG);
+ULONG    APIENTRY WinQueryAtomUsage(HATOMTBL,ATOM);
+HATOMTBL APIENTRY WinQuerySystemAtomTable(VOID);
+
+#endif
+
 
 #ifdef __cplusplus
   }

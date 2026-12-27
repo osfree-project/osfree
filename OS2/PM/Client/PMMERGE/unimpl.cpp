@@ -1992,12 +1992,6 @@ APIRET APIENTRY TidCurrent(void)
 }
 
 
-APIRET APIENTRY Win32AddAtom(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32AddSwitchEntry(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2094,12 +2088,6 @@ APIRET APIENTRY Win32CreateAccelTable(void)
 }
 
 
-APIRET APIENTRY Win32CreateAtomTable(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32CreateCursor(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2172,19 +2160,7 @@ APIRET APIENTRY Win32DefDlgProc(void)
 }
 
 
-APIRET APIENTRY Win32DeleteAtom(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32DestroyAccelTable(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32DestroyAtomTable(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -2294,12 +2270,6 @@ APIRET APIENTRY Win32ExplodeWindow(void)
 
 
 APIRET APIENTRY Win32FillRect(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32FindAtom(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -2667,24 +2637,6 @@ APIRET APIENTRY Win32QueryAnchorBlock(void)
 }
 
 
-APIRET APIENTRY Win32QueryAtomLength(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32QueryAtomName(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32QueryAtomUsage(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32QueryCapture(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2878,12 +2830,6 @@ APIRET APIENTRY Win32QuerySysPointer(void)
 
 
 APIRET APIENTRY Win32QuerySysPointerData(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32QuerySystemAtomTable(void)
 {
     return unimplemented(__FUNCTION__);
 }

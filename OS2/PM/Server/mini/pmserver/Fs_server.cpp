@@ -846,9 +846,9 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
         ulResult = DispatchWinPtr  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x00E0 && fnCode <= 0x00E7)
         ulResult = DispatchWinClip (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x00E8 && fnCode <= 0x00EF)
+    else if (fnCode >= 0x00F0 && fnCode <= 0x00F9)
         ulResult = DispatchWinAtom (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x00F0 && fnCode <= 0x00FF)
+    else if (fnCode >= 0x00FA && fnCode <= 0x00FF)
         ulResult = DispatchWinStr  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x0100 && fnCode <= 0x010F)
         ulResult = DispatchWinErr  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);

@@ -81,19 +81,6 @@ WIN_DOMAIN_STUB(Fs_Server, DispatchWinPtr)
 WIN_DOMAIN_STUB(Fs_Server, DispatchWinClip)
 
 /*!
- * @brief DispatchWinAtom stub.
- * @param [in]  pRecvobj   Unused.
- * @param [in]  fnCode     Unused.
- * @param [in]  data       Unused.
- * @param [in]  pArgs      Unused.
- * @param [in]  cbArgs     Unused.
- * @param [out] pcbPayload Always 0.
- * @return Always 0.
- * @retval 0 Domain not implemented yet.
- */
-WIN_DOMAIN_STUB(Fs_Server, DispatchWinAtom)
-
-/*!
  * @brief DispatchWinStr stub.
  * @param [in]  pRecvobj   Unused.
  * @param [in]  fnCode     Unused.
