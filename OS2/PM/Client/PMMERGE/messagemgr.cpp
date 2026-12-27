@@ -797,4 +797,133 @@ ULONG APIENTRY Win32QueryMsgTime(HAB hab)
     return rc;
 }
 
+/*!
+ * @brief Wake a thread blocked waiting for input.
+ * @param [in] hmq  Queue handle of the thread to reschedule.
+ * @return TRUE on success, FALSE on error.
+ */
+BOOL APIENTRY Win32WakeThread(HMQ hmq)
+{
+    WinWakeThread_Args a;
+    a.hmq = (ULONG)hmq;
+    return (BOOL)SendWinAsync(NWinWakeThread, 0, &a, sizeof(a));
+}
+
+/*!
+ * @brief Return the message queue created by the given thread.
+ *
+ * Ignores any association set up by WinThreadAssocQueue; only the
+ * queue the thread itself created is returned.
+ *
+ * @param [in] hab  Anchor-block handle of the caller.
+ * @param [in] pid  Process identity of the target thread.
+ * @param [in] tid  Thread identity of the target thread.
+ * @return Queue handle, or NULLHANDLE if the thread has no queue.
+ * @retval NULLHANDLE  The thread has not created a message queue.
+ * @retval other       HMQ of the queue created by the thread.
+ */
+HMQ APIENTRY Win32QueueFromID(HAB hab, PID pid, TID tid)
+{
+    WinQueueFromID_Args a;
+    ULONG rc;
+    F_DbgEnterContext("hab=%lu pid=%lu tid=%lu",
+                      (unsigned long)hab, (unsigned long)pid,
+                      (unsigned long)tid);
+    a.iHab = (ULONG)hab;
+    a.pid  = (ULONG)pid;
+    a.tid  = (ULONG)tid;
+    rc = SendWinAsync(NWinQueueFromID, 0, &a, sizeof(a));
+    F_DbgExitContext("hmq=%lu", (unsigned long)rc);
+    return (HMQ)rc;
+}
+
+/*!
+ * @brief Associate the calling thread with a message queue.
+ *
+ * Used by debug applications to process messages on behalf of the
+ * program being debugged. hmq == NULLHANDLE disassociates the
+ * thread; it is automatically reassociated with its own queue if
+ * that queue is otherwise unassociated.
+ *
+ * @param [in] hab  Anchor-block handle of the caller.
+ * @param [in] hmq  Queue to associate, or NULLHANDLE to disassociate.
+ * @return TRUE on success, FALSE on error.
+ * @retval TRUE   Association changed.
+ * @retval FALSE  Bad arguments, unknown queue, or transport error.
+ */
+BOOL APIENTRY Win32ThreadAssocQueue(HAB hab, HMQ hmq)
+{
+    WinThreadAssocQueue_Args a;
+    ULONG rc;
+    F_DbgEnterContext("hab=%lu hmq=%lu",
+                      (unsigned long)hab, (unsigned long)hmq);
+    a.iHab = (ULONG)hab;
+    a.hmq  = (ULONG)hmq;
+    rc = SendWinAsync(NWinThreadAssocQueue, 0, &a, sizeof(a));
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+/*!
+ * @brief Find the first blocked WinSendMsg matching the criteria.
+ * Used by debug applications to inspect messages waiting for processing.
+ * @param [in]  hab         Anchor-block handle of the caller.
+ * @param [in]  hmqSender   Sender queue (0 = any).
+ * @param [in]  hmqReceiver Receiver queue (0 = any).
+ * @param [out] pQmsg       Receives the blocked message.
+ * @return HMQ of the sender, or NULLHANDLE if not found.
+ */
+HMQ APIENTRY Win32QuerySendMsg(HAB hab, HMQ hmqSender, HMQ hmqReceiver,
+                                PQMSG pQmsg)
+{
+    WinQuerySendMsg_Args a;
+    ULONG rc;
+    F_DbgEnterContext("hab=%lu hmqSender=%lu hmqReceiver=%lu",
+                      (unsigned long)hab, (unsigned long)hmqSender,
+                      (unsigned long)hmqReceiver);
+    if (!pQmsg) {
+        F_DbgExitContext("0 (pQmsg NULL)");
+        return NULLHANDLE;
+    }
+    a.iHab        = (ULONG)hab;
+    a.hmqSender   = (ULONG)hmqSender;
+    a.hmqReceiver = (ULONG)hmqReceiver;
+    memset(&a.qmsg, 0, sizeof(QMSG));
+    rc = SendWinAsyncData(NWinQuerySendMsg, 0, &a, sizeof(a));
+    if (rc == 0) {
+        F_DbgExitContext("0 (not found)");
+        return NULLHANDLE;
+    }
+    *pQmsg = a.qmsg;
+    F_DbgExitContext("%lu (msg=0x%lx)", (unsigned long)rc,
+                     (unsigned long)a.qmsg.msg);
+    return (HMQ)rc;
+}
+
+/*!
+ * @brief Reply to a blocked WinSendMsg and wake the sender.
+ * Used by debug applications to release blocked senders.
+ * @param [in] hab         Anchor-block handle of the caller.
+ * @param [in] hmqSender   Sender queue (0 = any).
+ * @param [in] hmqReceiver Receiver queue (0 = any).
+ * @param [in] Reply       Reply value to return to the sender.
+ * @return TRUE on success, FALSE if no matching blocked send found.
+ */
+BOOL APIENTRY Win32ReplyMsg(HAB hab, HMQ hmqSender, HMQ hmqReceiver,
+                             MRESULT Reply)
+{
+    WinReplyMsg_Args a;
+    ULONG rc;
+    F_DbgEnterContext("hab=%lu hmqSender=%lu hmqReceiver=%lu mres=0x%lx",
+                      (unsigned long)hab, (unsigned long)hmqSender,
+                      (unsigned long)hmqReceiver, (unsigned long)Reply);
+    a.iHab        = (ULONG)hab;
+    a.hmqSender   = (ULONG)hmqSender;
+    a.hmqReceiver = (ULONG)hmqReceiver;
+    a.mres        = Reply;
+    rc = SendWinAsync(NWinReplyMsg, 0, &a, sizeof(a));
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
 }

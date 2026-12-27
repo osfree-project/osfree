@@ -69,6 +69,26 @@ public:
      */
     POINTL GetCurrentMousePos() const;
 
+    /*!
+     * @brief Allocate a blocked-send slot.
+     * @return Index in m_aBlockedSends, or -1 if full.
+     */
+    int AllocBlockedSend(void);
+
+    /*!
+     * @brief Free a blocked-send slot.
+     * @param [in] idx  Slot index.
+     */
+    void FreeBlockedSend(int idx);
+
+/*!
+@brief Find the first blocked send matching the criteria.
+@param [in] hmqSender    Sender queue (0 = any).
+@param [in] hmqReceiver  Receiver queue (0 = any).
+@return Slot index, or -1 if not found.
+*/
+int FindBlockedSend(ULONG hmqSender, ULONG hmqReceiver);
+
 private:
     /* ---- Client lifecycle ---- */
     void HandleClientConnect(void *pRecvobj, ULONG idClient);
@@ -156,6 +176,12 @@ private:
     ULONG             m_iHwndDesktop;   /*!< Monotonic HWND of the desktop; 0 on failure. */
     HMTX              m_hmtxHmq;        /*!< Serializes HMQ allocation. */
     ULONG             m_ulNextHmq;      /*!< Monotonic HMQ counter; 0 reserved. */
+
+    #define F_MAX_BLOCKED_SENDS 64
+    Fs_BlockedSend m_aBlockedSends[F_MAX_BLOCKED_SENDS];
+    HMTX           m_hmtxBlokedSends;
+
+
 };
 
 #endif /* FS_SERVER_HPP */

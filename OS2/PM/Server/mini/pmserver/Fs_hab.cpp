@@ -22,6 +22,7 @@ Fs_Hab::Fs_Hab()
       m_lastError(0),
       m_lInSendMsg(0),
       m_pQueue(NULL),
+      m_pAssocQueue(NULL),
       m_lMsgMode(0),
       m_lSynchroMode(0)
 {
@@ -56,6 +57,8 @@ BOOL Fs_Hab::Init(ULONG idClient, ULONG tid, ULONG iHab)
     m_lastError = 0;
     m_lInSendMsg = 0;
     m_pQueue    = NULL;
+    m_pAssocQueue  = NULL;
+
     m_lMsgMode     = 0;
     m_lSynchroMode = 0;
     memset(m_aWndInterest, 0, sizeof(m_aWndInterest));
@@ -72,6 +75,7 @@ void Fs_Hab::Shutdown()
         delete m_pQueue;
         m_pQueue = NULL;
     }
+    m_pAssocQueue = NULL;
     m_bUsed     = FALSE;
     m_iHab      = 0;
     m_idClient  = 0;

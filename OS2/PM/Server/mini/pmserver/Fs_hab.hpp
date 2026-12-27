@@ -176,6 +176,9 @@ public:
      */
     BOOL SetClsInterest(const char *pszClass, ULONG ulClass, LONG lInterest);
 
+    Fs_Queue *GetAssocQueue(void) { return m_pAssocQueue ? m_pAssocQueue : m_pQueue; }
+    void      SetAssocQueue(Fs_Queue *p) { m_pAssocQueue = p; }
+
 private:
     BOOL     m_bUsed;
     ULONG    m_iHab;        /*!< Monotonic, unique, never reused. */
@@ -184,7 +187,8 @@ private:
     int      m_lastError;   /*!< Per-thread last error (PMERR_*). */
     LONG     m_lInSendMsg;  /*!< WinSendMsg nesting depth; 0 when idle. */
 
-    Fs_Queue *m_pQueue;     /*!< Owning message queue; NULL if none. */
+    Fs_Queue *m_pQueue;            /*!< Owning message queue; NULL if none. */
+    Fs_Queue *m_pAssocQueue;       /*!< Queue this thread reads from. */
     LONG          m_lMsgMode;      /*!< WinSetMsgMode value; 0 default. */
     LONG          m_lSynchroMode;  /*!< WinSetSynchroMode value; 0 default. */
     F_WNDINTEREST m_aWndInterest[F_MAX_MSG_INTEREST]; /*!< Per-window interest. */
@@ -324,6 +328,30 @@ public:
 
     /*! @brief Current runtime limit. */
     ULONG   GetMax() const { return m_ulMaxHabs; }
+
+/*!
+@brief Find a used HAB by process and thread identity.
+@param [in] pid  Process identity (idClient).
+@param [in] tid  Thread identity.
+@return Matching Fs_Hab, or NULL when no used HAB matches.
+@retval NULL  No used HAB has this (pid, tid) pair.
+*/
+Fs_Hab *Fs_HabList::FindByPidTid(ULONG pid, ULONG tid)
+{
+    int i;
+    if (pid == 0 || tid == 0) return NULL;
+    Lock();
+    for (i = 0; i < F_MAX_HABS; i++) {
+        if (m_aHabs[i].IsUsed() &&
+            m_aHabs[i].GetIdClient() == pid &&
+            m_aHabs[i].GetTid() == tid) {
+            Unlock();
+            return &m_aHabs[i];
+        }
+    }
+    Unlock();
+    return NULL;
+}
 
 private:
     void Lock();

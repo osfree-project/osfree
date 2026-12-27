@@ -28,7 +28,7 @@
 /*  Domain ranges                                                             */
 /* ========================================================================== */
 /*  0x0001-0x000F  HAB lifecycle                                             */
-/*  0x0010-0x0029  Message queue                                             */
+/*  0x0010-0x002B  Message queue                                             */
 /*  0x01C0-0x01DF  Window lifecycle                                          */
 /*  0x01E0-0x01FF  Window queries                                            */
 /*  0x0060-0x007F  Paint / PS / DC                                           */
@@ -80,7 +80,7 @@ typedef struct _WinQueryVersion_Args {
 #define NWinPostMsg                   0x0016L
 #define NWinPostQueueMsg              0x0017L
 #define NWinSendMsg                   0x0018L
-#define NWinSendDlgItemMsg            0x0019L
+#define NWinSendDlgItemMsg            0x0019L   // Not in this domain! Move to dialogs!!!
 #define NWinBroadcastMsg              0x001AL
 #define NWinInSendMsg                 0x001BL
 #define NWinQuerySendMsg              0x001CL
@@ -97,6 +97,8 @@ typedef struct _WinQueryVersion_Args {
 #define NWinSetClassMsgInterest       0x0027L
 #define NWinQueryMsgPos               0x0028L
 #define NWinQueryMsgTime              0x0029L
+#define NWinQueueFromID               0x002AL
+#define NWinThreadAssocQueue          0x002BL
 
 /* MRESULT WinSendMsg(HWND, ULONG msg, MPARAM mp1, MPARAM mp2) */
 typedef struct _WinSendMsg_Args {
@@ -151,10 +153,29 @@ typedef struct _WinSendDlgItemMsg_Args { HWND hwndDlg; ULONG idItem; ULONG msg; 
 typedef struct _WinBroadcastMsg_Args { HWND hwnd; ULONG msg; MPARAM mp1; MPARAM mp2; ULONG fl; } WinBroadcastMsg_Args, *PWinBroadcastMsg_Args;
 /* BOOL WinInSendMsg(HAB) */
 typedef struct _WinInSendMsg_Args { ULONG iHab; } WinInSendMsg_Args, *PWinInSendMsg_Args;
-/* BOOL WinQuerySendMsg(HAB) */
-typedef struct _WinQuerySendMsg_Args { ULONG iHab; } WinQuerySendMsg_Args, *PWinQuerySendMsg_Args;
-/* BOOL WinReplyMsg(HMQ, ULONG msg, MRESULT mres, MPARAM mp1, MPARAM mp2) */
-typedef struct _WinReplyMsg_Args { ULONG hmq; ULONG msg; MRESULT mres; MPARAM mp1; MPARAM mp2; } WinReplyMsg_Args, *PWinReplyMsg_Args;
+/*!
+ * @brief Wire args for NWinQuerySendMsg.
+ * HMQ WinQuerySendMsg(HAB hab, HMQ hmqSender, HMQ hmqReceiver, PQMSG pQmsg).
+ * The reply payload is the QMSG record; pcbPayload = sizeof(QMSG).
+ */
+typedef struct _WinQuerySendMsg_Args {
+    ULONG iHab;         /*!< HAB of the caller (for validation). */
+    ULONG hmqSender;    /*!< Sender queue handle, 0 = any. */
+    ULONG hmqReceiver;  /*!< Receiver queue handle, 0 = any. */
+    QMSG  qmsg;         /*!< out: the blocked message. */
+} WinQuerySendMsg_Args, *PWinQuerySendMsg_Args;
+
+/*!
+ * @brief Wire args for NWinReplyMsg.
+ * BOOL WinReplyMsg(HAB hab, HMQ hmqSender, HMQ hmqReceiver, MRESULT Reply).
+ */
+typedef struct _WinReplyMsg_Args {
+    ULONG   iHab;         /*!< HAB of the caller. */
+    ULONG   hmqSender;    /*!< Sender queue handle, 0 = any. */
+    ULONG   hmqReceiver;  /*!< Receiver queue handle, 0 = any. */
+    MRESULT mres;         /*!< Reply to deliver to the blocked sender. */
+} WinReplyMsg_Args, *PWinReplyMsg_Args;
+
 /* BOOL WinWakeThread(HMQ) */
 typedef struct _WinWakeThread_Args { ULONG hmq; } WinWakeThread_Args, *PWinWakeThread_Args;
 
@@ -249,6 +270,30 @@ typedef struct _WinSetClassMsgInterest_Args {
     ULONG ulClass;    /*!< Message class selector. */
     LONG  lInterest;  /*!< Interest flags. */
 } WinSetClassMsgInterest_Args, *PWinSetClassMsgInterest_Args;
+
+/*!
+@brief Wire args for NWinQueueFromID.
+HMQ WinQueueFromID(HAB hab, PID pid, TID tid).
+Returns the queue created by the specified thread, ignoring
+any WinThreadAssocQueue association.
+*/
+typedef struct _WinQueueFromID_Args {
+    ULONG iHab;   /*!< Anchor-block handle of the caller. */
+    ULONG pid;    /*!< Process identity of the target thread. */
+    ULONG tid;    /*!< Thread identity of the target thread. */
+} WinQueueFromID_Args, *PWinQueueFromID_Args;
+
+/*!
+@brief Wire args for NWinThreadAssocQueue.
+BOOL WinThreadAssocQueue(HAB hab, HMQ hmq).
+hmq == NULLHANDLE disassociates the calling thread; it is
+automatically reassociated with its own queue when that queue
+is otherwise unassociated.
+*/
+typedef struct _WinThreadAssocQueue_Args {
+    ULONG iHab;   /*!< Anchor-block handle of the caller. */
+    ULONG hmq;    /*!< Queue to associate; NULLHANDLE to disassociate. */
+} WinThreadAssocQueue_Args, *PWinThreadAssocQueue_Args;
 
 /* ========================================================================== */
 /*  Window lifecycle                                                          */
@@ -1170,8 +1215,6 @@ typedef struct _WinSystemShutdown_Args { ULONG dummy; } WinSystemShutdown_Args, 
 #define NWinSemEnter                  0x0175L
 #define NWinSemLeave                  0x0176L
 #define NWinSemEnterTimeout           0x0177L
-#define NWinQueueFromID               0x017BL
-#define NWinThreadAssocQueue          0x017CL
 #define NWinBuildPtrHandle            0x017DL
 
 /* BOOL WinMsgSemWait(PSEMRECORD) — TBD layout */
@@ -1186,9 +1229,6 @@ typedef struct _WinSemEnter_Args { ULONG hsem; } WinSemEnter_Args, *PWinSemEnter
 typedef struct _WinSemLeave_Args { ULONG hsem; } WinSemLeave_Args, *PWinSemLeave_Args;
 /* BOOL WinSemEnterTimeout(HSEM, ULONG timeout) */
 typedef struct _WinSemEnterTimeout_Args { ULONG hsem; ULONG ulTimeout; } WinSemEnterTimeout_Args, *PWinSemEnterTimeout_Args;
-typedef struct _WinQueueFromID_Args { ULONG iHab; ULONG pid; ULONG tid; } WinQueueFromID_Args, *PWinQueueFromID_Args;
-/* BOOL WinThreadAssocQueue(HAB, TID) */
-typedef struct _WinThreadAssocQueue_Args { ULONG iHab; ULONG tid; } WinThreadAssocQueue_Args, *PWinThreadAssocQueue_Args;
 /* PVOID WinBuildPtrHandle(PVOID) */
 typedef struct _WinBuildPtrHandle_Args { ULONG p; } WinBuildPtrHandle_Args, *PWinBuildPtrHandle_Args;
 

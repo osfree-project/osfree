@@ -2781,12 +2781,6 @@ APIRET APIENTRY Win32QueryProcessCP(void)
 }
 
 
-APIRET APIENTRY Win32QuerySendMsg(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32QuerySessionTitle(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2913,12 +2907,6 @@ APIRET APIENTRY Win32QueryWindowUShort(void)
 }
 
 
-APIRET APIENTRY Win32QueueFromID(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32RealizePalette(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2960,12 +2948,6 @@ APIRET APIENTRY Win32RemovePresParam(void)
 
 
 APIRET APIENTRY Win32RemoveSwitchEntry(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32ReplyMsg(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3324,12 +3306,6 @@ APIRET APIENTRY Win32TerminateApp(void)
 }
 
 
-APIRET APIENTRY Win32ThreadAssocQueue(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32TrackRect(void)
 {
     return unimplemented(__FUNCTION__);
@@ -3384,12 +3360,6 @@ APIRET APIENTRY Win32ValidateRegion(void)
 
 
 APIRET APIENTRY Win32VisRegionNotify(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32WakeThread(void)
 {
     return unimplemented(__FUNCTION__);
 }

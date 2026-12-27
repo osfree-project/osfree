@@ -67,6 +67,10 @@ Fs_Server::Fs_Server()
 {
     ULONG hwnd = 0;
 
+    m_hmtxBlokedSends = NULL;
+    DosCreateMutexSem(NULL, &m_hmtxBlokedSends, 0, FALSE);
+    memset(m_aBlockedSends, 0, sizeof(m_aBlockedSends));
+
     m_habs.SetMax(m_cfg.ulMaxHabs);
 
     /* HMQ counter is server-wide; serialize allocation across all
@@ -152,6 +156,7 @@ Fs_Server::Fs_Server()
  */
 Fs_Server::~Fs_Server()
 {
+    if (m_hmtxBlokedSends) DosCloseMutexSem(m_hmtxBlokedSends);
 }
 
 /*!
@@ -792,7 +797,7 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
         if (rawFn >= 0x0001 && rawFn <= 0x000F)
             ulResult = DispatchWinHab(pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
-        else if (rawFn >= 0x0010 && rawFn <= 0x0029)
+        else if (rawFn >= 0x0010 && rawFn <= 0x002B)
             ulResult = DispatchWinMq (pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
         else if (rawFn >= 0x01C0 && rawFn <= 0x01FF)
@@ -832,7 +837,7 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
 
     if (fnCode >= 0x0001 && fnCode <= 0x000F)
         ulResult = DispatchWinHab  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x0010 && fnCode <= 0x0029)
+    else if (fnCode >= 0x0010 && fnCode <= 0x002B)
         ulResult = DispatchWinMq   (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x01C0 && fnCode <= 0x01FF)
         ulResult = DispatchWinWnd  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
@@ -1069,6 +1074,53 @@ POINTL Fs_Server::GetCurrentMousePos() const
     ptl.x = 0;
     ptl.y = 0;
     return ptl;
+}
+
+int Fs_Server::AllocBlockedSend(void)
+{
+    int i;
+    if (m_hmtxBlokedSends) DosRequestMutexSem(m_hmtxBlokedSends, SEM_INDEFINITE_WAIT);
+    for (i = 0; i < F_MAX_BLOCKED_SENDS; i++) {
+        if (m_aBlockedSends[i].hevWake == NULL) {
+            HEV hev = NULL;
+            if (DosCreateEventSem(NULL, &hev, 0, FALSE) == 0) {
+                m_aBlockedSends[i].hevWake = hev;
+                m_aBlockedSends[i].bReplied = FALSE;
+                if (m_hmtxBlokedSends) DosReleaseMutexSem(m_hmtxBlokedSends);
+                return i;
+            }
+        }
+    }
+    if (m_hmtxBlokedSends) DosReleaseMutexSem(m_hmtxBlokedSends);
+    return -1;
+}
+
+void Fs_Server::FreeBlockedSend(int idx)
+{
+    if (idx < 0 || idx >= F_MAX_BLOCKED_SENDS) return;
+    if (m_hmtxBlokedSends) DosRequestMutexSem(m_hmtxBlokedSends, SEM_INDEFINITE_WAIT);
+    if (m_aBlockedSends[idx].hevWake) {
+        DosCloseEventSem(m_aBlockedSends[idx].hevWake);
+        m_aBlockedSends[idx].hevWake = NULL;
+    }
+    memset(&m_aBlockedSends[idx], 0, sizeof(Fs_BlockedSend));
+    if (m_hmtxBlokedSends) DosReleaseMutexSem(m_hmtxBlokedSends);
+}
+
+int Fs_Server::FindBlockedSend(ULONG hmqSender, ULONG hmqReceiver)
+{
+    int i;
+    if (hmqSender == 0 && hmqReceiver == 0) return -1;
+    if (m_hmtxBlokedSends) DosRequestMutexSem(m_hmtxBlokedSends, SEM_INDEFINITE_WAIT);
+    for (i = 0; i < F_MAX_BLOCKED_SENDS; i++) {
+        if (m_aBlockedSends[i].hevWake == NULL) continue;
+        if (hmqSender != 0 && (ULONG)m_aBlockedSends[i].hmqSender != hmqSender) continue;
+        if (hmqReceiver != 0 && (ULONG)m_aBlockedSends[i].hmqReceiver != hmqReceiver) continue;
+        if (m_hmtxBlokedSends) DosReleaseMutexSem(m_hmtxBlokedSends);
+        return i;
+    }
+    if (m_hmtxBlokedSends) DosReleaseMutexSem(m_hmtxBlokedSends);
+    return -1;
 }
 
 #undef SERVER_RETURN

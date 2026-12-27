@@ -172,6 +172,9 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
             return 0;
         }
         pHab->SetQueue(pQ);
+        pQ->SetCreator(pHab);
+        pQ->SetAssocHab(pHab);
+
         F_DbgCtxExitf(ctx, "hmq=%lu", (unsigned long)hmq);
         return hmq;
     }
@@ -267,7 +270,7 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
          * available on the caller's HAB queue. */
         PWinGetMsg_Args a = (PWinGetMsg_Args)pArgs;
         Fs_Hab   *pHab = pThread->GetHab();
-        Fs_Queue *pQ   = pHab->GetQueue();
+        Fs_Queue *pQ = pHab->GetAssocQueue();
         QMSG      qmsg;
         int       ctx;
 
@@ -388,6 +391,11 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
 case NWinSendMsg: {
     /* Async: pArgs = WinSendMsg_Args + [cbBlob1][blob1][cbBlob2][blob2]. */
     PWinSendMsg_Args a = (PWinSendMsg_Args)pArgs;
+    Fs_Wnd    *pWnd;
+    Fs_Hab    *pHabSend, *pHabRecv;
+    Fs_Queue  *pQSend, *pQRecv;
+    BOOL      bSameQueue;
+    int       idxBlocked = -1;
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
                              "[PMSERVER] NWinSendMsg(hwnd=%lu, msg=0x%lx)",
                              a ? (unsigned long)a->hwnd : 0,
@@ -396,22 +404,18 @@ case NWinSendMsg: {
         F_DbgCtxExitf(ctx, "0 (bad args)");
         return 0;
     }
-
     F_PmTypeInit();
     const FS_MSGDESC *pDesc = F_PmTypeFindMsg(a->msg);
-
     MPARAM mp1 = a->mp1;
     MPARAM mp2 = a->mp2;
-
     BYTE unpackBuf1[F_PM_MAX_MARSHAL];
     BYTE unpackBuf2[F_PM_MAX_MARSHAL];
     BOOL bMarshalled1 = FALSE;
     BOOL bMarshalled2 = FALSE;
-
     ULONG off = sizeof(*a);
     ULONG cbBlob1 = 0, cbBlob2 = 0;
     PBYTE pBlob1 = NULL, pBlob2 = NULL;
-
+    
     /* Read blob1 header + data. */
     if (off + sizeof(ULONG) <= cbArgs) {
         cbBlob1 = *(ULONG *)(pArgs + off);
@@ -430,7 +434,6 @@ case NWinSendMsg: {
             off += cbBlob2;
         }
     }
-
     /* Unpack mp1 if it was marshalled. */
     if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0) {
         if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
@@ -458,18 +461,59 @@ case NWinSendMsg: {
             bMarshalled2 = TRUE;
         }
     }
-
-    Fs_Hab *pHabSend = pThread->GetHab();
+    
+    pHabSend = pThread->GetHab();
+    pQSend   = pHabSend ? pHabSend->GetQueue() : NULL;
+    pWnd     = m_wnds.Find((ULONG)a->hwnd);
+    pHabRecv = pWnd ? m_habs.FindByIHab(pWnd->GetHab()) : NULL;
+    pQRecv   = pHabRecv ? pHabRecv->GetQueue() : NULL;
+    
+    bSameQueue = (pQSend && pQRecv && pQSend == pQRecv) ? TRUE : FALSE;
+    
+    if (!bSameQueue && pQSend && pQRecv) {
+        /* Cross-queue SendMsg: block the sender until the receiver
+         * processes the message or a debugger replies via WinReplyMsg. */
+        idxBlocked = AllocBlockedSend();
+        if (idxBlocked >= 0) {
+            m_aBlockedSends[idxBlocked].qmsg.hwnd  = a->hwnd;
+            m_aBlockedSends[idxBlocked].qmsg.msg   = a->msg;
+            m_aBlockedSends[idxBlocked].qmsg.mp1   = mp1;
+            m_aBlockedSends[idxBlocked].qmsg.mp2   = mp2;
+            m_aBlockedSends[idxBlocked].qmsg.time  = GetCurrentTimeMs();
+            m_aBlockedSends[idxBlocked].qmsg.ptl   = GetCurrentMousePos();
+            m_aBlockedSends[idxBlocked].hmqSender  = (HMQ)pQSend->GetHmq();
+            m_aBlockedSends[idxBlocked].hmqReceiver = (HMQ)pQRecv->GetHmq();
+            m_aBlockedSends[idxBlocked].mres       = 0;
+            m_aBlockedSends[idxBlocked].bReplied   = FALSE;
+        }
+    }
+    
     pHabSend->IncInSendMsg();
     MRESULT mres = m_wnds.DispatchMsg(a->hwnd, a->msg, mp1, mp2);
     pHabSend->DecInSendMsg();
-
-    /* Repack INOUT/OUT parameters back into the payload buffer.
-       Format: [WinSendMsg_Args][cbBlob1][blob1][cbBlob2][blob2]. */
+    
+    if (idxBlocked >= 0) {
+        /* If the receiver processed the message, mres is already set.
+         * If a debugger replied via WinReplyMsg, use that reply instead. */
+        if (m_aBlockedSends[idxBlocked].bReplied) {
+            mres = m_aBlockedSends[idxBlocked].mres;
+        } else {
+            m_aBlockedSends[idxBlocked].mres = mres;
+            m_aBlockedSends[idxBlocked].bReplied = TRUE;
+        }
+        /* Wait for the reply (either from receiver or debugger). */
+        if (m_aBlockedSends[idxBlocked].hevWake) {
+            ULONG ulPostCount;
+            DosResetEventSem(m_aBlockedSends[idxBlocked].hevWake, &ulPostCount);
+            DosWaitEventSem(m_aBlockedSends[idxBlocked].hevWake, SEM_INDEFINITE_WAIT);
+        }
+        FreeBlockedSend(idxBlocked);
+    }
+    
+    /* Repack INOUT/OUT parameters back into the payload buffer. */
     ULONG cbReply = sizeof(*a);
     PBYTE pOut = pArgs + sizeof(*a);
     ULONG cbOut1 = 0, cbOut2 = 0;
-
     if (bMarshalled1 && pDesc &&
         (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT)) {
         ULONG maxBlob1 = cbArgs - sizeof(*a) - sizeof(ULONG) * 2;
@@ -479,7 +523,6 @@ case NWinSendMsg: {
     *(ULONG *)pOut = cbOut1;
     pOut += sizeof(ULONG) + cbOut1;
     cbReply += sizeof(ULONG) + cbOut1;
-
     if (bMarshalled2 && pDesc &&
         (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT)) {
         ULONG maxBlob2 = (cbReply + sizeof(ULONG) <= cbArgs)
@@ -490,9 +533,7 @@ case NWinSendMsg: {
     *(ULONG *)pOut = cbOut2;
     pOut += sizeof(ULONG) + cbOut2;
     cbReply += sizeof(ULONG) + cbOut2;
-
     if (pcbPayload) *pcbPayload = cbReply;
-
     F_DbgCtxExitf(ctx, "0x%lx (hwnd=%lu, msg=0x%lx)",
                   (unsigned long)mres,
                   (unsigned long)a->hwnd,
@@ -505,7 +546,7 @@ case NWinSendMsg: {
          * extracts the oldest message, PM_NOREMOVE only copies it. */
         PWinPeekMsg_Args a = (PWinPeekMsg_Args)pArgs;
         Fs_Hab   *pHab = pThread->GetHab();
-        Fs_Queue *pQ   = pHab ? pHab->GetQueue() : NULL;
+        Fs_Queue *pQ = pHab ? pHab->GetAssocQueue(): NULL;
         QMSG      qmsg;
         BOOL      bRemove;
         BOOL      ok;
@@ -560,7 +601,7 @@ case NWinWaitMsg: {
      * requested range is present; the message is left in the queue. */
     PWinWaitMsg_Args a = (PWinWaitMsg_Args)pArgs;
     Fs_Hab   *pHab = pThread->GetHab();
-    Fs_Queue *pQ   = pHab ? pHab->GetQueue() : NULL;
+    Fs_Queue *pQ = pHab ? pHab->GetAssocQueue(): NULL;
     BOOL      ok;
     int       ctx;
 
@@ -1095,6 +1136,199 @@ F_DbgCtxExitf(ctx, "%d (class=%s, ulClass=0x%lx, lInterest=%ld)",
 return ok ? 1 : 0;
 }
 
+case NWinWakeThread: {
+    /* Async: pArgs = WinWakeThread_Args. Wake a thread blocked in
+     * WinGetMsg / WinWaitMsg on the given queue so a DosPtrace STOP
+     * can be processed. The blocked call returns FALSE. */
+    PWinWakeThread_Args a = (PWinWakeThread_Args)pArgs;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    BOOL      ok;
+    int       ctx;
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinWakeThread(hmq=%lu)",
+                         a ? (unsigned long)a->hmq : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByHmq(a->hmq);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    if (!pQ) {
+        F_DbgCtxExitf(ctx, "0 (hmq=%lu not found)",
+                      (unsigned long)a->hmq);
+        return 0;
+    }
+    ok = pQ->Wake();
+    F_DbgCtxExitf(ctx, "%d", ok ? 1 : 0);
+    return ok ? 1 : 0;
+}
+
+case NWinQueueFromID: {
+    /* Async: pArgs = WinQueueFromID_Args. Returns the queue
+     * created by the target thread; associations are ignored. */
+    PWinQueueFromID_Args a = (PWinQueueFromID_Args)pArgs;
+    Fs_Hab   *pHab;
+    Fs_Queue *pQ;
+    ULONG     hmq;
+    int       ctx;
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinQueueFromID(pid=%lu, tid=%lu)",
+                         a ? (unsigned long)a->pid : 0,
+                         a ? (unsigned long)a->tid : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = m_habs.FindByPidTid(a->pid, a->tid);
+    pQ   = pHab ? pHab->GetQueue() : NULL;
+    hmq  = pQ ? pQ->GetHmq() : 0;
+    F_DbgCtxExitf(ctx, "%lu", (unsigned long)hmq);
+    return hmq;
+}
+
+case NWinThreadAssocQueue: {
+    /* Async: pArgs = WinThreadAssocQueue_Args. Associate the
+     * calling thread with a foreign queue (debug use). hmq == 0
+     * disassociates and returns the thread to its own queue. */
+    PWinThreadAssocQueue_Args a = (PWinThreadAssocQueue_Args)pArgs;
+    Fs_Hab   *pHab;
+    Fs_Queue *pOwn;
+    Fs_Queue *pCur;
+    Fs_Queue *pTarget;
+    int       ctx;
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinThreadAssocQueue(hmq=%lu)",
+                         a ? (unsigned long)a->hmq : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    pHab = pThread->GetHab();
+    pOwn = pHab->GetQueue();
+    if (!pOwn) {
+        F_DbgCtxExitf(ctx, "0 (caller has no queue)");
+        return 0;
+    }
+
+    if (a->hmq == 0) {
+        /* Disassociate: release the foreign queue, return to own. */
+        pCur = pHab->GetAssocQueue();
+        if (pCur != pOwn) {
+            pCur->SetAssocHab(NULL);
+            if (pCur->GetCreator() &&
+                pCur->GetCreator()->GetAssocQueue() == pCur)
+                pCur->SetAssocHab(pCur->GetCreator());
+        }
+        if (pOwn->GetAssocHab() == NULL ||
+            pOwn->GetAssocHab() == pHab)
+            pOwn->SetAssocHab(pHab);
+        pHab->SetAssocQueue(pOwn);
+        F_DbgCtxExitf(ctx, "1 (disassociated)");
+        return 1;
+    }
+
+    pTarget = NULL;
+    pHab    = m_habs.FindByHmq(a->hmq);
+    pTarget = pHab ? pHab->GetQueue() : NULL;
+    if (!pTarget) {
+        F_DbgCtxExitf(ctx, "0 (hmq=%lu not found)",
+                      (unsigned long)a->hmq);
+        return 0;
+    }
+
+    /* Release the previous foreign queue if any. */
+    pCur = pThread->GetHab()->GetAssocQueue();
+    if (pCur != pThread->GetHab()->GetQueue() &&
+        pCur != pTarget)
+        pCur->SetAssocHab(NULL);
+
+    /* Occupy the target: only the creator cannot be displaced. */
+    if (pTarget->GetAssocHab() != NULL &&
+        pTarget->GetAssocHab() != pThread->GetHab()) {
+        if (pTarget->GetAssocHab() == pTarget->GetCreator()) {
+            F_DbgCtxExitf(ctx, "0 (occupied by creator)");
+            return 0;
+        }
+        pTarget->GetAssocHab()->SetAssocQueue(
+            pTarget->GetAssocHab()->GetQueue());
+    }
+    pTarget->SetAssocHab(pThread->GetHab());
+    pThread->GetHab()->SetAssocQueue(pTarget);
+    F_DbgCtxExitf(ctx, "1 (associated hmq=%lu)",
+                  (unsigned long)a->hmq);
+    return 1;
+}
+
+case NWinQuerySendMsg: {
+    /* Async: pArgs = WinQuerySendMsg_Args. Find the first blocked
+     * WinSendMsg matching the criteria and return its QMSG. */
+    PWinQuerySendMsg_Args a = (PWinQuerySendMsg_Args)pArgs;
+    int idx;
+    HMQ hmqFound = NULLHANDLE;
+    int ctx;
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinQuerySendMsg(hmqSender=%lu, "
+                         "hmqReceiver=%lu)",
+                         a ? (unsigned long)a->hmqSender : 0,
+                         a ? (unsigned long)a->hmqReceiver : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    if (a->hmqSender == 0 && a->hmqReceiver == 0) {
+        F_DbgCtxExitf(ctx, "0 (both hmq NULL)");
+        return 0;
+    }
+    idx = FindBlockedSend(a->hmqSender, a->hmqReceiver);
+    if (idx < 0) {
+        F_DbgCtxExitf(ctx, "0 (no blocked send found)");
+        return 0;
+    }
+    a->qmsg = m_aBlockedSends[idx].qmsg;
+    hmqFound = m_aBlockedSends[idx].hmqSender;
+    if (pcbPayload) *pcbPayload = sizeof(*a);
+    F_DbgCtxExitf(ctx, "%lu (hmqSender=%lu, msg=0x%lx)",
+                  (unsigned long)hmqFound,
+                  (unsigned long)m_aBlockedSends[idx].hmqSender,
+                  (unsigned long)m_aBlockedSends[idx].qmsg.msg);
+    return (ULONG)hmqFound;
+}
+
+case NWinReplyMsg: {
+    /* Async: pArgs = WinReplyMsg_Args. Reply to a blocked WinSendMsg
+     * and wake the sender thread. */
+    PWinReplyMsg_Args a = (PWinReplyMsg_Args)pArgs;
+    int idx;
+    int ctx;
+    ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                         "[PMSERVER] NWinReplyMsg(hmqSender=%lu, "
+                         "hmqReceiver=%lu, mres=0x%lx)",
+                         a ? (unsigned long)a->hmqSender : 0,
+                         a ? (unsigned long)a->hmqReceiver : 0,
+                         a ? (unsigned long)a->mres : 0);
+    if (!a || cbArgs < sizeof(*a)) {
+        F_DbgCtxExitf(ctx, "0 (bad args)");
+        return 0;
+    }
+    if (a->hmqSender == 0 && a->hmqReceiver == 0) {
+        F_DbgCtxExitf(ctx, "0 (both hmq NULL)");
+        return 0;
+    }
+    idx = FindBlockedSend(a->hmqSender, a->hmqReceiver);
+    if (idx < 0) {
+        F_DbgCtxExitf(ctx, "0 (no blocked send found)");
+        return 0;
+    }
+    m_aBlockedSends[idx].mres = a->mres;
+    m_aBlockedSends[idx].bReplied = TRUE;
+    if (m_aBlockedSends[idx].hevWake) {
+        DosPostEventSem(m_aBlockedSends[idx].hevWake);
+    }
+    F_DbgCtxExitf(ctx, "1 (replied to hmqSender=%lu)",
+                  (unsigned long)m_aBlockedSends[idx].hmqSender);
+    return 1;
+}
     default:
         return 0;
     }

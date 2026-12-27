@@ -24,9 +24,23 @@
 #define FS_QUEUE_HPP
 
 class Fs_WndList;  /* forward declaration */
+class Fs_Hab;      /* forward declaration — used by association/creator pointers */
 
 /*! @brief Initial capacity in messages; the buffer doubles on Grow. */
 #define F_QUEUE_INITIAL_SIZE 10
+
+/*!
+ * @brief One WinSendMsg call blocked waiting for the receiver's reply.
+ * Used by debug applications via WinQuerySendMsg / WinReplyMsg.
+ */
+struct Fs_BlockedSend {
+    QMSG     qmsg;         /*!< The sent message. */
+    HMQ      hmqSender;    /*!< Sender queue. */
+    HMQ      hmqReceiver;  /*!< Receiver queue. */
+    MRESULT  mres;         /*!< Reply, filled by receiver or WinReplyMsg. */
+    BOOL     bReplied;     /*!< TRUE once a reply is available. */
+    HEV      hevWake;      /*!< Event to unblock the sender thread. */
+};
 
 /*!
  * @brief One message queue backing an HMQ.
@@ -127,6 +141,8 @@ public:
      *         event semaphore is unavailable or the wait failed.
      */
     BOOL WaitMsg(ULONG msgFirst, ULONG msgLast);
+
+    BOOL Wake(void);
 
     /*!
      * @brief Build the QS_* source mask of the queued messages.
@@ -235,6 +251,11 @@ public:
                         ULONG msgFirst, ULONG msgLast,
                         Fs_WndList *pWnds);
 
+    Fs_Hab *GetAssocHab(void)  { return m_pAssocHab; }
+    void    SetAssocHab(Fs_Hab *p) { m_pAssocHab = p; }
+    Fs_Hab *GetCreator(void)   { return m_pCreator; }
+    void    SetCreator(Fs_Hab *p) { m_pCreator = p; }
+
 private:
     /*! @brief Grow the buffer; returns FALSE on OOM. */
     BOOL Grow();
@@ -251,9 +272,12 @@ private:
     HMTX   m_hmtx;      /*!< Queue mutex; NULL if creation failed.        */
     HEV    m_hevMsg;    /*!< Message-available event sem; NULL on failure.*/
     BOOL   m_fCancelShutdown; /*!< WinCancelShutdown state; FALSE by default. */
+    BOOL   m_fWakeRequested;   /*!< TRUE when WinWakeThread requested a wake. */
     BOOL   m_fHasLastMsg;
     POINTL m_ptlLast;
     ULONG  m_timeLast;
+    Fs_Hab *m_pAssocHab;   /*!< Thread currently consuming this queue. */
+    Fs_Hab *m_pCreator;    /*!< Thread that created this queue. */
 
     /*! @brief Find the first queue entry matching the Get/Peek filters. */
     int FindMatchingIndex(HWND hwndFilter, ULONG msgFirst, ULONG msgLast,

@@ -21,6 +21,9 @@ Fs_Queue::Fs_Queue(ULONG iHab, ULONG hmq)
     m_ptlLast.x   = 0;
     m_ptlLast.y   = 0;
     m_timeLast    = 0;
+    m_fWakeRequested = FALSE;
+    m_pAssocHab = NULL;
+    m_pCreator  = NULL;
 
     if (DosCreateMutexSem(NULL, &m_hmtx, 0, FALSE) != 0) {
         F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_ERROR,
@@ -343,21 +346,21 @@ BOOL Fs_Queue::Get(PQMSG pmsg)
 
 /*!
  * @brief Remove and return the first message matching filters.
- *
  * Scans the queue from oldest to newest under the lock. The first
  * message that passes both the hwnd filter and the id range filter
  * is extracted (the tail is shifted down with memmove). If no
- * message matches, the lock is released and the caller blocks on
- * the event semaphore, then retries.
- *
+ * message matches, a pending WinWakeThread request is honoured by
+ * returning FALSE; otherwise the lock is released and the caller
+ * blocks on the event semaphore, then retries.
  * @param [out] pmsg        Receives the extracted message.
  * @param [in]  hwndFilter  Window filter (NULLHANDLE for no filter).
  * @param [in]  msgFirst    First message id of the range.
  * @param [in]  msgLast     Last message id of the range.
  * @param [in]  pWnds       Window registry for descendant checks.
- * @return TRUE on success, FALSE on failure.
+ * @return TRUE on success, FALSE on failure or wake.
  * @retval TRUE   Matching message extracted.
- * @retval FALSE  pmsg is NULL or the wait failed.
+ * @retval FALSE  pmsg is NULL, the wait failed, or the queue was
+ *                woken by WinWakeThread with no matching message.
  */
 BOOL Fs_Queue::GetFiltered(PQMSG pmsg, HWND hwndFilter,
                            ULONG msgFirst, ULONG msgLast,
@@ -375,10 +378,17 @@ BOOL Fs_Queue::GetFiltered(PQMSG pmsg, HWND hwndFilter,
                         (ULONG)(m_lLength - 1 - idx) * (ULONG)sizeof(QMSG));
             }
             m_lLength--;
+            m_fWakeRequested = FALSE;
             if (m_lLength == 0 && m_hevMsg)
                 DosResetEventSem(m_hevMsg, NULL);
             Unlock();
             return TRUE;
+        }
+        if (m_fWakeRequested) {
+            m_fWakeRequested = FALSE;
+            if (m_hevMsg) DosResetEventSem(m_hevMsg, NULL);
+            Unlock();
+            return FALSE;
         }
         Unlock();
         if (!m_hevMsg) return FALSE;
@@ -403,21 +413,22 @@ static BOOL QueueMsgInRange(ULONG msg, ULONG msgFirst, ULONG msgLast)
 }
 
 /*!
- @brief Block until a message in the given range is queued.
- @param [in] msgFirst  First message id of the range.
- @param [in] msgLast   Last message id of the range.
- @return TRUE when a matching message is present, FALSE on wait failure.
- @retval TRUE   Matching message present; queue unchanged.
- @retval FALSE  Event semaphore unavailable or the wait failed.
-*/
+ * @brief Block until a message in the given range is queued.
+ * A pending WinWakeThread request with no matching message returns
+ * FALSE instead of continuing to wait.
+ * @param [in] msgFirst  First message id of the range.
+ * @param [in] msgLast   Last message id of the range.
+ * @return TRUE when a matching message is present, FALSE otherwise.
+ * @retval TRUE   Matching message present; queue unchanged.
+ * @retval FALSE  Event semaphore unavailable, the wait failed, or the
+ *                queue was woken by WinWakeThread with no match.
+ */
 BOOL Fs_Queue::WaitMsg(ULONG msgFirst, ULONG msgLast)
 {
     if (!m_hevMsg) return FALSE;
-
     for (;;) {
         BOOL found = FALSE;
         LONG i;
-
         Lock();
         if (m_pQueue) {
             for (i = 0; i < m_lLength; i++) {
@@ -427,15 +438,43 @@ BOOL Fs_Queue::WaitMsg(ULONG msgFirst, ULONG msgLast)
                 }
             }
         }
+        if (found) {
+            m_fWakeRequested = FALSE;
+            Unlock();
+            return TRUE;
+        }
+        if (m_fWakeRequested) {
+            m_fWakeRequested = FALSE;
+            DosResetEventSem(m_hevMsg, NULL);
+            Unlock();
+            return FALSE;
+        }
         /* Reset before waiting: Add posts after its Unlock, so a post
          * that races this reset is still seen by the wait below. */
-        if (!found) DosResetEventSem(m_hevMsg, NULL);
+        DosResetEventSem(m_hevMsg, NULL);
         Unlock();
-
-        if (found) return TRUE;
         if (DosWaitEventSem(m_hevMsg, SEM_INDEFINITE_WAIT) != 0)
             return FALSE;
     }
+}
+
+/*!
+ * @brief Wake a thread blocked in GetFiltered / WaitMsg.
+ * Sets the wake flag and posts the message event so the blocked
+ * consumer re-checks under the lock, sees the flag, and returns
+ * FALSE. Used by WinWakeThread (debug applications).
+ * @return TRUE if the wake was posted.
+ * @retval TRUE   Wake flag set and event posted.
+ * @retval FALSE  No message event semaphore available.
+ */
+BOOL Fs_Queue::Wake(void)
+{
+    if (!m_hevMsg) return FALSE;
+    Lock();
+    m_fWakeRequested = TRUE;
+    Unlock();
+    DosPostEventSem(m_hevMsg);
+    return TRUE;
 }
 
 /*!
