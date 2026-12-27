@@ -9,6 +9,7 @@
 
 #ifdef INCL_BASE
 #define INCL_DOSSEMAPHORES
+#define INC_DOSMISC
 #endif
 
 #ifdef INCL_PM
@@ -3510,6 +3511,52 @@ static inline APIRET DosCloseEventSem(HEV hev)
 
 #endif
 
+#ifdef INC_DOSMISC
+#define QSV_MAX_PATH_LENGTH        1
+#define QSV_MAX_TEXT_SESSIONS      2
+#define QSV_MAX_PM_SESSIONS        3
+#define QSV_MAX_VDM_SESSIONS       4
+#define QSV_BOOT_DRIVE             5
+#define QSV_DYN_PRI_VARIATION      6
+#define QSV_MAX_WAIT               7
+#define QSV_MIN_SLICE              8
+#define QSV_MAX_SLICE              9
+#define QSV_PAGE_SIZE             10
+#define QSV_VERSION_MAJOR         11
+#define QSV_VERSION_MINOR         12
+#define QSV_VERSION_REVISION      13
+#define QSV_MS_COUNT              14
+#define QSV_TIME_LOW              15
+#define QSV_TIME_HIGH             16
+#define QSV_TOTPHYSMEM            17
+#define QSV_TOTRESMEM             18
+#define QSV_TOTAVAILMEM           19
+#define QSV_MAXPRMEM              20
+#define QSV_MAXSHMEM              21
+#define QSV_TIMER_INTERVAL        22
+#define QSV_MAX_COMP_LENGTH       23
+#define QSV_FOREGROUND_FS_SESSION 24
+#define QSV_FOREGROUND_PROCESS    25
+#define QSV_NUMPROCESSORS         26
+#define QSV_MAXHPRMEM             27
+#define QSV_MAXHSHMEM             28
+#define QSV_MAXPROCESSES          29
+#define QSV_VIRTUALADDRESSLIMIT   30
+#define QSV_INT10ENABLED          31
+#define QSV_MAX                   QSV_INT10ENABLED
+
+__declspec(dllimport) DWORD __stdcall GetTickCount(void);
+
+static inline APIRET DosQuerySysInfo(ULONG iStart, ULONG iLast, PVOID pBuffer, ULONG cbBuf)
+{
+    if (iStart == QSV_MS_COUNT && iLast == QSV_MS_COUNT && cbBuf >= sizeof(ULONG)) {
+        *(ULONG *)pBuffer = (ULONG)GetTickCount();
+        return 0;
+    }
+    return 1;
+}
+
+#endif
 
 #ifdef __cplusplus
   }

@@ -1037,4 +1037,38 @@ void Fs_Server::HandleCommand(void *pRecvobj, int ncmd, int data, int threadNum)
     SERVER_RETURN(ctx, "CORE command done");
 }
 
+/*!
+ * @brief Current monotonic time in milliseconds.
+ *
+ * Uses DosQuerySysInfo(QSV_MS_COUNT) when available, which is the
+ * canonical OS/2 PM source for QMSG.time. On hosts where the call
+ * is not implemented the function falls back to clock() so the
+ * value remains monotonically increasing.
+ */
+ULONG Fs_Server::GetCurrentTimeMs() const
+{
+    ULONG ms = 0;
+    if (DosQuerySysInfo(QSV_MS_COUNT, QSV_MS_COUNT,
+                        &ms, sizeof(ms)) != 0) {
+        /* Fallback for hosts without QSV_MS_COUNT. */
+        ms = (ULONG)((double)clock() * 1000.0 / CLOCKS_PER_SEC);
+    }
+    return ms;
+}
+
+/*!
+ * @brief Current mouse cursor position.
+ *
+ * The input subsystem is not yet connected, so this always
+ * returns {0,0}. When input is wired in, replace the body with
+ * a query to Fs_Input.
+ */
+POINTL Fs_Server::GetCurrentMousePos() const
+{
+    POINTL ptl;
+    ptl.x = 0;
+    ptl.y = 0;
+    return ptl;
+}
+
 #undef SERVER_RETURN

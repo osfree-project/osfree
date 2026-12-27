@@ -54,6 +54,21 @@ public:
         @retval !=0  HWND of the desktop window (normally 1). */
     ULONG GetHwndDesktop() const { return m_iHwndDesktop; }
 
+    /*!
+     * @brief Current monotonic time in milliseconds (for QMSG.time).
+     * @return Millisecond timestamp from system boot / epoch.
+     */
+    ULONG GetCurrentTimeMs() const;
+
+    /*!
+     * @brief Current mouse cursor position in desktop coordinates.
+     *
+     * Returns {0,0} until the input subsystem is wired up; callers
+     * should treat the value as best-effort.
+     * @return Current cursor position, or {0,0} if unavailable.
+     */
+    POINTL GetCurrentMousePos() const;
+
 private:
     /* ---- Client lifecycle ---- */
     void HandleClientConnect(void *pRecvobj, ULONG idClient);

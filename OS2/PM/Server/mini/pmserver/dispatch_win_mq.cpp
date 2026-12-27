@@ -610,9 +610,8 @@ case NWinPostQueueMsg: {
     qmsg.msg   = a->msg;
     qmsg.mp1   = a->mp1;
     qmsg.mp2   = a->mp2;
-    qmsg.time  = 0;
-    qmsg.ptl.x = 0;
-    qmsg.ptl.y = 0;
+    qmsg.time  = GetCurrentTimeMs();
+    qmsg.ptl   = GetCurrentMousePos();
     ok = pQ->Add(&qmsg);
     F_DbgCtxExitf(ctx, "%d (iHab=%lu)", ok ? 1 : 0,
                   (unsigned long)pHab->GetIHab());
@@ -986,9 +985,8 @@ ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
      qmsg.msg   = a->msg;
      qmsg.mp1   = mp1;
      qmsg.mp2   = mp2;
-     qmsg.time  = 0;
-     qmsg.ptl.x = 0;
-     qmsg.ptl.y = 0;
+     qmsg.time  = GetCurrentTimeMs();
+     qmsg.ptl   = GetCurrentMousePos();
      for (i = 0; i < m_habs.Capacity(); i++) {
          Fs_Hab   *pHab = m_habs.GetByIndex(i);
          Fs_Queue *pQ;
