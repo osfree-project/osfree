@@ -1101,3 +1101,33 @@ Fs_Wnd *Fs_WndList::FindByPaintPS(HPS hps)
     Unlock();
     return pFound;
 }
+
+/*!
+ * @brief Test whether hwndChild is a strict descendant of hwndAncestor.
+ * @param [in] hwndChild     Candidate child window handle.
+ * @param [in] hwndAncestor  Candidate ancestor window handle.
+ * @return TRUE if hwndAncestor appears in the parent chain of hwndChild.
+ * @retval TRUE   hwndAncestor found in the parent chain.
+ * @retval FALSE  Either handle is 0, hwndChild == hwndAncestor,
+ *                the chain is broken, or ancestor not found.
+ */
+BOOL Fs_WndList::IsDescendant(ULONG hwndChild, ULONG hwndAncestor)
+{
+    Fs_Wnd *pWnd;
+    ULONG   hwndParent;
+    int     guard = 0;
+
+    if (hwndChild == 0 || hwndAncestor == 0) return FALSE;
+    if (hwndChild == hwndAncestor) return FALSE;
+
+    pWnd = Find(hwndChild);
+    if (!pWnd) return FALSE;
+    hwndParent = pWnd->GetParent();
+    while (hwndParent != 0 && guard++ < F_MAX_WINDOWS) {
+        if (hwndParent == hwndAncestor) return TRUE;
+        pWnd = Find(hwndParent);
+        if (!pWnd) return FALSE;
+        hwndParent = pWnd->GetParent();
+    }
+    return FALSE;
+}

@@ -1,0 +1,180 @@
+# Message Manager Domain — Обновлённый статус и план
+
+## Текущее состояние
+
+### ✅ Полностью реализовано (14 функций)
+
+| # | Функция | Комментарий |
+|---|---------|-------------|
+| 2 | `WinCreateMsgQueue` | Полная |
+| 3 | `WinDestroyMsgQueue` | Полная |
+| 4 | `WinDispatchMsg` | Полная |
+| 8 | `WinQueryQueueInfo` | Полная |
+| 9 | `WinRegisterUserDatatype` | Полная |
+| 10 | `WinRegisterUserMsg` | Полная |
+| 11 | `WinSendMsg` | Полная (marshalling IN/INOUT/OUT) |
+| 15 | `WinInSendMsg` | ✅ **Исправлено**: использует `pThread->GetHab()` |
+| 16 | `WinRequestMutexSem` | Прямая обёртка DOSCALLS |
+| 17 | `WinWaitEventSem` | Прямая обёртка DOSCALLS |
+| 18 | `WinWaitMsg` | Полная |
+| 19 | `WinWaitMuxWaitSem` | Прямая обёртка DOSCALLS |
+| 23 | `WinQueryQueueStatus` | Полная |
+
+### ⚠️ Частично реализовано (6 функций)
+
+| # | Функция | Что сделано | Что осталось |
+|---|---------|-------------|--------------|
+| 5 | `WinGetMsg` | ✅ **Исправлено**: фильтрация через `GetFiltered` | — |
+| 6 | `WinPeekMsg` | ✅ **Исправлено**: фильтрация через `PeekFiltered`/`RemoveFiltered` | — |
+| 7 | `WinPostMsg` | Базовая доставка | ❌ `time` и `ptl` всегда нули |
+| 14 | `WinBroadcastMsg` | BMSG_POST/SEND/POSTQUEUE, DESCENDANTS | ⚠️ BMSG_FRAMEONLY через `strcmp`, не `CS_FRAME` (Phase 4) |
+| 20 | `WinPostQueueMsg` | Базовая доставка | ❌ `time` и `ptl` всегда нули |
+| 21, 22 | `WinQueryMsgPos`/`Time` | ✅ **Исправлено**: `pThread->GetHab()` | ❌ Возвращают `{0,0}` и `0` (зависит от PostMsg) |
+
+### ❌ Заглушки (3 функции)
+
+| # | Функция | Состояние |
+|---|---------|-----------|
+| 1 | `WinCancelShutdown` | Флаг сохраняется, но shutdown-механизм не реализован |
+| 12 | `WinSetMsgMode` | `lMode` сохраняется per-HAB, `pszClass` игнорируется |
+| 13 | `WinSetSynchroMode` | `lMode` сохраняется, но не проверяется в `PostMsg` |
+| 24, 25 | `WinSetMsgInterest`/`ClassMsgInterest` | Записи создаются, но не проверяются при доставке |
+
+---
+
+## План оставшихся работ
+
+### Приоритет 1: High — критичные функции
+
+#### 1.1 Заполнение `time` и `ptl` в `NWinPostMsg` и `NWinPostQueueMsg` (2–3 часа)
+
+**Проблема:** `WinQueryMsgPos` и `WinQueryMsgTime` всегда возвращают нули.
+
+**План:**
+1. **Fs_server.hpp** — добавить метод:
+   ```cpp
+   ULONG GetCurrentTimeMs() const;
+   POINTL GetCurrentMousePos() const;
+   ```
+2. **Fs_server.cpp** — реализовать через `DosQuerySysInfo(QSV_MS_COUNT)` и заглушку для позиции курсора.
+3. **dispatch_win_mq.cpp** — `NWinPostMsg` (строка ~180):
+   ```cpp
+   qmsg.time  = g_pServer->GetCurrentTimeMs();
+   qmsg.ptl   = g_pServer->GetCurrentMousePos();
+   ```
+4. **dispatch_win_mq.cpp** — `NWinPostQueueMsg` (строка ~620):
+   Аналогично.
+
+**Файлы:** `Fs_server.hpp`, `Fs_server.cpp`, `dispatch_win_mq.cpp`
+
+---
+
+#### 1.2 Реализация `WinSetSynchroMode` (1–2 часа)
+
+**Проблема:** Режим `SM_SYNCHRONOUS` сохраняется, но не применяется.
+
+**План:**
+1. **dispatch_win_mq.cpp** — `NWinPostMsg` (после поиска `pHab` и `pQ`):
+   ```cpp
+   if (pHab->GetSynchroMode() == SM_SYNCHRONOUS) {
+       MRESULT mres = m_wnds.DispatchMsg(a->hwnd, a->msg, a->mp1, a->mp2);
+       F_DbgCtxExitf(ctx, "0x%lx (synchronous)", (unsigned long)mres);
+       return (ULONG)mres;
+   }
+   ```
+
+**Файлы:** `dispatch_win_mq.cpp`
+
+---
+
+#### 1.3 Реализация Interest-фильтрации (6–8 часов)
+
+**Проблема:** `WinSetMsgInterest` и `WinSetClassMsgInterest` сохраняют данные, но не применяются.
+
+**План:**
+1. **Fs_hab.hpp** — добавить методы:
+   ```cpp
+   BOOL CheckMsgInterest(HWND hwnd, ULONG msg) const;
+   BOOL CheckClassMsgInterest(const char *pszClass, ULONG msg) const;
+   ```
+2. **Fs_hab.cpp** — реализовать проверку:
+   - Найти запись для hwnd/класса
+   - Определить класс сообщения через маппинг (QS_PAINT, QS_KEY и т.д.)
+   - Проверить бит в `lInterest`
+3. **dispatch_win_mq.cpp** — `NWinPostMsg` (после поиска `pHab`):
+   ```cpp
+   if (a->hwnd != NULLHANDLE && !pHab->CheckMsgInterest(a->hwnd, a->msg)) {
+       F_DbgCtxExitf(ctx, "0 (filtered by interest)");
+       return 0;
+   }
+   ```
+4. **dispatch_win_mq.cpp** — `NWinSendMsg` (аналогично).
+5. **Fs_wnd.cpp** — `Fs_WndList::DispatchMsg` (аналогично).
+
+**Файлы:** `Fs_hab.hpp`, `Fs_hab.cpp`, `dispatch_win_mq.cpp`, `Fs_wnd.cpp`
+
+---
+
+### Приоритет 2: Medium — улучшения
+
+#### 2.1 Реализация shutdown-механизма для `WinCancelShutdown` (8–12 часов)
+
+**Проблема:** Флаг `m_fCancelShutdown` сохраняется, но сервер не имеет точки входа для обработки shutdown-сигналов.
+
+**План:**
+1. **Fs_server.hpp** — добавить:
+   ```cpp
+   void HandleSystemShutdown();
+   ```
+2. **Fs_server.cpp** — реализовать:
+   - Пройти по всем HAB
+   - Для каждого с `GetCancelShutdown() == TRUE` — пропустить
+   - Остальным отправить `WM_QUERYENDSESSION`, затем `WM_QUIT`
+3. **pmserver.cpp** — зарегистрировать обработчик SIGTERM.
+
+**Файлы:** `Fs_server.hpp`, `Fs_server.cpp`, `pmserver.cpp`
+
+---
+
+### Приоритет 3: Low — блокировано Phase 4
+
+#### 3.1 `WinBroadcastMsg` — BMSG_FRAMEONLY через CS_FRAME (1 час после Phase 4)
+
+**Проблема:** `WndIsFrame` распознаёт только `strcmp("WC_FRAME")`.
+
+**План:** После появления `Fs_ClassInfo`:
+```cpp
+static BOOL WndIsFrame(Fs_Wnd *pWnd) {
+    Fs_ClassInfo *pCls = g_pServer->GetClassInfo(pWnd->GetClass());
+    return (pCls && (pCls->flStyle & CS_FRAME)) ? TRUE : FALSE;
+}
+```
+
+**Файлы:** `dispatch_win_mq.cpp`
+
+---
+
+#### 3.2 `WinSetMsgMode` — per-class (1 час после Phase 4)
+
+**Проблема:** `lMode` сохраняется глобально на HAB.
+
+**План:** После появления `Fs_ClassInfo` перенести `lMode` в него.
+
+**Файлы:** `Fs_hab.cpp`, `Fs_class.hpp`
+
+---
+
+## Сводная таблица
+
+| Приоритет | Задача | Время | Статус |
+|-----------|--------|-------|--------|
+| **High** | 1.1 Заполнение time/ptl | 2–3ч | 🚧 Не начата |
+| **High** | 1.2 WinSetSynchroMode | 1–2ч | 🚧 Не начата |
+| **High** | 1.3 Interest-фильтрация | 6–8ч | 🚧 Не начата |
+| Medium | 2.1 Shutdown-механизм | 8–12ч | 🚧 Не начата |
+| Low | 3.1 BMSG_FRAMEONLY + CS_FRAME | 1ч | ⏳ Блок до Phase 4 |
+| Low | 3.2 SetMsgMode per-class | 1ч | ⏳ Блок до Phase 4 |
+
+**Итого активного плана:** 17–25 часов (без Phase 4)
+
+**Критический путь:** 1.1 → 1.2 → 1.3 (9–13 часов) — после этого 95% приложений OS/2 PM будут работать с очередями сообщений без наблюдаемых отклонений от спецификации.

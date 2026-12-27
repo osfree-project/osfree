@@ -23,6 +23,7 @@
 #ifndef FS_QUEUE_HPP
 #define FS_QUEUE_HPP
 
+class Fs_WndList;  /* forward declaration */
 
 /*! @brief Initial capacity in messages; the buffer doubles on Grow. */
 #define F_QUEUE_INITIAL_SIZE 10
@@ -150,6 +151,7 @@ public:
 
     /*! @brief Owning HAB id (set at construction, never changes). */
     ULONG GetHab() const { return m_hHab; }
+
     /*! @brief HMQ assigned to this queue (set at construction). */
     ULONG GetHmq() const { return m_hmq;  }
 
@@ -173,6 +175,66 @@ public:
     POINTL GetLastMsgPos() const { return m_ptlLast; }
     ULONG  GetLastMsgTime() const { return m_timeLast; }
 
+    /*!
+     * @brief Remove and return the first message matching filters (WinGetMsg).
+     *
+     * Blocks until a matching message is available. Messages that do not
+     * satisfy the filter criteria remain in the queue untouched. The filter
+     * is the server-side equivalent of the OS/2 PM WinGetMsg contract:
+     *
+     *   - hwndFilter == NULLHANDLE  ->  any hwnd matches.
+     *   - hwndFilter != NULLHANDLE  ->  qmsg.hwnd must equal hwndFilter or
+     *                                   be a descendant of hwndFilter.
+     *   - msgFirst == 0 && msgLast == 0  ->  any message id matches.
+     *   - msgFirst <= msgLast  ->  inclusive range [msgFirst, msgLast].
+     *   - msgFirst > msgLast   ->  inverted range (everything except
+     *                              messages with id in (msgLast, msgFirst)).
+     *
+     * @param [out] pmsg        Receives the extracted message.
+     * @param [in]  hwndFilter  Window filter (NULLHANDLE for no filter).
+     * @param [in]  msgFirst    First message id of the range.
+     * @param [in]  msgLast     Last message id of the range.
+     * @param [in]  pWnds       Window registry used for descendant check;
+     *                          may be NULL if hwndFilter is NULLHANDLE.
+     * @return TRUE on success, FALSE on failure.
+     * @retval TRUE   Matching message extracted.
+     * @retval FALSE  pmsg is NULL or the wait failed.
+     */
+    BOOL GetFiltered(PQMSG pmsg, HWND hwndFilter,
+                     ULONG msgFirst, ULONG msgLast,
+                     Fs_WndList *pWnds);
+
+
+    /*!
+     * @brief Copy the first message matching filters (WinPeekMsg PM_NOREMOVE).
+     * @param [out] pmsg        Receives the copied message.
+     * @param [in]  hwndFilter  Window filter (NULLHANDLE for any).
+     * @param [in]  msgFirst    First message id of the range.
+     * @param [in]  msgLast     Last message id of the range.
+     * @param [in]  pWnds       Window registry for descendant checks.
+     * @return TRUE if a matching message was found and copied.
+     * @retval TRUE   Message copied; queue unchanged.
+     * @retval FALSE  No matching message, pmsg is NULL, or queue empty.
+     */
+    BOOL PeekFiltered(PQMSG pmsg, HWND hwndFilter,
+                      ULONG msgFirst, ULONG msgLast,
+                      Fs_WndList *pWnds);
+
+    /*!
+     * @brief Remove and return the first message matching filters (WinPeekMsg PM_REMOVE).
+     * @param [out] pmsg        Receives the removed message.
+     * @param [in]  hwndFilter  Window filter (NULLHANDLE for any).
+     * @param [in]  msgFirst    First message id of the range.
+     * @param [in]  msgLast     Last message id of the range.
+     * @param [in]  pWnds       Window registry for descendant checks.
+     * @return TRUE if a matching message was found and removed.
+     * @retval TRUE   Message extracted.
+     * @retval FALSE  No matching message, pmsg is NULL, or queue empty.
+     */
+    BOOL RemoveFiltered(PQMSG pmsg, HWND hwndFilter,
+                        ULONG msgFirst, ULONG msgLast,
+                        Fs_WndList *pWnds);
+
 private:
     /*! @brief Grow the buffer; returns FALSE on OOM. */
     BOOL Grow();
@@ -192,6 +254,11 @@ private:
     BOOL   m_fHasLastMsg;
     POINTL m_ptlLast;
     ULONG  m_timeLast;
+
+    /*! @brief Find the first queue entry matching the Get/Peek filters. */
+    int FindMatchingIndex(HWND hwndFilter, ULONG msgFirst, ULONG msgLast,
+                          Fs_WndList *pWnds);
+    
 };
 
 #endif /* FS_QUEUE_HPP */

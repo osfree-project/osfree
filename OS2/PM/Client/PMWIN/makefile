@@ -4,6 +4,8 @@
 # author, date
 #
 
+DIRS = test_win_stdctl
+
 PROJECT     = pmwin
 DESC     = PM Windowing API
 TARGET_CLASS = LIBRARY

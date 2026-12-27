@@ -86,6 +86,135 @@ BOOL Fs_Queue::Grow()
 }
 
 /*!
+ * @brief Test a message id against a WinGetMsg/PeekMsg range filter.
+ * @param [in] msg       Message identifier.
+ * @param [in] msgFirst  First id of the range (0 with msgLast 0 = all).
+ * @param [in] msgLast   Last id of the range.
+ * @return TRUE if the message passes the range filter.
+ * @retval TRUE   Inside the range, or range is 0..0, or inverted and outside.
+ * @retval FALSE  Outside the range (or inside an inverted range).
+ */
+static BOOL MsgPassesRange(ULONG msg, ULONG msgFirst, ULONG msgLast)
+{
+    if (msgFirst == 0 && msgLast == 0) return TRUE;
+    if (msgFirst <= msgLast)
+        return (msg >= msgFirst && msg <= msgLast) ? TRUE : FALSE;
+    /* Inverted range: everything except (msgLast, msgFirst). */
+    return (msg < msgFirst || msg > msgLast) ? TRUE : FALSE;
+}
+
+/*!
+ * @brief Test a message's hwnd against the WinGetMsg/PeekMsg hwnd filter.
+ * @param [in] pWnds       Window registry.
+ * @param [in] msgHwnd     Hwnd of the queued message.
+ * @param [in] hwndFilter  Filter hwnd from the caller.
+ * @return TRUE if the message passes the hwnd filter.
+ * @retval TRUE   hwndFilter is NULLHANDLE, or matches exactly,
+ *                or is an ancestor of msgHwnd.
+ * @retval FALSE  Does not match and not a descendant.
+ */
+static BOOL MsgPassesHwndFilter(Fs_WndList *pWnds,
+                                HWND msgHwnd, HWND hwndFilter)
+{
+    if (hwndFilter == NULLHANDLE) return TRUE;
+    if (msgHwnd == hwndFilter) return TRUE;
+    if (!pWnds) return FALSE;
+    return pWnds->IsDescendant((ULONG)msgHwnd, (ULONG)hwndFilter);
+}
+
+/*!
+ * @brief Find the index of the first message matching filters.
+ *
+ * Must be called while holding the queue lock. Returns -1 when no
+ * message matches. This helper is used by GetFiltered, PeekFiltered
+ * and RemoveFiltered to keep the filter logic in a single place.
+ *
+ * @param [in] hwndFilter  Window filter (NULLHANDLE for any).
+ * @param [in] msgFirst    First message id of the range.
+ * @param [in] msgLast     Last message id of the range.
+ * @param [in] pWnds       Window registry for descendant checks.
+ * @return Index in m_pQueue[], or -1 if no message matches.
+ */
+int Fs_Queue::FindMatchingIndex(HWND hwndFilter,
+                                ULONG msgFirst, ULONG msgLast,
+                                Fs_WndList *pWnds)
+{
+    int i;
+    if (!m_pQueue) return -1;
+    for (i = 0; i < m_lLength; i++) {
+        if (!MsgPassesRange(m_pQueue[i].msg, msgFirst, msgLast))
+            continue;
+        if (!MsgPassesHwndFilter(pWnds, m_pQueue[i].hwnd, hwndFilter))
+            continue;
+        return i;
+    }
+    return -1;
+}
+
+/*!
+ * @brief Copy the first message matching filters (WinPeekMsg PM_NOREMOVE).
+ * @param [out] pmsg        Receives the copied message.
+ * @param [in]  hwndFilter  Window filter (NULLHANDLE for any).
+ * @param [in]  msgFirst    First message id of the range.
+ * @param [in]  msgLast     Last message id of the range.
+ * @param [in]  pWnds       Window registry for descendant checks.
+ * @return TRUE if a matching message was found and copied.
+ * @retval TRUE   Message copied; queue unchanged.
+ * @retval FALSE  No matching message, pmsg is NULL, or queue empty.
+ */
+BOOL Fs_Queue::PeekFiltered(PQMSG pmsg, HWND hwndFilter,
+                            ULONG msgFirst, ULONG msgLast,
+                            Fs_WndList *pWnds)
+{
+    int idx;
+    if (!pmsg) return FALSE;
+    Lock();
+    idx = FindMatchingIndex(hwndFilter, msgFirst, msgLast, pWnds);
+    if (idx < 0) {
+        Unlock();
+        return FALSE;
+    }
+    *pmsg = m_pQueue[idx];
+    Unlock();
+    return TRUE;
+}
+
+/*!
+ * @brief Remove and return the first message matching filters (WinPeekMsg PM_REMOVE).
+ * @param [out] pmsg        Receives the removed message.
+ * @param [in]  hwndFilter  Window filter (NULLHANDLE for any).
+ * @param [in]  msgFirst    First message id of the range.
+ * @param [in]  msgLast     Last message id of the range.
+ * @param [in]  pWnds       Window registry for descendant checks.
+ * @return TRUE if a matching message was found and removed.
+ * @retval TRUE   Message extracted.
+ * @retval FALSE  No matching message, pmsg is NULL, or queue empty.
+ */
+BOOL Fs_Queue::RemoveFiltered(PQMSG pmsg, HWND hwndFilter,
+                              ULONG msgFirst, ULONG msgLast,
+                              Fs_WndList *pWnds)
+{
+    int idx;
+    if (!pmsg) return FALSE;
+    Lock();
+    idx = FindMatchingIndex(hwndFilter, msgFirst, msgLast, pWnds);
+    if (idx < 0) {
+        Unlock();
+        return FALSE;
+    }
+    *pmsg = m_pQueue[idx];
+    if (idx < m_lLength - 1) {
+        memmove(&m_pQueue[idx], &m_pQueue[idx + 1],
+                (ULONG)(m_lLength - 1 - idx) * (ULONG)sizeof(QMSG));
+    }
+    m_lLength--;
+    if (m_lLength == 0 && m_hevMsg)
+        DosResetEventSem(m_hevMsg, NULL);
+    Unlock();
+    return TRUE;
+}
+
+/*!
  * @brief Append one message (WinPostMsg).
  * @param [in] pmsg  Message to copy into the queue.
  * @return TRUE on success, FALSE on failure.
@@ -206,6 +335,53 @@ BOOL Fs_Queue::Get(PQMSG pmsg)
 
         if (!m_hevMsg) return FALSE;
 
+        if (DosWaitEventSem(m_hevMsg, SEM_INDEFINITE_WAIT) != 0)
+            return FALSE;
+    }
+}
+
+
+/*!
+ * @brief Remove and return the first message matching filters.
+ *
+ * Scans the queue from oldest to newest under the lock. The first
+ * message that passes both the hwnd filter and the id range filter
+ * is extracted (the tail is shifted down with memmove). If no
+ * message matches, the lock is released and the caller blocks on
+ * the event semaphore, then retries.
+ *
+ * @param [out] pmsg        Receives the extracted message.
+ * @param [in]  hwndFilter  Window filter (NULLHANDLE for no filter).
+ * @param [in]  msgFirst    First message id of the range.
+ * @param [in]  msgLast     Last message id of the range.
+ * @param [in]  pWnds       Window registry for descendant checks.
+ * @return TRUE on success, FALSE on failure.
+ * @retval TRUE   Matching message extracted.
+ * @retval FALSE  pmsg is NULL or the wait failed.
+ */
+BOOL Fs_Queue::GetFiltered(PQMSG pmsg, HWND hwndFilter,
+                           ULONG msgFirst, ULONG msgLast,
+                           Fs_WndList *pWnds)
+{
+    int idx;
+    if (!pmsg) return FALSE;
+    for (;;) {
+        Lock();
+        idx = FindMatchingIndex(hwndFilter, msgFirst, msgLast, pWnds);
+        if (idx >= 0) {
+            *pmsg = m_pQueue[idx];
+            if (idx < m_lLength - 1) {
+                memmove(&m_pQueue[idx], &m_pQueue[idx + 1],
+                        (ULONG)(m_lLength - 1 - idx) * (ULONG)sizeof(QMSG));
+            }
+            m_lLength--;
+            if (m_lLength == 0 && m_hevMsg)
+                DosResetEventSem(m_hevMsg, NULL);
+            Unlock();
+            return TRUE;
+        }
+        Unlock();
+        if (!m_hevMsg) return FALSE;
         if (DosWaitEventSem(m_hevMsg, SEM_INDEFINITE_WAIT) != 0)
             return FALSE;
     }

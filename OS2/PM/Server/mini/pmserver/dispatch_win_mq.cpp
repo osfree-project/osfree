@@ -285,7 +285,8 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
             return 0;
         }
 
-        if (!pQ->Get(&qmsg)) {
+        if (!pQ->GetFiltered(&qmsg, a->hwndFilter, a->msgFirst, a->msgLast,
+                             &m_wnds)) {
             F_DbgCtxExitf(ctx, "0 (Get failed)");
             return 0;
         }
@@ -296,8 +297,13 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
 
         /* WM_QUIT terminates the loop without being delivered to the
          * caller (EDM2 WinGetMsg: returns FALSE if WM_QUIT is
-         * received). Filtering (hwndFilter / msgFirst / msgLast) is
-         * not implemented yet; the values are accepted and ignored. */
+         * received). 
+         * Filtering is implemented in Fs_Queue::GetFiltered:
+         *   - hwndFilter matches the exact hwnd or any descendant;
+         *   - msgFirst/msgLast form an inclusive range, or an inverted
+         *     range when msgFirst > msgLast; 0/0 means no range filter.
+         * Messages that do not match remain in the queue. 
+         */
         if (qmsg.msg == WM_QUIT) {
             F_DbgCtxExitf(ctx, "0 (WM_QUIT)");
             return 0;
@@ -305,8 +311,10 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
 
         a->qmsg = qmsg;
         if (pcbPayload) *pcbPayload = sizeof(*a);
-        F_DbgCtxExitf(ctx, "1 (hwnd=%lu, msg=0x%lx)",
-                      (unsigned long)qmsg.hwnd, (unsigned long)qmsg.msg);
+        F_DbgCtxExitf(ctx, "1 (hwnd=%lu, msg=0x%lx, filter=%lu, range=0x%lx..0x%lx)",
+                      (unsigned long)qmsg.hwnd, (unsigned long)qmsg.msg,
+                      (unsigned long)a->hwndFilter,
+                      (unsigned long)a->msgFirst, (unsigned long)a->msgLast);
         return 1;
     }
 
@@ -514,19 +522,27 @@ case NWinSendMsg: {
         }
 
         bRemove = (a->fl & PM_REMOVE) ? TRUE : FALSE;
-        ok = bRemove ? pQ->Remove(&qmsg) : pQ->Peek(&qmsg);
+        ok = bRemove
+             ? pQ->RemoveFiltered(&qmsg, a->hwndFilter,
+                                  a->msgFirst, a->msgLast, &m_wnds)
+             : pQ->PeekFiltered(&qmsg, a->hwndFilter,
+                                a->msgFirst, a->msgLast, &m_wnds);
         if (!ok) {
-            F_DbgCtxExitf(ctx, "0 (empty queue, remove=%d)", (int)bRemove);
+            F_DbgCtxExitf(ctx, "0 (no matching msg, remove=%d, "
+                          "filter=%lu, range=0x%lx..0x%lx)",
+                          (int)bRemove, (unsigned long)a->hwndFilter,
+                          (unsigned long)a->msgFirst,
+                          (unsigned long)a->msgLast);
             return 0;
         }
 
         /* PM: peeked message counts as "retrieved", including PM_NOREMOVE. */
         pQ->RecordLastMsg(&qmsg.ptl, qmsg.time);
 
-        /* Same contract as NWinGetMsg: WM_QUIT ends the message loop
-         * and is not delivered to the caller. Filtering (hwndFilter /
-         * msgFirst / msgLast) is not implemented yet; the values are
-         * accepted and ignored. */
+        /* WM_QUIT terminates the loop and is not delivered to the caller
+         * (EDM2 WinPeekMsg: same contract as WinGetMsg). The filter logic
+         * in PeekFiltered / RemoveFiltered honours hwndFilter, msgFirst
+         * and msgLast per the OS/2 PM specification. */
         if (qmsg.msg == WM_QUIT) {
             F_DbgCtxExitf(ctx, "0 (WM_QUIT, remove=%d)", (int)bRemove);
             return 0;

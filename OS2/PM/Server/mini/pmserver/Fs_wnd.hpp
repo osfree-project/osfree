@@ -324,6 +324,17 @@ public:
      */
     Fs_Wnd *FindByPaintPS(HPS hps);
 
+    /*!
+     * @brief Test whether hwndChild is a strict descendant of hwndAncestor.
+     * @param [in] hwndChild     Candidate child window handle.
+     * @param [in] hwndAncestor  Candidate ancestor window handle.
+     * @return TRUE if hwndAncestor appears in the parent chain of hwndChild.
+     * @retval TRUE   hwndAncestor found in the parent chain.
+     * @retval FALSE  Either handle is 0, hwndChild == hwndAncestor,
+     *                the chain is broken, or ancestor not found.
+     */
+    BOOL IsDescendant(ULONG hwndChild, ULONG hwndAncestor);
+
 private:
     void Lock();
     void Unlock();
