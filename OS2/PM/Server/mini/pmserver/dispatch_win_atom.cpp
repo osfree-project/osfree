@@ -26,7 +26,7 @@
  * @retval F_ATOM_USAGE_INT  Integer atom usage (QueryAtomUsage).
  * @retval >1    Atom value (Add/Find), name length (QueryName),
  *               or atom echoed back (IncrementAtomUsage).
- * @retval other hatomtbl value returned unchanged (DestroyAtomTable refused).
+ * @retval other hatomtbl value returned unchanged.
  */
 ULONG Fs_Server::DispatchWinAtom(void *pRecvobj, ULONG fnCode, ULONG data,
                                  PBYTE pArgs, ULONG cbArgs,
@@ -42,22 +42,6 @@ ULONG Fs_Server::DispatchWinAtom(void *pRecvobj, ULONG fnCode, ULONG data,
     case NWinQuerySystemAtomTable:
         /* The system handle is a fixed value; the client caches it. */
         return F_ATOM_SYSTEM_HANDLE;
-
-    case NWinDestroyAtomTable: {
-        PWinDestroyAtomTable_Args a = (PWinDestroyAtomTable_Args)pArgs;
-        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
-                             "[PMSERVER] NWinDestroyAtomTable(hatomtbl=%lu)",
-                             a ? (unsigned long)a->hatomtbl : 0);
-        if (!a || cbArgs < sizeof(*a)) {
-            F_DbgCtxExitf(ctx, "0 (bad args)");
-            return 0;
-        }
-        /* EDM2 WinQuerySystemAtomTable: the system atom table is
-         * created at boot time and cannot be destroyed. Any other
-         * handle is a private table the server does not own. */
-        F_DbgCtxExitf(ctx, "%lu (refused)", (unsigned long)a->hatomtbl);
-        return a->hatomtbl;
-    }
 
     case NWinSetAtomTableOwner: {
         PWinSetAtomTableOwner_Args a = (PWinSetAtomTableOwner_Args)pArgs;
