@@ -64,12 +64,17 @@ BOOL APIENTRY Win32GetMsg(HAB hab, PQMSG pqmsg, HWND hwndFilter,
     a.qmsg.ptl.y      = 0;
 
     rc = SendWinAsyncData(NWinGetMsg, 0, &a, sizeof(a));
+
+    /* PM fills the QMSG even when returning FALSE for WM_QUIT.
+     * The server returns rc=0 for WM_QUIT, but still writes the
+     * QMSG into the reply payload. */
+    if (pqmsg) *pqmsg = a.qmsg;
+
     if (rc != 1) {
         F_DbgExitContext("FALSE (rc=0x%lx)", (unsigned long)rc);
         return FALSE;
     }
 
-    *pqmsg = a.qmsg;
     F_DbgExitContext("TRUE (hwnd=%lu, msg=0x%lx)",
                      (unsigned long)a.qmsg.hwnd,
                      (unsigned long)a.qmsg.msg);

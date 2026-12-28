@@ -296,22 +296,14 @@ ULONG Fs_Server::DispatchWinMq(void *pRecvobj, ULONG fnCode, ULONG data,
          * WM_QUIT (which terminates the loop but is still retrieved). */
         pQ->RecordLastMsg(&qmsg.ptl, qmsg.time);
 
-        /* WM_QUIT terminates the loop without being delivered to the
-         * caller (EDM2 WinGetMsg: returns FALSE if WM_QUIT is
-         * received). 
-         * Filtering is implemented in Fs_Queue::GetFiltered:
-         *   - hwndFilter matches the exact hwnd or any descendant;
-         *   - msgFirst/msgLast form an inclusive range, or an inverted
-         *     range when msgFirst > msgLast; 0/0 means no range filter.
-         * Messages that do not match remain in the queue. 
-         */
+        a->qmsg = qmsg;
+        if (pcbPayload) *pcbPayload = sizeof(*a);
+
         if (qmsg.msg == WM_QUIT) {
             F_DbgCtxExitf(ctx, "0 (WM_QUIT)");
             return 0;
         }
 
-        a->qmsg = qmsg;
-        if (pcbPayload) *pcbPayload = sizeof(*a);
         F_DbgCtxExitf(ctx, "1 (hwnd=%lu, msg=0x%lx, filter=%lu, range=0x%lx..0x%lx)",
                       (unsigned long)qmsg.hwnd, (unsigned long)qmsg.msg,
                       (unsigned long)a->hwndFilter,
