@@ -2,21 +2,15 @@
  * @file F_atom.h
  * @brief PM atom-table core: hash storage, integer/string atom rules.
  *
- * One shared implementation used by both binaries, same pattern as
- * F_pmtype.h: types + extern storage + static inline logic. The
- * server defines g_AtomStore for the single system table; the client
- * defines g_AtomStore for private (per-process) tables. Storage is
- * allocated once per binary, exactly like g_PmStore.
- *
- * EDM2 rules implemented:
+ * OS/2 PM rules implemented:
  *   - integer atoms 0x0001..0xBFFF: no storage, no usage count;
  *   - string atoms  0xC000..0xFFFF: stored, usage count;
  *   - the four psz forms (FFFF, "!", "#ddddd", plain string).
  *
- * The FFFF and "!" forms are normalised by the caller: both mean
- * "atom passed by value". For a string atom, WinAddAtom increments
- * the usage count, WinFindAtom only checks existence. The "#" form
- * is an integer atom and never touches the table.
+ * F_AtomClassify normalises the FFFF and "!" forms into an atom
+ * value: both mean "atom passed by value". For a string atom,
+ * WinAddAtom increments the usage count and WinFindAtom only checks
+ * existence. The "#" form is an integer atom and never touches the table.
  */
 #ifndef F_ATOM_H
 #define F_ATOM_H
@@ -47,46 +41,31 @@ extern "C" {
 #define F_ATOM_DEF_BUCKET    37         /*!< EDM2 default when ulBuckets == 0. */
 #define F_ATOM_MAX_TABLE     8          /*!< Tables per binary. */
 #define F_ATOM_POOL_SIZE     16384      /*!< Name-pool bytes per table. */
-#define F_ATOM_LOCAL_FLAG    0x80000000UL /*!< Client private-handle tag. */
 
 /*!
  * @brief One stored string atom.
  * 8 bytes, matching the EDM2 control-data budget of 8 bytes per atom.
  */
-typedef struct _FS_ATOMENTRY {
+typedef struct _F_ATOMENTRY {
     USHORT usNext;     /*!< Next in bucket chain (index+1), 0 = end. */
     USHORT usUsage;    /*!< Usage count; 0 = slot free. */
     USHORT cchName;    /*!< Name length excluding NUL. */
     USHORT offName;    /*!< Offset into the name pool. */
-} FS_ATOMENTRY;
+} F_ATOMENTRY;
 
 /*!
  * @brief A single atom table: hash buckets, entry pool, name pool.
  */
-typedef struct _FS_ATOMTABLE {
+typedef struct _F_ATOMTABLE {
     BOOL         bUsed;
     USHORT       cBucket;
     USHORT       cEntry;
     USHORT       cbPool;
     USHORT       ausBucket[F_ATOM_MAX_BUCKET];
-    FS_ATOMENTRY aEntry[F_ATOM_MAX_ENTRY];
+    F_ATOMENTRY aEntry[F_ATOM_MAX_ENTRY];
     CHAR         szPool[F_ATOM_POOL_SIZE];
-} FS_ATOMTABLE;
-
-/*!
- * @brief Top-level atom store for one binary.
- * Server: slot 0 is the system table. Client: slots are private
- * tables allocated by WinCreateAtomTable.
- */
-typedef struct _FS_ATOMSTORE {
-    FS_ATOMTABLE aTable[F_ATOM_MAX_TABLE];
-    HMTX         hmtx;   /*!< Optional; NULL = no locking. */
-    BOOL         bInit;
-} FS_ATOMSTORE;
-
-/*! @brief Per-binary storage, defined once in atom.cpp (client) and
- *  once in dispatch_win_atom.cpp (server). */
-extern FS_ATOMSTORE g_AtomStore;
+    HMTX         hmtx;   /*!< Table lock; NULL = no locking. */
+} F_ATOMTABLE;
 
 /* --------------------------------------------------------------------- */
 /*  Integer/string classification (pure arithmetic, no table state)      */
@@ -121,19 +100,23 @@ static inline BOOL F_AtomIsString(ATOM atom)
  * @brief Parse "#ddddd" into an integer atom.
  * @param [in] psz  String starting with '#'.
  * @return Atom 1..F_ATOM_INT_MAX, or 0 if not a valid integer atom.
- * @retval 0  No digits, or value outside the integer range.
+ * @retval 0  No digits, trailing non-digits, or value outside 1..F_ATOM_INT_MAX.
  */
 static inline ATOM F_AtomFromHashString(const char *psz)
 {
     ULONG val = 0;
     int   i, ndig = 0;
     if (!psz || psz[0] != '#') return 0;
-    for (i = 1; i <= 5 && psz[i] >= '0' && psz[i] <= '9'; i++) {
+    for (i = 1; psz[i] >= '0' && psz[i] <= '9'; i++) {
+        if (val == 0 && psz[i] == '0') {
+            ndig++;
+            continue;
+        }
         val = val * 10 + (ULONG)(psz[i] - '0');
         ndig++;
+        if (val > F_ATOM_INT_MAX) return 0;
     }
-    if (ndig == 0) return 0;
-    if (val < 1 || val > F_ATOM_INT_MAX) return 0;
+    if (ndig == 0 || psz[i] != '\0' || val == 0) return 0;
     return (ATOM)val;
 }
 
@@ -186,7 +169,8 @@ static inline int F_AtomClassify(PCSZ psz, ATOM *patom)
         return F_ATOM_FMT_HASH;
     }
     if (psz[0] == '!') {
-        *patom = (ATOM)(((UCHAR)psz[1]) | ((UCHAR)psz[2] << 8));
+        if (psz[1] != '\0')
+            *patom = (ATOM)(((UCHAR)psz[1]) | ((UCHAR)psz[2] << 8));
         return F_ATOM_FMT_BANG;
     }
     return F_ATOM_FMT_STR;
@@ -211,100 +195,77 @@ static inline ULONG F_AtomHash(const char *psz, ULONG cch, ULONG cBucket)
 }
 
 /* --------------------------------------------------------------------- */
-/*  Store lifecycle / locking                                            */
+/*  Table lifecycle / locking                                            */
 /* --------------------------------------------------------------------- */
 
 /*!
- * @brief Initialise a store (once). Creates the lock mutex.
- * @param [in,out] pS  Store to initialise.
+ * @brief Acquire the table lock. No-op when the mutex is absent.
+ * @param [in,out] pT  Table.
  */
-static inline void F_AtomStoreInit(FS_ATOMSTORE *pS)
+static inline void F_AtomTableLock(F_ATOMTABLE *pT)
 {
-    if (pS->bInit) return;
-    memset(pS->aTable, 0, sizeof(pS->aTable));
-    pS->hmtx = NULL;
-    DosCreateMutexSem(NULL, &pS->hmtx, 0, FALSE);
-    pS->bInit = TRUE;
+    if (pT && pT->bUsed && pT->hmtx)
+        DosRequestMutexSem(pT->hmtx, SEM_INDEFINITE_WAIT);
 }
 
 /*!
- * @brief Acquire the store lock. No-op when the mutex is absent.
- * @param [in,out] pS  Store.
+ * @brief Release the table lock. No-op when the mutex is absent.
+ * @param [in,out] pT  Table.
  */
-static inline void F_AtomStoreLock(FS_ATOMSTORE *pS)
+static inline void F_AtomTableUnlock(F_ATOMTABLE *pT)
 {
-    if (pS->bInit && pS->hmtx)
-        DosRequestMutexSem(pS->hmtx, SEM_INDEFINITE_WAIT);
+    if (pT && pT->hmtx)
+        DosReleaseMutexSem(pT->hmtx);
 }
 
 /*!
- * @brief Release the store lock. No-op when the mutex is absent.
- * @param [in,out] pS  Store.
- */
-static inline void F_AtomStoreUnlock(FS_ATOMSTORE *pS)
-{
-    if (pS->bInit && pS->hmtx)
-        DosReleaseMutexSem(pS->hmtx);
-}
-
-/*!
- * @brief Initialise one table.
- * @param [in,out] pT       Table slot.
+ * @brief Initialise one table and create its lock mutex.
+ * @param [in,out] pT       Table to initialise.
  * @param [in]     cBucket  Hash buckets; 0 -> 37, clamped to max.
  */
-static inline void F_AtomTableInit(FS_ATOMTABLE *pT, ULONG cBucket)
+static inline void F_AtomTableInit(F_ATOMTABLE *pT, ULONG cBucket)
 {
+    if (!pT) return;
     memset(pT, 0, sizeof(*pT));
     if (cBucket == 0) cBucket = F_ATOM_DEF_BUCKET;
     if (cBucket > F_ATOM_MAX_BUCKET) cBucket = F_ATOM_MAX_BUCKET;
     pT->cBucket = (USHORT)cBucket;
+    pT->hmtx    = NULL;
+    DosCreateMutexSem(NULL, &pT->hmtx, 0, FALSE);
     pT->bUsed   = TRUE;
 }
 
 /*!
- * @brief Allocate a free table slot and initialise it.
- * @param [in,out] pS       Store.
- * @param [in]     cBucket  Hash buckets for the new table.
- * @return Slot index, or -1 when the store is full.
- * @retval >=0  Allocated slot index.
- * @retval -1   No free slot.
+ * @brief Destroy a table, closing its mutex and clearing its storage.
+ * @param [in,out] pT  Table to destroy.
  */
-static inline int F_AtomStoreAllocTable(FS_ATOMSTORE *pS, ULONG cBucket)
+static inline void F_AtomTableDestroy(F_ATOMTABLE *pT)
 {
-    int i;
-    if (!pS->bInit) F_AtomStoreInit(pS);
-    for (i = 0; i < F_ATOM_MAX_TABLE; i++) {
-        if (!pS->aTable[i].bUsed) {
-            F_AtomTableInit(&pS->aTable[i], cBucket);
-            return i;
-        }
+    HMTX hmtx;
+    if (!pT || !pT->bUsed) return;
+    F_AtomTableLock(pT);
+    pT->bUsed = FALSE;
+    hmtx = pT->hmtx;
+    pT->hmtx = NULL;
+    if (hmtx) {
+        DosReleaseMutexSem(hmtx);
+        DosCloseMutexSem(hmtx);
     }
-    return -1;
-}
-
-/*!
- * @brief Free a table slot.
- * @param [in,out] pS   Store.
- * @param [in]     idx  Slot index.
- */
-static inline void F_AtomStoreFreeTable(FS_ATOMSTORE *pS, int idx)
-{
-    if (idx < 0 || idx >= F_ATOM_MAX_TABLE) return;
-    memset(&pS->aTable[idx], 0, sizeof(FS_ATOMTABLE));
+    memset(pT, 0, sizeof(F_ATOMTABLE));
 }
 
 /* --------------------------------------------------------------------- */
-/*  Table operations (caller holds F_AtomStoreLock)                      */
+/*  Table operations (each acquires pT lock internally)                  */
 /* --------------------------------------------------------------------- */
 
 /*!
- * @brief Look up an entry by string-atom value.
+ * @brief Look up an entry by string-atom value (caller holds table lock).
  * @param [in] pT    Table.
  * @param [in] atom  String atom.
  * @return Entry pointer, or NULL when the atom is not live.
  * @retval NULL  Not a string atom, out of range, or usage count zero.
  */
-static inline FS_ATOMENTRY *F_AtomTableEntry(FS_ATOMTABLE *pT, ATOM atom)
+static inline F_ATOMENTRY *F_AtomTableEntry(F_ATOMTABLE *pT, ATOM atom)
 {
     ULONG idx;
     if (!pT || !pT->bUsed || !F_AtomIsString(atom)) return NULL;
@@ -322,12 +283,13 @@ static inline FS_ATOMENTRY *F_AtomTableEntry(FS_ATOMTABLE *pT, ATOM atom)
  * @return String atom, or 0 on failure.
  * @retval 0  Invalid args, table full, or name pool exhausted.
  */
-static inline ATOM F_AtomTableAdd(FS_ATOMTABLE *pT, const char *psz, ULONG cch)
+static inline ATOM F_AtomTableAdd(F_ATOMTABLE *pT, const char *psz, ULONG cch)
 {
     ULONG         h, i;
     USHORT        idx;
-    FS_ATOMENTRY *pE;
+    F_ATOMENTRY *pE;
     if (!pT || !pT->bUsed || !psz || cch == 0 || cch > 255) return 0;
+    F_AtomTableLock(pT);
     h = F_AtomHash(psz, cch, pT->cBucket);
     idx = pT->ausBucket[h];
     while (idx != 0) {
@@ -335,14 +297,18 @@ static inline ATOM F_AtomTableAdd(FS_ATOMTABLE *pT, const char *psz, ULONG cch)
         if (pE->cchName == cch &&
             memcmp(&pT->szPool[pE->offName], psz, cch) == 0) {
             if (pE->usUsage < F_ATOM_USAGE_MAX) pE->usUsage++;
+            F_AtomTableUnlock(pT);
             return (ATOM)(F_ATOM_STR_BASE + (idx - 1));
         }
         idx = pE->usNext;
     }
     for (i = 0; i < F_ATOM_MAX_ENTRY; i++)
         if (pT->aEntry[i].usUsage == 0) break;
-    if (i >= F_ATOM_MAX_ENTRY) return 0;
-    if ((ULONG)pT->cbPool + cch + 1 > F_ATOM_POOL_SIZE) return 0;
+    if (i >= F_ATOM_MAX_ENTRY ||
+        (ULONG)pT->cbPool + cch + 1 > F_ATOM_POOL_SIZE) {
+        F_AtomTableUnlock(pT);
+        return 0;
+    }
     pE = &pT->aEntry[i];
     pE->offName = pT->cbPool;
     pE->cchName = (USHORT)cch;
@@ -353,6 +319,7 @@ static inline ATOM F_AtomTableAdd(FS_ATOMTABLE *pT, const char *psz, ULONG cch)
     pE->usNext = pT->ausBucket[h];
     pT->ausBucket[h] = (USHORT)(i + 1);
     pT->cEntry++;
+    F_AtomTableUnlock(pT);
     return (ATOM)(F_ATOM_STR_BASE + i);
 }
 
@@ -362,22 +329,27 @@ static inline ATOM F_AtomTableAdd(FS_ATOMTABLE *pT, const char *psz, ULONG cch)
  * @param [in] psz  Name bytes.
  * @param [in] cch  Name length excluding NUL.
  * @return String atom, or 0 if not found.
+ * @retval 0  Invalid args or atom not found.
  */
-static inline ATOM F_AtomTableFind(FS_ATOMTABLE *pT, const char *psz, ULONG cch)
+static inline ATOM F_AtomTableFind(F_ATOMTABLE *pT, const char *psz, ULONG cch)
 {
     ULONG         h;
     USHORT        idx;
-    FS_ATOMENTRY *pE;
+    F_ATOMENTRY *pE;
     if (!pT || !pT->bUsed || !psz || cch == 0 || cch > 255) return 0;
+    F_AtomTableLock(pT);
     h = F_AtomHash(psz, cch, pT->cBucket);
     idx = pT->ausBucket[h];
     while (idx != 0) {
         pE = &pT->aEntry[idx - 1];
         if (pE->cchName == cch &&
-            memcmp(&pT->szPool[pE->offName], psz, cch) == 0)
+            memcmp(&pT->szPool[pE->offName], psz, cch) == 0) {
+            F_AtomTableUnlock(pT);
             return (ATOM)(F_ATOM_STR_BASE + (idx - 1));
+        }
         idx = pE->usNext;
     }
+    F_AtomTableUnlock(pT);
     return 0;
 }
 
@@ -386,20 +358,20 @@ static inline ATOM F_AtomTableFind(FS_ATOMTABLE *pT, const char *psz, ULONG cch)
  * @param [in,out] pT    Table.
  * @param [in]     atom  String atom.
  * @return TRUE on success, FALSE when the atom is not live.
- * @retval TRUE  Count decremented (and entry removed at zero).
  * @retval FALSE Atom not found.
- * @remark Pool space is not reclaimed; freed entries are reused but
- *         the pool only grows within the table's lifetime.
+ * @remark Name-pool space is not reclaimed; freed entry slots are reused,
+ *         while the name pool only grows within the table's lifetime.
  */
-static inline BOOL F_AtomTableDelete(FS_ATOMTABLE *pT, ATOM atom)
+static inline BOOL F_AtomTableDelete(F_ATOMTABLE *pT, ATOM atom)
 {
-    FS_ATOMENTRY *pE;
+    F_ATOMENTRY *pE;
     ULONG         i, h;
     USHORT        cur, prev = 0;
     if (!pT || !pT->bUsed) return FALSE;
+    F_AtomTableLock(pT);
     pE = F_AtomTableEntry(pT, atom);
-    if (!pE) return FALSE;
-    if (pE->usUsage > 1) { pE->usUsage--; return TRUE; }
+    if (!pE) { F_AtomTableUnlock(pT); return FALSE; }
+    if (pE->usUsage > 1) { pE->usUsage--; F_AtomTableUnlock(pT); return TRUE; }
     i = (ULONG)(atom - (ATOM)F_ATOM_STR_BASE);
     h = F_AtomHash(&pT->szPool[pE->offName], pE->cchName, pT->cBucket);
     cur = pT->ausBucket[h];
@@ -412,8 +384,9 @@ static inline BOOL F_AtomTableDelete(FS_ATOMTABLE *pT, ATOM atom)
         prev = cur;
         cur  = pT->aEntry[cur - 1].usNext;
     }
-    memset(&pT->aEntry[i], 0, sizeof(FS_ATOMENTRY));
+    memset(&pT->aEntry[i], 0, sizeof(F_ATOMENTRY));
     if (pT->cEntry > 0) pT->cEntry--;
+    F_AtomTableUnlock(pT);
     return TRUE;
 }
 
@@ -426,16 +399,20 @@ static inline BOOL F_AtomTableDelete(FS_ATOMTABLE *pT, ATOM atom)
  * @return Bytes copied excluding NUL, or 0 on error.
  * @retval 0  Atom not live, or NULL/zero buffer.
  */
-static inline ULONG F_AtomTableQueryName(FS_ATOMTABLE *pT, ATOM atom,
+static inline ULONG F_AtomTableQueryName(F_ATOMTABLE *pT, ATOM atom,
                                          char *pszOut, ULONG cbMax)
 {
-    FS_ATOMENTRY *pE = F_AtomTableEntry(pT, atom);
+    F_ATOMENTRY *pE;
     ULONG         n;
-    if (!pE || !pszOut || cbMax == 0) return 0;
+    if (!pT || !pT->bUsed || !pszOut || cbMax == 0) return 0;
+    F_AtomTableLock(pT);
+    pE = F_AtomTableEntry(pT, atom);
+    if (!pE) { F_AtomTableUnlock(pT); return 0; }
     n = pE->cchName;
     if (n > cbMax - 1) n = cbMax - 1;
     memcpy(pszOut, &pT->szPool[pE->offName], n);
     pszOut[n] = '\0';
+    F_AtomTableUnlock(pT);
     return n;
 }
 
@@ -444,11 +421,18 @@ static inline ULONG F_AtomTableQueryName(FS_ATOMTABLE *pT, ATOM atom,
  * @param [in] pT    Table.
  * @param [in] atom  String atom.
  * @return Length excluding NUL, or 0 when the atom is not live.
+ * @retval 0  Invalid table or atom not live.
  */
-static inline ULONG F_AtomTableQueryLength(FS_ATOMTABLE *pT, ATOM atom)
+static inline ULONG F_AtomTableQueryLength(F_ATOMTABLE *pT, ATOM atom)
 {
-    FS_ATOMENTRY *pE = F_AtomTableEntry(pT, atom);
-    return pE ? (ULONG)pE->cchName : 0;
+    F_ATOMENTRY *pE;
+    ULONG         r;
+    if (!pT || !pT->bUsed) return 0;
+    F_AtomTableLock(pT);
+    pE = F_AtomTableEntry(pT, atom);
+    r = pE ? (ULONG)pE->cchName : 0;
+    F_AtomTableUnlock(pT);
+    return r;
 }
 
 /*!
@@ -456,14 +440,45 @@ static inline ULONG F_AtomTableQueryLength(FS_ATOMTABLE *pT, ATOM atom)
  * @param [in] pT    Table.
  * @param [in] atom  String atom.
  * @return Usage count, or 0 when the atom is not live.
+ * @retval 0  Invalid table or atom not live.
  */
-static inline ULONG F_AtomTableQueryUsage(FS_ATOMTABLE *pT, ATOM atom)
+static inline ULONG F_AtomTableQueryUsage(F_ATOMTABLE *pT, ATOM atom)
 {
-    FS_ATOMENTRY *pE = F_AtomTableEntry(pT, atom);
-    return pE ? (ULONG)pE->usUsage : 0;
+    F_ATOMENTRY *pE;
+    ULONG         r;
+    if (!pT || !pT->bUsed) return 0;
+    F_AtomTableLock(pT);
+    pE = F_AtomTableEntry(pT, atom);
+    r = pE ? (ULONG)pE->usUsage : 0;
+    F_AtomTableUnlock(pT);
+    return r;
+}
+
+/*!
+ * @brief Touch a string atom by value ("!" / FFFF forms) under table lock.
+ * @param [in,out] pT    Table.
+ * @param [in]     atom  String atom to touch.
+ * @param [in]     bInc  TRUE = increment usage, FALSE = lookup only.
+ * @return The atom when valid, else 0.
+ * @retval 0  Invalid table or atom not found.
+ */
+static inline ATOM F_AtomTableTouchByValue(F_ATOMTABLE *pT, ATOM atom, BOOL bInc)
+{
+    F_ATOMENTRY *pE;
+    ATOM          r = 0;
+    if (!pT || !pT->bUsed || !F_AtomIsString(atom)) return 0;
+    F_AtomTableLock(pT);
+    pE = F_AtomTableEntry(pT, atom);
+    if (pE) {
+        if (bInc && pE->usUsage < F_ATOM_USAGE_MAX) pE->usUsage++;
+        r = atom;
+    }
+    F_AtomTableUnlock(pT);
+    return r;
 }
 
 #ifdef __cplusplus
 }
 #endif
+
 #endif /* F_ATOM_H */

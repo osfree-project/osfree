@@ -71,6 +71,8 @@ Fs_Server::Fs_Server()
     DosCreateMutexSem(NULL, &m_hmtxBlokedSends, 0, FALSE);
     memset(m_aBlockedSends, 0, sizeof(m_aBlockedSends));
 
+    F_AtomTableInit(&m_sysAtoms, F_ATOM_DEF_BUCKET);
+
     m_habs.SetMax(m_cfg.ulMaxHabs);
 
     /* HMQ counter is server-wide; serialize allocation across all
@@ -165,6 +167,7 @@ Fs_Server::Fs_Server()
  */
 Fs_Server::~Fs_Server()
 {
+    F_AtomTableDestroy(&m_sysAtoms);
     if (m_hmtxBlokedSends) DosCloseMutexSem(m_hmtxBlokedSends);
 }
 

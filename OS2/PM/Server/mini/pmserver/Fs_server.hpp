@@ -92,6 +92,9 @@ public:
 
     Fs_ClassList *GetClasses() { return &m_classes; }
 
+    /*! @brief Server-wide system atom table. */
+    F_ATOMTABLE *GetSystemAtoms() { return &m_sysAtoms; }
+
 private:
     /* ---- Client lifecycle ---- */
     void HandleClientConnect(void *pRecvobj, ULONG idClient);
@@ -175,6 +178,7 @@ private:
     Fs_HabList        m_habs;
     Fs_WndList        m_wnds;
     Fs_ClassList      m_classes;        /*!< Window class registry. */
+    F_ATOMTABLE       m_sysAtoms;       /*!< System atom table. */
     ULONG             m_iHwndDesktop;   /*!< Monotonic HWND of the desktop; 0 on failure. */
     HMTX              m_hmtxHmq;        /*!< Serializes HMQ allocation. */
     ULONG             m_ulNextHmq;      /*!< Monotonic HMQ counter; 0 reserved. */

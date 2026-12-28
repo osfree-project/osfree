@@ -878,7 +878,6 @@ typedef struct _WinSetSysClipbrdViewer_Args { ULONG iHab; HWND hwnd; } WinSetSys
 #define NWinQueryAtomName             0x00F4L
 #define NWinQueryAtomUsage            0x00F5L
 #define NWinQuerySystemAtomTable      0x00F6L
-#define NWinCreateAtomTable           0x00F7L
 #define NWinDestroyAtomTable          0x00F8L
 #define NWinSetAtomTableOwner         0x00F9L
 
@@ -896,8 +895,6 @@ typedef struct _WinQueryAtomName_Args { ULONG hatomtbl; ULONG atom; ULONG cbBuff
 typedef struct _WinQueryAtomUsage_Args { ULONG hatomtbl; ULONG atom; } WinQueryAtomUsage_Args, *PWinQueryAtomUsage_Args;
 /* HATOMTBL WinQuerySystemAtomTable(VOID) */
 typedef struct _WinQuerySystemAtomTable_Args { ULONG dummy; } WinQuerySystemAtomTable_Args, *PWinQuerySystemAtomTable_Args;
-/* HATOMTBL WinCreateAtomTable(ULONG initial, ULONG buckets) */
-typedef struct _WinCreateAtomTable_Args { ULONG initial; ULONG buckets; } WinCreateAtomTable_Args, *PWinCreateAtomTable_Args;
 /* BOOL WinDestroyAtomTable(HATOMTBL) */
 typedef struct _WinDestroyAtomTable_Args { ULONG hatomtbl; } WinDestroyAtomTable_Args, *PWinDestroyAtomTable_Args;
 /* BOOL WinSetAtomTableOwner(HATOMTBL, PID) */

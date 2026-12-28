@@ -174,14 +174,10 @@ BOOL APIENTRY Win32DestroyWindow(HWND hwnd)
  * micro PS. Accepted as a known deviation until micro PS support is
  * added.
  *
- * The returned rcl is the full window rectangle in device
- * coordinates; no update-region tracking is performed yet.
- *
  * @param [in]  hwnd  Target window.
  * @param [in]  hps   Ignored (PM allows NULLHANDLE here; cached PS
  *                    is not supported).
- * @param [out] prcl  Receives the invalid rectangle (full window).
- *                    May be NULL.
+ * @param [in] prcl   Sets the invalid rectangle. May be NULL.
  * @return HPS on success, NULLHANDLE on error.
  * @retval NULLHANDLE  hwnd not found, no DC, or PS allocation failed.
  * @retval !=NULLHANDLE Fresh Normal PS.

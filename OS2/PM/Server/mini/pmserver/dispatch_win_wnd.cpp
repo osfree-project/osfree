@@ -8,11 +8,8 @@
  * the client draws via Gpi* on the PS created for this window's DC.
  */
 #include "pmserver.hpp"
-#include "F_atom.h"
 
 #include <string.h>
-
-extern FS_ATOMSTORE g_AtomStore;
 
 /*!
  * @brief Read `cb` bytes from payload and duplicate into a fresh blob.
@@ -567,9 +564,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         memcpy(szClass, a->szClass, a->cbClass);
         szClass[a->cbClass] = '\0';
 
-        F_AtomStoreLock(&g_AtomStore);
-        ULONG atom = F_AtomTableAdd(&g_AtomStore.aTable[0], szClass, (ULONG)strlen(szClass));
-        F_AtomStoreUnlock(&g_AtomStore);
+        ULONG atom = F_AtomTableAdd(GetSystemAtoms(), szClass, (ULONG)strlen(szClass));
 
         bOk = m_classes.Register(szClass, atom, (ULONG)a->pfnWndProc, a->flStyle, a->cbWindowData);
 

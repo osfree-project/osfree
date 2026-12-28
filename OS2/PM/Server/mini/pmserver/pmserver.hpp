@@ -6,6 +6,7 @@
 #define INCL_WINMESSAGEMGR
 #define INCL_WINMENUS
 #include "F_platform.h"
+#include "F_atom.h"
 #include "F_cmd.h"
 #include "Fs_config.hpp"
 #include "F_debug.h"

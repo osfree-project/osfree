@@ -3601,6 +3601,28 @@ typedef struct _CLASSINFO {
 
 #endif
 
+static HANDLE g_critSecMtx     = NULL;
+static LONG   g_critSecMtxInit = 0;
+
+static inline APIRET DosEnterCritSec(VOID)
+{
+    if (InterlockedCompareExchange(&g_critSecMtxInit, 1, 0) == 0) {
+        g_critSecMtx = CreateMutexA(NULL, FALSE, NULL);
+        g_critSecMtxInit = 2;
+    } else {
+        while (g_critSecMtxInit != 2) Sleep(0);
+    }
+    if (g_critSecMtx) WaitForSingleObject(g_critSecMtx, INFINITE);
+    return 0;
+}
+
+static inline APIRET DosExitCritSec(VOID)
+{
+    if (g_critSecMtx) ReleaseMutex(g_critSecMtx);
+    return 0;
+}
+
+
 #ifdef __cplusplus
   }
 #endif
