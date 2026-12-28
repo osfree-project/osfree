@@ -7,8 +7,11 @@ extern "C" ULONG SendWinAsyncData(ULONG fnCode, ULONG data,
                                void *args, ULONG cbArgs);
 
 /*!
- * @brief Return the client-side proxy procedure of a built-in PM class.
- * @param [in] atom  Class atom (integer atoms only).
- * @return Proxy procedure, or NULL for a non-built-in class.
+ * @brief Cross-domain hook into the window-manager local procedure table.
+ * Defined in windowmgr.cpp; declared here at the single call site to
+ * avoid polluting the shared pmmerge.hpp with domain internals.
+ * @param [in] hwnd  Window handle.
+ * @return Effective client-side procedure, or NULL if the window is
+ * not tracked locally (foreign process or server-created).
  */
-extern "C" PFNWP Fc_QueryClassProxy(ATOM atom);
+extern "C" PFNWP Fc_WndQueryProc(HWND hwnd);

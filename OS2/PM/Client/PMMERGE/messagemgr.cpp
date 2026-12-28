@@ -77,25 +77,50 @@ BOOL APIENTRY Win32GetMsg(HAB hab, PQMSG pqmsg, HWND hwndFilter,
 }
 
 /*!
- * @brief Dispatch a message to its target window's procedure.
- */
+@brief Dispatch a message to its target window's procedure.
+Resolution order:
+1. Client-local effective procedure (user class or built-in proxy),
+   called directly, no server round-trip.
+2. Server fallback via NWinDispatchMsg for windows not tracked
+   locally (created by another process, or before the local table
+   existed).
+@param [in] hab   Anchor block handle.
+@param [in] pqmsg Message to dispatch.
+@return MRESULT from the window procedure.
+*/
 MRESULT APIENTRY Win32DispatchMsg(HAB hab, PQMSG pqmsg)
 {
     WinDispatchMsg_Args a;
-    ULONG rc;
+    ULONG               rc;
+    PFNWP               pfn;
+    MRESULT             mres;
 
-    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
+    F_DbgEnterContext("hab=%lu hwnd=%lu msg=0x%lx",
+                      (unsigned long)hab,
+                      pqmsg ? (unsigned long)pqmsg->hwnd : 0,
+                      pqmsg ? (unsigned long)pqmsg->msg : 0);
 
     if (!pqmsg) {
         F_DbgExitContext("0 (pqmsg NULL)");
         return 0;
     }
 
+    /* 1. Local dispatch: user-class procedure or built-in proxy. */
+    pfn = Fc_WndQueryProc(pqmsg->hwnd);
+    if (pfn != NULL) {
+        mres = pfn(pqmsg->hwnd, pqmsg->msg, pqmsg->mp1, pqmsg->mp2);
+        F_DbgExitContext("0x%lx (local, hwnd=%lu, msg=0x%lx)",
+                         (unsigned long)mres,
+                         (unsigned long)pqmsg->hwnd,
+                         (unsigned long)pqmsg->msg);
+        return mres;
+    }
+
+    /* 2. Server fallback. */
     a.iHab = (ULONG)hab;
     a.qmsg = *pqmsg;
-
     rc = SendWinAsync(NWinDispatchMsg, 0, &a, sizeof(a));
-    F_DbgExitContext("0x%lx (hwnd=%lu, msg=0x%lx)",
+    F_DbgExitContext("0x%lx (server, hwnd=%lu, msg=0x%lx)",
                      (unsigned long)rc,
                      (unsigned long)pqmsg->hwnd,
                      (unsigned long)pqmsg->msg);

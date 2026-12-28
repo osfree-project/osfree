@@ -644,10 +644,16 @@ typedef struct _WinSetWindowDC_Args { HWND hwnd; HDC hdc; } WinSetWindowDC_Args,
 #define NWinDefWindowProc             0x0086L
 
 /* BOOL WinRegisterClass(HAB, PCSZ class, PFNWP, ULONG style, ULONG cbWindowData) */
+/* BOOL WinRegisterClass(HAB, PCSZ class, PFNWP, ULONG style, ULONG cbWindowData) */
 typedef struct _WinRegisterClass_Args {
-    ULONG iHab; ULONG cbClass; char szClass[1];
-    ULONG pfnWndProc; ULONG flStyle; ULONG cbWindowData;
+    ULONG iHab;
+    ULONG cbClass;
+    ULONG pfnWndProc;
+    ULONG flStyle;
+    ULONG cbWindowData;
+    char  szClass[1];
 } WinRegisterClass_Args, *PWinRegisterClass_Args;
+
 /* BOOL WinSetClassThunkProc(PCSZ, PVOID) */
 typedef struct _WinSetClassThunkProc_Args { ULONG cbClass; char szClass[1]; ULONG pfnThunkProc; } WinSetClassThunkProc_Args, *PWinSetClassThunkProc_Args;
 /* PVOID WinQueryClassThunkProc(PCSZ) */

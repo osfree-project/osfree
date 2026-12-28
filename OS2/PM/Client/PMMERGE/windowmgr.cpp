@@ -20,6 +20,16 @@
 
 extern "C"
 {
+
+/*!
+@brief Return the client-side proxy procedure of a built-in PM class.
+Defined at the bottom of this file after the proxy table; declared
+here so the class-registry helpers below can resolve built-in
+classes during window creation.
+@param [in] atom  Class atom (integer atoms only).
+@return Proxy procedure, or NULL for a non-built-in class.
+*/
+PFNWP Fc_QueryClassProxy(ATOM atom);
  
 /*!
  * @brief Safely normalise a PCSZ class argument (FFFF, "!", "#ddddd", or string)
@@ -620,12 +630,12 @@ BOOL APIENTRY Win32RegisterClass(HAB hab, PCSZ pszClassName, PFNWP pfnWndProc,
         return FALSE;
     }
 
-    a->iHab        = (ULONG)hab;
-    a->cbClass     = cbClass;
-    a->pfnWndProc  = (ULONG)pfnWndProc;
-    a->flStyle     = flStyle;
+    a->iHab         = (ULONG)hab;
+    a->cbClass      = cbClass;
+    a->pfnWndProc   = (ULONG)pfnWndProc;
+    a->flStyle      = flStyle;
     a->cbWindowData = cbWindowData;
-    off = sizeof(*a) - 1;  /* szClass[1] is placeholder */
+    off = sizeof(ULONG) * 5;  /* offsetof(szClass) = 20 */
     memcpy(buf + off, pClsWire, cbClass);
     cbTotal = off + cbClass;
 
