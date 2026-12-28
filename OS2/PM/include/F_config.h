@@ -43,6 +43,16 @@
 #define FREEPM_TCP_DEFAULT_PORT  9876
 
 
+/*!
+ * @def F_MAX_WINDOWS
+ * @brief Maximum number of simultaneously existing windows.
+ *
+ * Compile-time bound shared by the server window registry and the
+ * client-side window table. To be replaced by a configuration value.
+ */
+#define F_MAX_WINDOWS 256
+
+
 /*+------------------------------------+*/
 /*| defines for FreePM Debug subsystem |*/
 /*+------------------------------------+*/

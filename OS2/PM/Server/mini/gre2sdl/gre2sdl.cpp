@@ -72,6 +72,10 @@
 
 #include <SDL.h>
 
+// Temporary disable debug
+#define F_DbgCtxEnterf(x, ...) 0
+#define F_DbgCtxExitf(x, ...) {}
+
 /*!
  * @brief Signature of a 6-argument Gre* hook (arity GRE_DRV_6).
  *
@@ -407,8 +411,6 @@ static void CanvasPixel(LONG x, LONG y, Uint8 r, Uint8 g, Uint8 b,
     LONG    sx, sy;
     Uint32 *row;
     Uint32  fg, dest;
-#define F_DbgCtxEnterf(x, ...) 0
-#define F_DbgCtxExitf(x, ...) {}
     int ctx = F_DbgCtxEnterf(F_DBG_SEC_GRE, F_DBG_LVL_VERBOSE,
                              "[GRE2SDL] CanvasPixel(x=%ld y=%ld r=%u g=%u b=%u)",
                              (long)x, (long)y, (unsigned)r, (unsigned)g,
@@ -446,8 +448,6 @@ static void CanvasPixel(LONG x, LONG y, Uint8 r, Uint8 g, Uint8 b,
     }
     F_DbgCtxExitf(ctx, "ok");
 }
-#undef F_DbgCtxEnterf
-#undef F_DbgCtxExitf
 
 /*!
  * @brief Bresenham line from (x0,y0) to (x1,y1), endpoints inclusive.
@@ -2566,6 +2566,7 @@ extern "C" ULONG EXPENTRY OS2_PM_DRV_ENABLE(ULONG ulSubFunc,
 /*  Tier 1: rendering hooks                                               */
 /* ======================================================================== */
 
+
 /*!
  * @brief GreSetCurrentPosition: record the current position for this DC.
  *
@@ -3834,3 +3835,6 @@ static ULONG __cdecl Gre2SdlGetPel(ULONG hdc, ULONG pptl,
     F_DbgCtxExitf(ctx, "0x%06lx", (unsigned long)lColor);
     return (ULONG)lColor;
 }
+
+#undef F_DbgCtxEnterf
+#undef F_DbgCtxExitf

@@ -18,9 +18,6 @@
 #define  INCL_BASE
 #include <F_platform.h>
 
-//#include "Fc_config.hpp"
-
-//class F_ClientConfig FPM_config;
 
 /*!
  * @def LOG_ORD

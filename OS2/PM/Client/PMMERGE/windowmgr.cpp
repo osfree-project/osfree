@@ -539,5 +539,222 @@ HWND APIENTRY Win32WindowFromID(HWND hwndParent, ULONG id)
     return (HWND)rc;
 }
 
+/* ========================================================================== */
+/*  Built-in class proxies                                                    */
+/* ========================================================================== */
+
+/*!
+ * @brief Client-side proxy for the WC_FRAME window class.
+ *
+ * Public PM classes are implemented on the server. The proxy gives the
+ * client a callable PFNWP for such a class, so WinSubclassWindow can
+ * return an address the application is able to chain to. No logging
+ * here: Win32DefWindowProc already opens the debug context.
+ *
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+
+#undef EXPENTRY
+#if defined(__OS2__) || defined(__OS2V2__)
+#define EXPENTRY _syscall
+#else
+#define EXPENTRY _stdcall
+#endif
+
+static MRESULT EXPENTRY Fc_FrameWndProc(HWND hwnd, ULONG msg,
+                                        MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_TITLEBAR window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_TitleBarWndProc(HWND hwnd, ULONG msg,
+                                           MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_BUTTON window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_ButtonWndProc(HWND hwnd, ULONG msg,
+                                         MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_STATIC window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_StaticWndProc(HWND hwnd, ULONG msg,
+                                         MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_ENTRYFIELD window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_EntryFieldWndProc(HWND hwnd, ULONG msg,
+                                             MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_MENU window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_MenuWndProc(HWND hwnd, ULONG msg,
+                                       MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_COMBOBOX window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_ComboBoxWndProc(HWND hwnd, ULONG msg,
+                                           MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_LISTBOX window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_ListBoxWndProc(HWND hwnd, ULONG msg,
+                                          MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_SCROLLBAR window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_ScrollBarWndProc(HWND hwnd, ULONG msg,
+                                            MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Client-side proxy for the WC_MLE window class.
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT produced by the server-side class procedure.
+ */
+static MRESULT EXPENTRY Fc_MleWndProc(HWND hwnd, ULONG msg,
+                                      MPARAM mp1, MPARAM mp2)
+{
+    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Mapping of a built-in PM class atom to its client-side proxy.
+ */
+typedef struct _FC_CLASSPROXY {
+    ATOM  atom;
+    PFNWP pfnwp;
+} FC_CLASSPROXY;
+
+/*!
+ * @brief Built-in PM classes and their client-side proxy procedures.
+ *
+ * Keys are the native integer atoms LOUSHORT(WC_*) — the same values the
+ * server registers in Fs_Server::Fs_Server(), so both sides agree by
+ * construction. Only integer forms resolve here: a plain "WC_FRAME"
+ * string is a string atom in PM and is not a public class name.
+ *
+ * Distinct functions per class rather than one shared body: the
+ * addresses must be distinguishable through WinQueryClassInfo, and
+ * per-class client-side pre-processing gets a place to live.
+ */
+static const FC_CLASSPROXY Fc_aClassProxies[] = {
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_FRAME),      Fc_FrameWndProc      },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_TITLEBAR),   Fc_TitleBarWndProc   },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_BUTTON),     Fc_ButtonWndProc     },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_STATIC),     Fc_StaticWndProc     },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_ENTRYFIELD), Fc_EntryFieldWndProc },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_MENU),       Fc_MenuWndProc       },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_COMBOBOX),   Fc_ComboBoxWndProc   },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_LISTBOX),    Fc_ListBoxWndProc    },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_SCROLLBAR),  Fc_ScrollBarWndProc  },
+    { (ATOM)LOUSHORT((ULONG)(const void *)WC_MLE),        Fc_MleWndProc        }
+};
+
+/*!
+ * @brief Return the client-side proxy procedure of a built-in PM class.
+ *
+ * Read-only table, no initialisation and no locking required. The atom
+ * is supplied by the caller; resolution of a class name to an atom is
+ * done elsewhere.
+ *
+ * @param [in] atom  Class atom; only integer atoms (WC_*) are built-in.
+ * @return Proxy procedure, or NULL if the class is not a built-in one.
+ * @retval NULL  atom is zero, a string atom, or an unknown integer atom.
+ */
+PFNWP Fc_QueryClassProxy(ATOM atom)
+{
+    int i;
+    int cEntries;
+
+    if (!F_AtomIsInteger(atom)) return NULL;
+
+    cEntries = (int)(sizeof(Fc_aClassProxies) / sizeof(Fc_aClassProxies[0]));
+    for (i = 0; i < cEntries; i++) {
+        if (Fc_aClassProxies[i].atom == atom)
+            return Fc_aClassProxies[i].pfnwp;
+    }
+    return NULL;
+}
+
 }
 
