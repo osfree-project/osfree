@@ -8,8 +8,11 @@
  * the client draws via Gpi* on the PS created for this window's DC.
  */
 #include "pmserver.hpp"
+#include "F_atom.h"
 
 #include <string.h>
+
+extern FS_ATOMSTORE g_AtomStore;
 
 /*!
  * @brief Read `cb` bytes from payload and duplicate into a fresh blob.
@@ -205,6 +208,18 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             F_DbgCtxExitf(ctx, "NULLHANDLE (m_wnds.Create failed)");
             return 0;
         }
+
+        /* Look up the class in the registry; if found, apply class metadata. */
+        {
+            Fs_ClassInfo *pCls = m_classes.FindByName(szClass);
+            if (pCls) {
+                pWnd->SetStyle(pWnd->GetStyle() | pCls->flStyle);
+                /* Client-side pfnWndProc stored in pCls->pfnWndProc is not
+                 * called by the server (it's in the client's address space).
+                 * Client dispatches messages locally for user-registered classes. */
+            }
+        }
+
         pWnd->SetRect(a->x, a->y, a->cx, a->cy);
         pWnd->SetStyle(a->flStyle);
         pWnd->SetVisible((a->flStyle & WS_VISIBLE) ? TRUE : FALSE);
@@ -338,23 +353,6 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             m_wnds.PlaceWindow(hwndTitle, (ULONG)HWND_TOP);
         }
 
-        /* Client (only when a client class was supplied). */
-        if (cbClass > 0) {
-            pClient = m_wnds.Create(pThread->GetIHab(), szClass, &hwndClient);
-            if (!pClient) {
-                F_DbgCtxExitf(ctx, "NULLHANDLE (client create failed)");
-                m_wnds.DestroyTree(hwndFrame);
-                return 0;
-            }
-            pClient->SetRect(0, 0, 0, 0);
-            pClient->SetStyle(a->flClientStyle);
-            pClient->SetVisible(TRUE);
-            pClient->SetTitle(szTitle);
-            pClient->SetParent(hwndFrame);
-            pClient->SetClass(szClass);
-            pClient->SetId(FID_CLIENT);
-            m_wnds.PlaceWindow(hwndClient, (ULONG)HWND_TOP);
-        }
 
         /* hwndClient is an out field; pcbPayload = cbArgs so the caller
          * gets the whole struct back. hwndFrame is the ulResult. */
@@ -546,6 +544,143 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
                       (unsigned long)a->hwndParent,
                       (unsigned long)a->id);
         return pChild->GetHwnd();
+    }
+
+    case NWinRegisterClass: {
+        /* Wire: [iHab][cbClass][szClass bytes][pfnWndProc][flStyle][cbWindowData] */
+        PWinRegisterClass_Args a = (PWinRegisterClass_Args)pArgs;
+        char szClass[32];
+        BOOL bOk;
+        int ctx;
+
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinRegisterClass(cbClass=%lu)",
+                             a ? (unsigned long)a->cbClass : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "FALSE (bad args)");
+            return 0;
+        }
+        if (a->cbClass == 0 || a->cbClass >= sizeof(szClass)) {
+            F_DbgCtxExitf(ctx, "FALSE (bad class name length)");
+            return 0;
+        }
+        memcpy(szClass, a->szClass, a->cbClass);
+        szClass[a->cbClass] = '\0';
+
+        F_AtomStoreLock(&g_AtomStore);
+        ULONG atom = F_AtomTableAdd(&g_AtomStore.aTable[0], szClass, (ULONG)strlen(szClass));
+        F_AtomStoreUnlock(&g_AtomStore);
+
+        bOk = m_classes.Register(szClass, atom, (ULONG)a->pfnWndProc, a->flStyle, a->cbWindowData);
+
+        F_DbgCtxExitf(ctx, "%s", bOk ? "TRUE" : "FALSE");
+        return bOk ? 1 : 0;
+    }
+
+    case NWinQueryClassInfo: {
+        /* Wire: [iHab][cbClass][szClass bytes]
+         * Reply: CLASSINFO { flClassStyle, pfnWndProc, cbWindowData } */
+        PWinQueryClassInfo_Args a = (PWinQueryClassInfo_Args)pArgs;
+        char szClass[32];
+        Fs_ClassInfo *pCls;
+        ULONG offClass;
+        int ctx;
+
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinQueryClassInfo(cbClass=%lu)",
+                             a ? (unsigned long)a->cbClass : 0);
+        offClass = sizeof(ULONG) * 2;
+        if (!a || cbArgs < offClass) {
+            F_DbgCtxExitf(ctx, "FALSE (bad args)");
+            return 0;
+        }
+        if (a->cbClass == 0 || a->cbClass >= sizeof(szClass)) {
+            F_DbgCtxExitf(ctx, "FALSE (bad class name length)");
+            return 0;
+        }
+        if (offClass + a->cbClass > cbArgs) {
+            F_DbgCtxExitf(ctx, "FALSE (truncated payload)");
+            return 0;
+        }
+        memcpy(szClass, pArgs + offClass, a->cbClass);
+        szClass[a->cbClass] = '\0';
+
+        pCls = m_classes.FindByName(szClass);
+        if (!pCls) {
+            F_DbgCtxExitf(ctx, "FALSE (class '%s' not found)", szClass);
+            return 0;
+        }
+
+        /* Pack CLASSINFO into pArgs as reply payload. */
+        struct { ULONG fl; ULONG pfn; ULONG cb; } ci;
+        ci.fl  = pCls->flStyle;
+        ci.pfn = pCls->pfnWndProc;
+        ci.cb  = pCls->cbWindowData;
+        ULONG cbOut = sizeof(ci);
+        if (cbOut > cbArgs) cbOut = cbArgs;
+        memcpy(pArgs, &ci, cbOut);
+        if (pcbPayload) *pcbPayload = cbOut;
+    
+        F_DbgCtxExitf(ctx, "TRUE (class=%s, style=0x%lx)",
+                      szClass, (unsigned long)pCls->flStyle);
+        return 1;
+    }
+
+    case NWinSubclassWindow: {
+        /* PFNWP WinSubclassWindow(HWND, PFNWP).
+         * Replaces the server-side subclass procedure. The client-side
+         * pfnWndProc from WinRegisterClass is stored in Fs_ClassInfo
+         * and is not affected by this call. */
+        PWinSubclassWindow_Args a = (PWinSubclassWindow_Args)pArgs;
+        Fs_Wnd *pWnd;
+        PFNWNDPROC pfnOld;
+        int ctx;
+
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinSubclassWindow(hwnd=%lu, pfn=0x%lx)",
+                             a ? (unsigned long)a->hwnd : 0,
+                             a ? (unsigned long)a->pfnWndProc : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "0 (bad args)");
+            return 0;
+        }
+        pWnd = m_wnds.Find((ULONG)a->hwnd);
+        if (!pWnd) {
+            F_DbgCtxExitf(ctx, "0 (hwnd not found)");
+            return 0;
+        }
+        pfnOld = pWnd->SetWndProc((PFNWNDPROC)a->pfnWndProc);
+        a->pfnOldProc = (ULONG)pfnOld;
+        if (pcbPayload) *pcbPayload = sizeof(*a);
+        F_DbgCtxExitf(ctx, "0x%lx (old=0x%lx)",
+                      (unsigned long)a->pfnWndProc, (unsigned long)pfnOld);
+        return a->pfnWndProc;
+    }
+
+    case NWinDefWindowProc: {
+        /* MRESULT WinDefWindowProc(HWND, ULONG msg, MPARAM, MPARAM).
+         * Routes through the window's base WndProc (DefWindowProc). */
+        PWinDefWindowProc_Args a = (PWinDefWindowProc_Args)pArgs;
+        Fs_Wnd *pWnd;
+        MRESULT mres;
+        int ctx;
+
+        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
+                             "[PMSERVER] NWinDefWindowProc(hwnd=%lu, msg=0x%lx)",
+                         a ? (unsigned long)a->hwnd : 0,
+                             a ? (unsigned long)a->msg : 0);
+        if (!a || cbArgs < sizeof(*a)) {
+            F_DbgCtxExitf(ctx, "0 (bad args)");
+            return 0;
+        }
+        pWnd = m_wnds.Find((ULONG)a->hwnd);
+        if (!pWnd) {
+            F_DbgCtxExitf(ctx, "0 (hwnd not found)");
+            return 0;
+        }
+        mres = pWnd->WndProc(&m_wnds, a->msg, a->mp1, a->mp2);
+        F_DbgCtxExitf(ctx, "0x%lx", (unsigned long)mres);
+        return (ULONG)mres;
     }
 
     default:

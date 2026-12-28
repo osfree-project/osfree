@@ -102,12 +102,6 @@ HWND    APIENTRY Win32WindowFromDC(HDC hdc)
     return (HWND)unimplemented(__FUNCTION__);
 }
 
-HWND    APIENTRY Win32WindowFromID(HWND hwndParent,
-                                 ULONG id)
-{
-    return (HWND)unimplemented(__FUNCTION__);
-}
-
 LONG    APIENTRY Win32QueryWindowTextLength(HWND hwnd)
 {
     return unimplemented(__FUNCTION__);
@@ -2643,12 +2637,6 @@ APIRET APIENTRY Win32QueryCapture(void)
 }
 
 
-APIRET APIENTRY Win32QueryClassInfo(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
 APIRET APIENTRY Win32QueryClassName(void)
 {
     return unimplemented(__FUNCTION__);
@@ -2908,12 +2896,6 @@ APIRET APIENTRY Win32QueryWindowUShort(void)
 
 
 APIRET APIENTRY Win32RealizePalette(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32RegisterClass(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -3254,12 +3236,6 @@ APIRET APIENTRY Win32StopTimer(void)
 
 
 APIRET APIENTRY Win32StretchPointer(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-
-APIRET APIENTRY Win32SubclassWindow(void)
 {
     return unimplemented(__FUNCTION__);
 }
@@ -4198,11 +4174,6 @@ APIRET APIENTRY Win16DefDlgProc(void)
 
 
 APIRET APIENTRY Win16DefWindowProc(void)
-{
-    return unimplemented(__FUNCTION__);
-}
-
-APIRET APIENTRY Win32DefWindowProc(void)
 {
     return unimplemented(__FUNCTION__);
 }

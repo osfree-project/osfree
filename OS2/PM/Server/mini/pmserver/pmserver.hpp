@@ -15,6 +15,7 @@
 #include "Fs_thread.hpp"
 #include "Fs_process.hpp"
 #include "Fs_wnd.hpp"
+#include "Fs_class.hpp"
 #include "Fs_server.hpp"
 #define GPI_SERVER
 #include "gpi_ps.h"          /* pulls in goca_parser.hpp + F_goca.h */

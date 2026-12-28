@@ -321,5 +321,182 @@ extern "C" HPS     APIENTRY Win32GetPS(HWND hwnd)
    return 0;
 }
 
+BOOL APIENTRY Win32RegisterClass(HAB hab, PCSZ pszClassName, PFNWP pfnWndProc,
+                                  ULONG flStyle, ULONG cbWindowData)
+{
+    BYTE buf[sizeof(WinRegisterClass_Args) + 32];
+    WinRegisterClass_Args *a = (WinRegisterClass_Args *)buf;
+    ULONG cbClass, off, cbTotal, rc;
+
+    F_DbgEnterContext("hab=%lu class=%s",
+                      (unsigned long)hab,
+                      pszClassName ? pszClassName : "(null)");
+
+    if (!pszClassName) {
+        F_DbgExitContext("FALSE (null class name)");
+        return FALSE;
+    }
+    cbClass = (ULONG)strlen(pszClassName);
+    if (cbClass == 0 || cbClass > 31) {
+        F_DbgExitContext("FALSE (bad class name length)");
+        return FALSE;
+    }
+
+    a->iHab        = (ULONG)hab;
+    a->cbClass     = cbClass;
+    a->pfnWndProc  = (ULONG)pfnWndProc;
+    a->flStyle     = flStyle;
+    a->cbWindowData = cbWindowData;
+    off = sizeof(*a) - 1;  /* szClass[1] is placeholder */
+    memcpy(buf + off, pszClassName, cbClass);
+    cbTotal = off + cbClass;
+
+    rc = SendWinAsync(NWinRegisterClass, (ULONG)hab, buf, cbTotal);
+    F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
+    return (rc == 1) ? TRUE : FALSE;
+}
+
+/*!
+ * @brief Query information about a registered window class.
+ * @param [in]  hab          Anchor block handle.
+ * @param [in]  pszClassName Class name (NUL-terminated).
+ * @param [out] pClassInfo   Receives class style, window procedure,
+ *                           and extra data size.
+ * @return TRUE on success, FALSE if class not found or transport error.
+ */
+BOOL APIENTRY Win32QueryClassInfo(HAB hab, PCSZ pszClassName,
+                                   PCLASSINFO pClassInfo)
+{
+    BYTE  buf[sizeof(WinQueryClassInfo_Args) + 32 + sizeof(ULONG) * 3];
+    WinQueryClassInfo_Args *a = (WinQueryClassInfo_Args *)buf;
+    ULONG cbClass, off, cbTotal, rc;
+
+    F_DbgEnterContext("hab=%lu class=%s",
+                      (unsigned long)hab,
+                      pszClassName ? pszClassName : "(null)");
+
+    if (!pszClassName || !pClassInfo) {
+        F_DbgExitContext("FALSE (bad args)");
+        return FALSE;
+    }
+    cbClass = (ULONG)strlen(pszClassName);
+    if (cbClass == 0 || cbClass > 31) {
+        F_DbgExitContext("FALSE (bad class name length)");
+        return FALSE;
+    }
+
+    a->iHab    = (ULONG)hab;
+    a->cbClass = cbClass;
+    off = sizeof(ULONG) * 2;
+    memcpy(buf + off, pszClassName, cbClass);
+    cbTotal = off + cbClass;
+
+    rc = SendWinAsyncData(NWinQueryClassInfo, (ULONG)hab, buf, cbTotal);
+    if (rc != 1) {
+        F_DbgExitContext("FALSE (class not found)");
+        return FALSE;
+    }
+
+    /* Unpack CLASSINFO from reply payload (written in-place by server). */
+    struct { ULONG fl; ULONG pfn; ULONG cb; } ci;
+    memcpy(&ci, buf, sizeof(ci));
+    pClassInfo->flClassStyle  = ci.fl;
+    pClassInfo->pfnWindowProc = (PFNWP)ci.pfn;
+    pClassInfo->cbWindowData  = ci.cb;
+
+    F_DbgExitContext("TRUE (style=0x%lx, pfn=0x%lx, cb=%lu)",
+                     (unsigned long)ci.fl,
+                     (unsigned long)ci.pfn,
+                     (unsigned long)ci.cb);
+    return TRUE;
+}
+
+/*!
+ * @brief Replace the window procedure for a specific window instance.
+ *
+ * The server stores the new procedure as the window's subclass proc.
+ * The previous subclass procedure is returned. The client-side
+ * pfnWndProc registered via WinRegisterClass is stored separately
+ * in the class registry and is not affected by this call.
+ *
+ * @param [in] hwnd       Target window.
+ * @param [in] pfnWndProc New window procedure.
+ * @return Previous window procedure, or NULL if none was set.
+ */
+PFNWP APIENTRY Win32SubclassWindow(HWND hwnd, PFNWP pfnWndProc)
+{
+    WinSubclassWindow_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hwnd=%lu pfn=0x%lx",
+                      (unsigned long)hwnd,
+                      (unsigned long)pfnWndProc);
+
+    a.hwnd       = hwnd;
+    a.pfnWndProc = (ULONG)pfnWndProc;
+    a.pfnOldProc = 0;
+
+    rc = SendWinAsyncData(NWinSubclassWindow, (ULONG)hwnd, &a, sizeof(a));
+    if (rc == 0) {
+        F_DbgExitContext("NULL (hwnd not found or bad args)");
+        return NULL;
+    }
+
+    F_DbgExitContext("old=0x%lx (new=0x%lx)",
+                     (unsigned long)a.pfnOldProc,
+                     (unsigned long)pfnWndProc);
+    return (PFNWP)a.pfnOldProc;
+}
+
+/*!
+ * @brief Call the default window procedure for a window.
+ *
+ * Routes the message through the window's base WndProc on the server
+ * (Fs_Wnd::WndProc, which handles WM_PAINT, WM_CLOSE, WM_HITTEST, etc.).
+ *
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT from the default window procedure.
+ */
+MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
+                                     MPARAM mp1, MPARAM mp2)
+{
+    WinDefWindowProc_Args a;
+    ULONG rc;
+
+    F_DbgEnterContext("hwnd=%lu msg=0x%lx",
+                      (unsigned long)hwnd, (unsigned long)msg);
+
+    a.hwnd = hwnd;
+    a.msg  = msg;
+    a.mp1  = mp1;
+    a.mp2  = mp2;
+
+    rc = SendWinAsync(NWinDefWindowProc, (ULONG)hwnd, &a, sizeof(a));
+    F_DbgExitContext("0x%lx", (unsigned long)rc);
+    return (MRESULT)rc;
+}
+
+/*!
+ * @brief Find a child window by its parent and ID.
+ * @param [in] hwndParent  Parent window handle.
+ * @param [in] id          Child window ID.
+ * @return Child window handle, or NULLHANDLE if not found.
+ */
+HWND APIENTRY Win32WindowFromID(HWND hwndParent, ULONG id)
+{
+    WinWindowFromID_Args a;
+    ULONG rc;
+    F_DbgEnterContext("parent=%lu id=0x%lx",
+                      (unsigned long)hwndParent, (unsigned long)id);
+    a.hwndParent = hwndParent;
+    a.id         = id;
+    rc = SendWinAsync(NWinWindowFromID, (ULONG)hwndParent, &a, sizeof(a));
+    F_DbgExitContext("hwnd=%lu", (unsigned long)rc);
+    return (HWND)rc;
+}
+
 }
 

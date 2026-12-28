@@ -148,6 +148,15 @@ Fs_Server::Fs_Server()
                        "[SERVER] ERROR: failed to allocate desktop window slot");
         }
     }
+
+    /* Register built-in classes so WinQueryClassInfo finds them.
+     * pfnWndProc = 0: server-side WndProc, no client callback. */
+    m_classes.Register("WC_FRAME",       0, 0, CS_SIZEREDRAW | CS_SAVEBITS, 0);
+    m_classes.Register("WC_TITLEBAR",    0, 0, CS_SIZEREDRAW, 0);
+    m_classes.Register("WC_BUTTON",      0, 0, CS_SIZEREDRAW, 0);
+    m_classes.Register("WC_STATIC",      0, 0, CS_SIZEREDRAW, 0);
+    m_classes.Register("WC_ENTRYFIELD",  0, 0, CS_SIZEREDRAW, 0);
+    m_classes.Register("WC_MENU",        0, 0, CS_SIZEREDRAW, 0);
 }
 
 /*!
@@ -800,7 +809,8 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
         else if (rawFn >= 0x0010 && rawFn <= 0x002B)
             ulResult = DispatchWinMq (pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
-        else if (rawFn >= 0x01C0 && rawFn <= 0x01FF)
+        else if ((rawFn >= 0x0080 && rawFn <= 0x009F) ||
+                 (rawFn >= 0x01C0 && rawFn <= 0x01FF))
             ulResult = DispatchWinWnd(pRecvobj, fnCode, data,
                                        NULL, 0, &cbPayload);
         else if (rawFn >= 0x0060 && rawFn <= 0x007F)
@@ -839,12 +849,11 @@ void Fs_Server::HandleWinCall(Fs_Thread *pThread,
         ulResult = DispatchWinHab  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x0010 && fnCode <= 0x002B)
         ulResult = DispatchWinMq   (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x01C0 && fnCode <= 0x01FF)
-        ulResult = DispatchWinWnd  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
+    else if ((fnCode >= 0x0080 && fnCode <= 0x009F) ||
+             (fnCode >= 0x01C0 && fnCode <= 0x01FF))
+        ulResult = DispatchWinWnd(pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x0060 && fnCode <= 0x007F)
         ulResult = DispatchWinPs   (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
-    else if (fnCode >= 0x0080 && fnCode <= 0x009F)
-        ulResult = DispatchWinCls  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x00A0 && fnCode <= 0x00BF)
         ulResult = DispatchWinDlg  (pRecvobj, fnCode, data, pArgs, cbArgs, &cbPayload);
     else if (fnCode >= 0x00C0 && fnCode <= 0x00DF)

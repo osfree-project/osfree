@@ -81,13 +81,16 @@ public:
      */
     void FreeBlockedSend(int idx);
 
-/*!
-@brief Find the first blocked send matching the criteria.
-@param [in] hmqSender    Sender queue (0 = any).
-@param [in] hmqReceiver  Receiver queue (0 = any).
-@return Slot index, or -1 if not found.
-*/
-int FindBlockedSend(ULONG hmqSender, ULONG hmqReceiver);
+    /*!
+     * @brief Find the first blocked send matching the criteria.
+     *
+     * @param [in] hmqSender    Sender queue (0 = any).
+     * @param [in] hmqReceiver  Receiver queue (0 = any).
+     * @return Slot index, or -1 if not found.
+     */
+    int FindBlockedSend(ULONG hmqSender, ULONG hmqReceiver);
+
+    Fs_ClassList *GetClasses() { return &m_classes; }
 
 private:
     /* ---- Client lifecycle ---- */
@@ -122,8 +125,6 @@ private:
     ULONG DispatchWinWnd  (void *pRecvobj, ULONG fnCode, ULONG data,
                            PBYTE pArgs, ULONG cbArgs, PULONG pcbPayload);
     ULONG DispatchWinPs   (void *pRecvobj, ULONG fnCode, ULONG data,
-                           PBYTE pArgs, ULONG cbArgs, PULONG pcbPayload);
-    ULONG DispatchWinCls  (void *pRecvobj, ULONG fnCode, ULONG data,
                            PBYTE pArgs, ULONG cbArgs, PULONG pcbPayload);
     ULONG DispatchWinDlg  (void *pRecvobj, ULONG fnCode, ULONG data,
                            PBYTE pArgs, ULONG cbArgs, PULONG pcbPayload);
@@ -173,6 +174,7 @@ private:
     Fs_ConnectionList m_conns;
     Fs_HabList        m_habs;
     Fs_WndList        m_wnds;
+    Fs_ClassList      m_classes;        /*!< Window class registry. */
     ULONG             m_iHwndDesktop;   /*!< Monotonic HWND of the desktop; 0 on failure. */
     HMTX              m_hmtxHmq;        /*!< Serializes HMQ allocation. */
     ULONG             m_ulNextHmq;      /*!< Monotonic HMQ counter; 0 reserved. */

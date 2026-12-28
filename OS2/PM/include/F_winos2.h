@@ -18,6 +18,7 @@
 #define INCL_WINFRAMECTLS
 #define INCL_WINSTATICS
 #define INCL_WINMESSAGEMGR
+#define INCL_WINWINDOWMGR
 #define INCL_WINFRAMEMGR
 #define INCL_WINTRACKRECT
 #define INCL_WINTYPES
@@ -2303,6 +2304,17 @@ __declspec(dllimport) BOOL   __stdcall ResetEvent(HANDLE hEvent);
   #define HWND_BOTTOM      ((HWND)4)
 
 
+#define CS_MOVENOTIFY      0x00000001
+#define CS_SIZEREDRAW      0x00000004
+#define CS_HITTEST         0x00000008
+#define CS_PUBLIC          0x00000010
+#define CS_FRAME           0x00000020
+#define CS_SYNCPAINT       0x02000000
+#define CS_SAVEBITS        0x04000000
+#define CS_PARENTCLIP      0x08000000
+#define CS_CLIPSIBLINGS    0x10000000
+#define CS_CLIPCHILDREN    0x20000000
+
 
   #define GPIA_ASSOC       0x4000L
 
@@ -3579,6 +3591,15 @@ HATOMTBL APIENTRY WinQuerySystemAtomTable(VOID);
 
 #endif
 
+#ifdef INCL_WINWINDOWMGR
+
+typedef struct _CLASSINFO {
+    ULONG     flClassStyle;
+    PFNWP     pfnWindowProc;
+    ULONG     cbWindowData;
+} CLASSINFO, *PCLASSINFO;
+
+#endif
 
 #ifdef __cplusplus
   }
