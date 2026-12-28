@@ -637,7 +637,6 @@ typedef struct _WinSetWindowDC_Args { HWND hwnd; HDC hdc; } WinSetWindowDC_Args,
 /* ========================================================================== */
 
 #define NWinRegisterClass             0x0080L
-#define NWinSubclassWindow            0x0081L
 #define NWinSetClassThunkProc         0x0082L
 #define NWinQueryClassThunkProc       0x0083L
 #define NWinSetWindowThunkProc        0x0084L
@@ -649,8 +648,6 @@ typedef struct _WinRegisterClass_Args {
     ULONG iHab; ULONG cbClass; char szClass[1];
     ULONG pfnWndProc; ULONG flStyle; ULONG cbWindowData;
 } WinRegisterClass_Args, *PWinRegisterClass_Args;
-/* PFNWP WinSubclassWindow(HWND, PFNWP) */
-typedef struct _WinSubclassWindow_Args { HWND hwnd; ULONG pfnWndProc; /* out */ ULONG pfnOldProc; } WinSubclassWindow_Args, *PWinSubclassWindow_Args;
 /* BOOL WinSetClassThunkProc(PCSZ, PVOID) */
 typedef struct _WinSetClassThunkProc_Args { ULONG cbClass; char szClass[1]; ULONG pfnThunkProc; } WinSetClassThunkProc_Args, *PWinSetClassThunkProc_Args;
 /* PVOID WinQueryClassThunkProc(PCSZ) */

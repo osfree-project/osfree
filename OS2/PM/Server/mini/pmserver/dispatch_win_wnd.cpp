@@ -709,37 +709,6 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         return 1;
     }
 
-    case NWinSubclassWindow: {
-        /* PFNWP WinSubclassWindow(HWND, PFNWP).
-         * Replaces the server-side subclass procedure. The client-side
-         * pfnWndProc from WinRegisterClass is stored in Fs_ClassInfo
-         * and is not affected by this call. */
-        PWinSubclassWindow_Args a = (PWinSubclassWindow_Args)pArgs;
-        Fs_Wnd *pWnd;
-        PFNWNDPROC pfnOld;
-        int ctx;
-
-        ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
-                             "[PMSERVER] NWinSubclassWindow(hwnd=%lu, pfn=0x%lx)",
-                             a ? (unsigned long)a->hwnd : 0,
-                             a ? (unsigned long)a->pfnWndProc : 0);
-        if (!a || cbArgs < sizeof(*a)) {
-            F_DbgCtxExitf(ctx, "0 (bad args)");
-            return 0;
-        }
-        pWnd = m_wnds.Find((ULONG)a->hwnd);
-        if (!pWnd) {
-            F_DbgCtxExitf(ctx, "0 (hwnd not found)");
-            return 0;
-        }
-        pfnOld = pWnd->SetWndProc((PFNWNDPROC)a->pfnWndProc);
-        a->pfnOldProc = (ULONG)pfnOld;
-        if (pcbPayload) *pcbPayload = sizeof(*a);
-        F_DbgCtxExitf(ctx, "0x%lx (old=0x%lx)",
-                      (unsigned long)a->pfnWndProc, (unsigned long)pfnOld);
-        return a->pfnWndProc;
-    }
-
     case NWinDefWindowProc: {
         /* MRESULT WinDefWindowProc(HWND, ULONG msg, MPARAM, MPARAM).
          * Routes through the window's base WndProc (DefWindowProc). */

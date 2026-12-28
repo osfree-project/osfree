@@ -60,6 +60,234 @@ static const char *Fc_PackClassName(PCSZ pszClass, char szBuf[16], ULONG *pcbOut
     return (const char *)pszClass;
 }
 
+/* ======================================================================== */
+/*  Client-side class registry and hwnd->procedure table                    */
+/* ======================================================================== */
+
+/*! @brief Maximum classes tracked on the client. */
+#define FC_MAX_CLASSES    64
+/*! @brief Maximum window procedure slots. */
+#define FC_MAX_WNDPROCS   256
+
+/*!
+@brief One registered class on the client.
+Key is the canonical wire bytes produced by Fc_PackClassName.
+*/
+typedef struct _FC_CLASS_ENTRY {
+    BOOL   bUsed;          /*!< TRUE if slot occupied. */
+    char   szKey[32];      /*!< Canonical class key bytes. */
+    ULONG  cbKey;          /*!< Key length. */
+    PFNWP  pfnWndProc;     /*!< Application window procedure. */
+    ULONG  flStyle;        /*!< Class style flags. */
+    ULONG  cbWindowData;   /*!< Extra window data bytes. */
+} FC_CLASS_ENTRY;
+
+/*!
+@brief One window procedure slot, keyed by HWND.
+*/
+typedef struct _FC_WNDPROC_SLOT {
+    BOOL  bUsed;           /*!< TRUE if slot occupied. */
+    HWND  hwnd;            /*!< Window handle. */
+    PFNWP pfnEffective;    /*!< Current effective procedure. */
+} FC_WNDPROC_SLOT;
+
+/*! @brief Client class registry. */
+static FC_CLASS_ENTRY  Fc_aClasses[FC_MAX_CLASSES];
+/*! @brief Client window procedure table. */
+static FC_WNDPROC_SLOT Fc_aWndProcs[FC_MAX_WNDPROCS];
+
+/*! @brief Acquire the client registry lock. */
+static void Fc_Lock(void)   { DosEnterCritSec(); }
+/*! @brief Release the client registry lock. */
+static void Fc_Unlock(void) { DosExitCritSec();  }
+
+/*!
+@brief Find a class entry by canonical key (caller holds lock).
+@param [in] pszKey  Key bytes.
+@param [in] cbKey   Key length.
+@return Entry pointer or NULL if not found.
+@retval NULL  Empty key or no match.
+*/
+static FC_CLASS_ENTRY *Fc_ClassFind(const char *pszKey, ULONG cbKey)
+{
+    int i;
+    if (!pszKey || cbKey == 0) return NULL;
+    for (i = 0; i < FC_MAX_CLASSES; i++) {
+        if (Fc_aClasses[i].bUsed &&
+            Fc_aClasses[i].cbKey == cbKey &&
+            memcmp(Fc_aClasses[i].szKey, pszKey, cbKey) == 0)
+            return &Fc_aClasses[i];
+    }
+    return NULL;
+}
+
+/*!
+@brief Register or update a class in the client registry.
+@param [in] pszKey       Canonical key bytes.
+@param [in] cbKey        Key length.
+@param [in] pfnWndProc   Application window procedure.
+@param [in] flStyle      Class style.
+@param [in] cbWindowData Extra data size.
+@return TRUE on success, FALSE if key invalid or table full.
+*/
+static BOOL Fc_ClassRegister(const char *pszKey, ULONG cbKey,
+                             PFNWP pfnWndProc, ULONG flStyle, ULONG cbWindowData)
+{
+    FC_CLASS_ENTRY *pEntry;
+    int i, iFree = -1;
+
+    if (!pszKey || cbKey == 0 || cbKey >= sizeof(Fc_aClasses[0].szKey))
+        return FALSE;
+
+    Fc_Lock();
+    pEntry = Fc_ClassFind(pszKey, cbKey);
+    if (pEntry) {
+        pEntry->pfnWndProc   = pfnWndProc;
+        pEntry->flStyle      = flStyle;
+        pEntry->cbWindowData = cbWindowData;
+        Fc_Unlock();
+        return TRUE;
+    }
+    for (i = 0; i < FC_MAX_CLASSES; i++) {
+        if (!Fc_aClasses[i].bUsed) { iFree = i; break; }
+    }
+    if (iFree < 0) {
+        Fc_Unlock();
+        return FALSE;
+    }
+    Fc_aClasses[iFree].bUsed        = TRUE;
+    Fc_aClasses[iFree].cbKey        = cbKey;
+    memcpy(Fc_aClasses[iFree].szKey, pszKey, cbKey);
+    Fc_aClasses[iFree].pfnWndProc   = pfnWndProc;
+    Fc_aClasses[iFree].flStyle      = flStyle;
+    Fc_aClasses[iFree].cbWindowData = cbWindowData;
+    Fc_Unlock();
+    return TRUE;
+}
+
+/*!
+@brief Resolve the effective client-side procedure for a class key.
+Built-in integer-atom classes resolve to their Fc_QueryClassProxy
+proxy; user classes resolve from the local registry.
+@param [in] pszKey  Canonical key bytes.
+@param [in] cbKey   Key length.
+@return Callable PFNWP or NULL if the class has no local procedure.
+*/
+static PFNWP Fc_ClassResolveProc(const char *pszKey, ULONG cbKey)
+{
+    ATOM atom = 0;
+    PFNWP pfnProxy;
+    FC_CLASS_ENTRY *pEntry;
+
+    if (!pszKey || cbKey == 0) return NULL;
+
+    if (pszKey[0] == '#') {
+        atom = F_AtomFromHashString(pszKey);
+        pfnProxy = Fc_QueryClassProxy(atom);
+        if (pfnProxy) return pfnProxy;
+    } else if (pszKey[0] == '!' && cbKey == 3) {
+        atom = (ATOM)(((UCHAR)pszKey[1]) | ((UCHAR)pszKey[2] << 8));
+        pfnProxy = Fc_QueryClassProxy(atom);
+        if (pfnProxy) return pfnProxy;
+    }
+
+    Fc_Lock();
+    pEntry = Fc_ClassFind(pszKey, cbKey);
+    Fc_Unlock();
+    return pEntry ? pEntry->pfnWndProc : NULL;
+}
+
+/*!
+@brief Record a window's effective procedure.
+@param [in] hwnd  Window handle.
+@param [in] pfn   Effective procedure (must be non-NULL).
+*/
+static void Fc_WndRecord(HWND hwnd, PFNWP pfn)
+{
+    int i, iFree = -1;
+    if (!hwnd || !pfn) return;
+    Fc_Lock();
+    for (i = 0; i < FC_MAX_WNDPROCS; i++) {
+        if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwnd == hwnd) {
+            Fc_aWndProcs[i].pfnEffective = pfn;
+            Fc_Unlock();
+            return;
+        }
+        if (!Fc_aWndProcs[i].bUsed && iFree < 0) iFree = i;
+    }
+    if (iFree >= 0) {
+        Fc_aWndProcs[iFree].bUsed        = TRUE;
+        Fc_aWndProcs[iFree].hwnd         = hwnd;
+        Fc_aWndProcs[iFree].pfnEffective = pfn;
+    }
+    Fc_Unlock();
+}
+
+/*!
+@brief Remove a window from the client table.
+@param [in] hwnd  Window handle.
+*/
+static void Fc_WndRemove(HWND hwnd)
+{
+    int i;
+    if (!hwnd) return;
+    Fc_Lock();
+    for (i = 0; i < FC_MAX_WNDPROCS; i++) {
+        if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwnd == hwnd) {
+            Fc_aWndProcs[i].bUsed        = FALSE;
+            Fc_aWndProcs[i].hwnd         = NULLHANDLE;
+            Fc_aWndProcs[i].pfnEffective = NULL;
+            break;
+        }
+    }
+    Fc_Unlock();
+}
+
+/*!
+@brief Query the effective procedure for a window.
+Used by the local dispatch path in the message-queue domain.
+@param [in] hwnd  Window handle.
+@return Effective procedure or NULL if the window is not local.
+*/
+PFNWP Fc_WndQueryProc(HWND hwnd)
+{
+    int i;
+    PFNWP pfn = NULL;
+    if (!hwnd) return NULL;
+    Fc_Lock();
+    for (i = 0; i < FC_MAX_WNDPROCS; i++) {
+        if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwnd == hwnd) {
+            pfn = Fc_aWndProcs[i].pfnEffective;
+            break;
+        }
+    }
+    Fc_Unlock();
+    return pfn;
+}
+
+/*!
+@brief Replace a window's effective procedure (client-side subclass).
+@param [in] hwnd     Window handle.
+@param [in] pfnNew   New procedure.
+@return Previous effective procedure, or NULL if hwnd is not local.
+*/
+static PFNWP Fc_WndSetProc(HWND hwnd, PFNWP pfnNew)
+{
+    int i;
+    PFNWP pfnOld = NULL;
+    if (!hwnd) return NULL;
+    Fc_Lock();
+    for (i = 0; i < FC_MAX_WNDPROCS; i++) {
+        if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwnd == hwnd) {
+            pfnOld = Fc_aWndProcs[i].pfnEffective;
+            Fc_aWndProcs[i].pfnEffective = pfnNew;
+            break;
+        }
+    }
+    Fc_Unlock();
+    return pfnOld;
+}
+
 /*!
  * @brief Open a device context for a window.
  * @param [in] hwnd  Window handle.
@@ -97,6 +325,7 @@ HWND APIENTRY Win32CreateWindow(HWND hwndParent, PCSZ pszClass, PCSZ pszName,
     BYTE   flPresent    = 0;
     HWND   hwnd;
     char szClsBuf[16];
+    PFNWP pfnClass;
     const char *pClsWire = Fc_PackClassName(pszClass, szClsBuf, &cbClass);
 
     F_DbgEnterContext("class=%p title=%s style=0x%lx",
@@ -153,7 +382,10 @@ HWND APIENTRY Win32CreateWindow(HWND hwndParent, PCSZ pszClass, PCSZ pszName,
     }
 
     hwnd = (HWND)SendWinAsync(NWinCreateWindow, (ULONG)hwndParent, buf, off);
-
+    if (hwnd != NULLHANDLE && pClsWire != NULL) {
+        pfnClass = Fc_ClassResolveProc(pClsWire, cbClass);
+        if (pfnClass) Fc_WndRecord(hwnd, pfnClass);
+    }
     F_DbgExitContext("hwnd=%lu", (unsigned long)hwnd);
     return hwnd;
 }
@@ -193,12 +425,13 @@ BOOL APIENTRY Win32DestroyWindow(HWND hwnd)
 {
     ULONG rc;
 
-    F_DbgEnterContext("hwnd=%lu", (unsigned long)hwnd);
+    F_DbgEnterContext("hwnd=%lu", hwnd);
+
     rc = Fc_SesSendCommand(F_CMD_WIN(NWinDestroyWindow), (ULONG)hwnd);
+    if (rc == 1) Fc_WndRemove(hwnd);
     F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
     return (rc == 1) ? TRUE : FALSE;
 }
-
 
 
 
@@ -307,6 +540,7 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
     ULONG  off, cbClass, cbTitle;
     ULONG  rc;
     char   szClsBuf[16];
+    PFNWP pfnClient;
     const char *pClsWire = Fc_PackClassName(pszClientClass, szClsBuf, &cbClass);
 
     F_DbgEnterContext("parent=%lu style=0x%lx flags=0x%lx class=%p",
@@ -345,10 +579,14 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
         F_DbgExitContext("NULLHANDLE (rc=0)");
         return NULLHANDLE;
     }
-
     if (pflCreateFlags) *pflCreateFlags = a->flCreateFlags;
     if (phwndClient)    *phwndClient    = a->hwndClient;
-
+    Fc_WndRecord((HWND)rc,
+                 Fc_QueryClassProxy((ATOM)LOUSHORT((ULONG)(const void *)WC_FRAME)));
+    if (a->hwndClient != NULLHANDLE && pClsWire != NULL) {
+        pfnClient = Fc_ClassResolveProc(pClsWire, cbClass);
+        if (pfnClient) Fc_WndRecord(a->hwndClient, pfnClient);
+    }
     F_DbgExitContext("hwndFrame=%lu, hwndClient=%lu",
                      (unsigned long)rc,
                      (unsigned long)a->hwndClient);
@@ -392,6 +630,8 @@ BOOL APIENTRY Win32RegisterClass(HAB hab, PCSZ pszClassName, PFNWP pfnWndProc,
     cbTotal = off + cbClass;
 
     rc = SendWinAsync(NWinRegisterClass, (ULONG)hab, buf, cbTotal);
+    if (rc == 1)
+        Fc_ClassRegister(pClsWire, cbClass, pfnWndProc, flStyle, cbWindowData);
     F_DbgExitContext("%s", rc == 1 ? "TRUE" : "FALSE");
     return (rc == 1) ? TRUE : FALSE;
 }
@@ -441,6 +681,17 @@ BOOL APIENTRY Win32QueryClassInfo(HAB hab, PCSZ pszClassName,
     /* Unpack CLASSINFO from reply payload (written in-place by server). */
     struct { ULONG fl; ULONG pfn; ULONG cb; } ci;
     memcpy(&ci, buf, sizeof(ci));
+    /* Built-in classes carry no client procedure on the server;
+     * substitute the local proxy so the returned pointer is callable. */
+    if (ci.pfn == 0) {
+        ATOM atomSub = 0;
+        if (pClsWire[0] == '#') {
+            atomSub = F_AtomFromHashString(pClsWire);
+        } else if (cbClass == 3 && pClsWire[0] == '!') {
+            atomSub = (ATOM)(((UCHAR)pClsWire[1]) | ((UCHAR)pClsWire[2] << 8));
+        }
+        if (atomSub != 0) ci.pfn = (ULONG)Fc_QueryClassProxy(atomSub);
+    }
     pClassInfo->flClassStyle  = ci.fl;
     pClassInfo->pfnWindowProc = (PFNWP)ci.pfn;
     pClassInfo->cbWindowData  = ci.cb;
@@ -453,40 +704,32 @@ BOOL APIENTRY Win32QueryClassInfo(HAB hab, PCSZ pszClassName,
 }
 
 /*!
- * @brief Replace the window procedure for a specific window instance.
- *
- * The server stores the new procedure as the window's subclass proc.
- * The previous subclass procedure is returned. The client-side
- * pfnWndProc registered via WinRegisterClass is stored separately
- * in the class registry and is not affected by this call.
- *
- * @param [in] hwnd       Target window.
- * @param [in] pfnWndProc New window procedure.
- * @return Previous window procedure, or NULL if none was set.
- */
+@brief Replace the window procedure for a specific window instance.
+Performed entirely on the client: the effective procedure is stored
+in the local hwnd table, so local dispatch picks up the new head of
+the subclass chain. The previous procedure is returned and remains
+callable for chaining.
+@param [in] hwnd       Target window.
+@param [in] pfnWndProc New window procedure.
+@return Previous window procedure, or NULL if hwnd is not a locally
+        created window.
+@retval NULL  hwnd not found in the local table.
+*/
 PFNWP APIENTRY Win32SubclassWindow(HWND hwnd, PFNWP pfnWndProc)
 {
-    WinSubclassWindow_Args a;
-    ULONG rc;
-
+    PFNWP pfnOld;
     F_DbgEnterContext("hwnd=%lu pfn=0x%lx",
                       (unsigned long)hwnd,
                       (unsigned long)pfnWndProc);
-
-    a.hwnd       = hwnd;
-    a.pfnWndProc = (ULONG)pfnWndProc;
-    a.pfnOldProc = 0;
-
-    rc = SendWinAsyncData(NWinSubclassWindow, (ULONG)hwnd, &a, sizeof(a));
-    if (rc == 0) {
-        F_DbgExitContext("NULL (hwnd not found or bad args)");
+    pfnOld = Fc_WndSetProc(hwnd, pfnWndProc);
+    if (pfnOld == NULL) {
+        F_DbgExitContext("NULL (hwnd not local)");
         return NULL;
     }
-
     F_DbgExitContext("old=0x%lx (new=0x%lx)",
-                     (unsigned long)a.pfnOldProc,
+                     (unsigned long)pfnOld,
                      (unsigned long)pfnWndProc);
-    return (PFNWP)a.pfnOldProc;
+    return pfnOld;
 }
 
 /*!
@@ -537,6 +780,51 @@ HWND APIENTRY Win32WindowFromID(HWND hwndParent, ULONG id)
     rc = SendWinAsync(NWinWindowFromID, (ULONG)hwndParent, &a, sizeof(a));
     F_DbgExitContext("hwnd=%lu", (unsigned long)rc);
     return (HWND)rc;
+}
+
+HAB APIENTRY Win32Initialize(ULONG flOptions)
+{
+    PTIB ptib;
+    PPIB ppib;
+    ULONG iHab;
+
+    F_DbgEnterContext("flOptions=%lu)", flOptions);
+
+    if (Fc_SesConnect(NULL) != 0) {
+        F_DbgExitContext("NULLHANDLE (Fc_SesConnect failed)");
+        return NULLHANDLE;
+    }
+
+    DosGetInfoBlocks(&ptib, &ppib);
+    if (ptib->tib_ptib2->tib2_ultid == 0) {
+        Fc_SesDisconnect();
+        F_DbgExitContext("NULLHANDLE (tid=0)");
+        return NULLHANDLE;
+    }
+
+    iHab = Fc_SesSendCommand(F_CMD_WIN(NWinInitialize), ptib->tib_ptib2->tib2_ultid);
+    if (iHab == 0 || iHab == (ULONG)-1) {
+        Fc_SesDisconnect();
+        F_DbgExitContext("NULLHANDLE (NWinInitialize, tid=%lu, rc=0x%lx)",
+                      ptib->tib_ptib2->tib2_ultid, (unsigned long)iHab);
+        return NULLHANDLE;
+    }
+
+    F_DbgExitContext("HAB=%lu (tid=%lu)", (unsigned long)iHab, ptib->tib_ptib2->tib2_ultid);
+    return (HAB)iHab;
+}
+
+BOOL APIENTRY Win32Terminate(HAB hab)
+{
+    ULONG rc;
+
+    F_DbgEnterContext("hab=%lu", (unsigned long)hab);
+
+    rc = Fc_SesSendCommand(F_CMD_WIN(NWinTerminate), (ULONG)hab);
+    Fc_SesDisconnect();
+
+    F_DbgExitContext("%s (rc=0x%lx)", (rc == 1) ? "TRUE" : "FALSE", (unsigned long)rc);
+    return (rc == 1) ? TRUE : FALSE;
 }
 
 /* ========================================================================== */
