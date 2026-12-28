@@ -118,7 +118,7 @@ MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 
     F_DbgEnterContext("hwnd=%d", hwnd);
 
-    if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0) {
+    if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0) {
         if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
             cbBlob1 = F_PmPackParam(pDesc->dt1, (PVOID)mp1,
                                     blob1, sizeof(blob1));
@@ -129,7 +129,7 @@ MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
         }
         wireMp1 = 0;
     }
-    if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0) {
+    if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0) {
         if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
             cbBlob2 = F_PmPackParam(pDesc->dt2, (PVOID)mp2,
                                     blob2, sizeof(blob2));
