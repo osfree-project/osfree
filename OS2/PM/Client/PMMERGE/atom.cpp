@@ -321,7 +321,7 @@ ULONG APIENTRY Win32QueryAtomName(HATOMTBL hatomtbl, ATOM atom,
         pszBuffer[0] = '\0';
         return 0;
     }
-    memmove(pszBuffer, buf + sizeof(WinQueryAtomName_Args) - 1, result);
+    memmove(pszBuffer, buf, result);
     pszBuffer[result] = '\0';
     return result;
 }

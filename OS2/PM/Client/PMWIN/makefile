@@ -4,7 +4,7 @@
 # author, date
 #
 
-DIRS = test_win_stdctl
+DIRS = test_win_stdctl test_win_atom
 
 PROJECT     = pmwin
 DESC     = PM Windowing API

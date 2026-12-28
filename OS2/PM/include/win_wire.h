@@ -80,7 +80,7 @@ typedef struct _WinQueryVersion_Args {
 #define NWinPostMsg                   0x0016L
 #define NWinPostQueueMsg              0x0017L
 #define NWinSendMsg                   0x0018L
-#define NWinSendDlgItemMsg            0x0019L   // Not in this domain! Move to dialogs!!!
+//#define NWinSendDlgItemMsg            0x0019L   // Not in this domain! Move to dialogs!!!
 #define NWinBroadcastMsg              0x001AL
 #define NWinInSendMsg                 0x001BL
 #define NWinQuerySendMsg              0x001CL
@@ -878,6 +878,7 @@ typedef struct _WinSetSysClipbrdViewer_Args { ULONG iHab; HWND hwnd; } WinSetSys
 #define NWinQueryAtomName             0x00F4L
 #define NWinQueryAtomUsage            0x00F5L
 #define NWinQuerySystemAtomTable      0x00F6L
+#define NWin32IncrementAtomUsage      0x00F7L
 #define NWinSetAtomTableOwner         0x00F9L
 
 /* ATOM WinAddAtom(HATOMTBL, PCSZ) — ATOM as ULONG */
@@ -896,6 +897,9 @@ typedef struct _WinQueryAtomUsage_Args { ULONG hatomtbl; ULONG atom; } WinQueryA
 typedef struct _WinQuerySystemAtomTable_Args { ULONG dummy; } WinQuerySystemAtomTable_Args, *PWinQuerySystemAtomTable_Args;
 /* BOOL WinSetAtomTableOwner(HATOMTBL, PID) */
 typedef struct _WinSetAtomTableOwner_Args { ULONG hatomtbl; ULONG pid; } WinSetAtomTableOwner_Args, *PWinSetAtomTableOwner_Args;
+/* ATOM Win32IncrementAtomUsage(HATOMTBL, ATOM, ULONG) */
+typedef struct _Win32IncrementAtomUsage_Args { ULONG hatomtbl; ULONG atom; ULONG inc; } 
+Win32IncrementAtomUsage_Args, *PWin32IncrementAtomUsage_Args;
 
 /* ========================================================================== */
 /*  Strings / Codepages / Accel / Hooks / Resource                            */
@@ -1279,7 +1283,6 @@ typedef struct _WinQueryDaxData_Args { HWND hwnd; ULONG cbKey; char szKey[1]; UL
 #define NWin32AddClipbrdViewer        0x0191L
 #define NWin32RemoveClipbrdViewer     0x0192L
 #define NWin32QueryClipbrdViewerChain 0x0193L
-#define NWin32IncrementAtomUsage      0x0194L
 #define NWin32SetKbdLayout            0x0195L
 #define NWin32GetAFCValue             0x0196L
 #define NWin32SetAFCValue             0x0197L
@@ -1296,8 +1299,6 @@ typedef struct _Win32AddClipbrdViewer_Args { HWND hwnd; } Win32AddClipbrdViewer_
 typedef struct _Win32RemoveClipbrdViewer_Args { HWND hwnd; } Win32RemoveClipbrdViewer_Args, *PWin32RemoveClipbrdViewer_Args;
 /* ULONG Win32QueryClipbrdViewerChain(PHWND, ULONG cMax) */
 typedef struct _Win32QueryClipbrdViewerChain_Args { ULONG cMax; /* out: cMax HWNDs, pcbPayload */ } Win32QueryClipbrdViewerChain_Args, *PWin32QueryClipbrdViewerChain_Args;
-/* ATOM Win32IncrementAtomUsage(HATOMTBL, ATOM, ULONG) */
-typedef struct _Win32IncrementAtomUsage_Args { ULONG hatomtbl; ULONG atom; ULONG inc; } Win32IncrementAtomUsage_Args, *PWin32IncrementAtomUsage_Args;
 /* BOOL Win32SetKbdLayout(HAB, ULONG) */
 typedef struct _Win32SetKbdLayout_Args { ULONG iHab; ULONG layout; } Win32SetKbdLayout_Args, *PWin32SetKbdLayout_Args;
 /* BOOL Win32GetAFCValue(HAB, ULONG) */

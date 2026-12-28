@@ -169,8 +169,7 @@ static inline int F_AtomClassify(PCSZ psz, ATOM *patom)
         return F_ATOM_FMT_HASH;
     }
     if (psz[0] == '!') {
-        if (psz[1] != '\0')
-            *patom = (ATOM)(((UCHAR)psz[1]) | ((UCHAR)psz[2] << 8));
+        *patom = (ATOM)(((UCHAR)psz[1]) | ((UCHAR)psz[2] << 8));
         return F_ATOM_FMT_BANG;
     }
     return F_ATOM_FMT_STR;
