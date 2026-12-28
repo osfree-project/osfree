@@ -62,7 +62,7 @@ void Fs_WndButton::UncheckRadioGroup(Fs_WndList *pOwner)
         Fs_Wnd *pW = pOwner->GetByIndex(i);
         ULONG   btnType;
         if (!pW || pW == this || pW->GetParent() != m_iParent) continue;
-        if (strcmp(pW->GetClass(), "WC_BUTTON") != 0) continue;
+        if (pW->GetClassAtom() != LOUSHORT((ULONG)(const void *)WC_BUTTON)) continue;
 
         btnType = pW->GetStyle() & 0x000FL;
         if (btnType == BS_RADIOBUTTON || btnType == BS_AUTORADIOBUTTON) {
@@ -116,7 +116,7 @@ LONG Fs_WndButton::QueryRadioCheckIndex(Fs_WndList *pOwner) const
         Fs_Wnd *pW = pOwner->GetByIndex(i);
         ULONG   btnType;
         if (!pW || pW->GetParent() != m_iParent) continue;
-        if (strcmp(pW->GetClass(), "WC_BUTTON") != 0) continue;
+        if (pW->GetClassAtom() != LOUSHORT((ULONG)(const void *)WC_BUTTON)) continue;
 
         btnType = pW->GetStyle() & 0x000FL;
         if (btnType == BS_RADIOBUTTON || btnType == BS_AUTORADIOBUTTON) {

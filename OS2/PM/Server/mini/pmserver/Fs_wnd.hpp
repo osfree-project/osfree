@@ -128,7 +128,7 @@ public:
     void SetVisible(BOOL v) { m_bVisible = v; }
     void SetStyle(ULONG s)  { m_flStyle = s; }
     void SetTitle(const char *t);
-    void SetClass(const char *c);
+    void SetClassAtom(ATOM atom) { m_atomClass = atom; }
 
     /*! @brief Return the subclass procedure, or NULL if none is set. */
     PFNWNDPROC GetWndProc() const { return m_pfnwp; }
@@ -145,7 +145,7 @@ public:
     ULONG GetParent() const { return m_iParent; }
     ULONG GetOwner()  const { return m_iOwner;  }
     LONG  GetZOrder() const { return m_lZOrder; }
-    const char *GetClass() const { return m_szClass; }
+    ATOM  GetClassAtom() const { return m_atomClass; }
     ULONG GetId()     const { return m_ulId;   }
 
     void SetParent(ULONG p) { m_iParent = p; }
@@ -195,7 +195,7 @@ protected:
     ULONG m_iParent;
     ULONG m_iOwner;
     LONG  m_lZOrder;
-    char  m_szClass[32];
+    ATOM  m_atomClass;
     ULONG m_ulId;
 
     PBYTE m_pCtlData;    ULONG m_cbCtlData;
@@ -211,17 +211,17 @@ public:
     ~Fs_WndList();
 
     /*!
-     * @brief Allocate a new window instance matching pszClass.
-     * @param [in]  iHab      Owning HAB id.
-     * @param [in]  pszClass  Window class name (NULL creates base Fs_Wnd).
-     * @param [out] pNewHwnd  Receives the freshly assigned HWND.
+     * @brief Allocate a new window instance matching atomClass.
+     * @param [in]  iHab       Owning HAB id.
+     * @param [in]  atomClass  Window class atom (0 creates base Fs_Wnd).
+     * @param [out] pNewHwnd   Receives the freshly assigned HWND.
      * @return Allocated Fs_Wnd* subclass instance, or NULL on failure.
      */
-    Fs_Wnd *Create(ULONG iHab, const char *pszClass, ULONG *pNewHwnd);
+    Fs_Wnd *Create(ULONG iHab, ATOM atomClass, ULONG *pNewHwnd);
 
     /*! @brief Convenience overload creating a base Fs_Wnd (e.g. desktop). */
     Fs_Wnd *Create(ULONG iHab, ULONG *pNewHwnd)
-    { return Create(iHab, NULL, pNewHwnd); }
+    { return Create(iHab, 0, pNewHwnd); }
 
     /*! @brief Find a window by HWND. */
     Fs_Wnd *Find(ULONG iHwnd);

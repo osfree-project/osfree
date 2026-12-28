@@ -113,10 +113,9 @@ static BOOL WndIsDescendant(Fs_WndList *pWnds, Fs_Wnd *pWnd,
  */
 static BOOL WndIsFrame(Fs_Wnd *pWnd)
 {
-    const char *pszClass = pWnd->GetClass();
-
-    if (!pszClass) return FALSE;
-    return (strcmp(pszClass, "WC_FRAME") == 0) ? TRUE : FALSE;
+    if (!pWnd) return FALSE;
+    return (pWnd->GetClassAtom() == LOUSHORT((ULONG)(const void *)WC_FRAME))
+           ? TRUE : FALSE;
 }
 
 /*!

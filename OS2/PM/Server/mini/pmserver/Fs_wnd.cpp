@@ -24,13 +24,12 @@ Fs_Wnd::Fs_Wnd()
     : m_bUsed(FALSE), m_iHwnd(0), m_iHab(0), m_hdc(NULL),
       m_x(0), m_y(0), m_cx(0), m_cy(0),
       m_bVisible(FALSE), m_flStyle(0),
-      m_iParent(0), m_iOwner(0), m_lZOrder(0), m_ulId(0),
+      m_iParent(0), m_iOwner(0), m_lZOrder(0), m_atomClass(0), m_ulId(0),
       m_pCtlData(NULL), m_cbCtlData(0),
       m_pPresParams(NULL), m_cbPresParams(0),
       m_bUpdateSet(FALSE), m_pfnwp(NULL)
 {
     m_szTitle[0] = '\0';
-    m_szClass[0] = '\0';
     m_rclUpdate.xLeft   = 0;
     m_rclUpdate.yBottom = 0;
     m_rclUpdate.xRight  = 0;
@@ -338,16 +337,6 @@ void Fs_Wnd::SetTitle(const char *t)
     m_szTitle[sizeof(m_szTitle) - 1] = '\0';
 }
 
-/*!
- * @brief Store the window class name.
- * @param [in] c  NUL-terminated class name.
- */
-void Fs_Wnd::SetClass(const char *c)
-{
-    if (!c) { m_szClass[0] = '\0'; return; }
-    strncpy(m_szClass, c, sizeof(m_szClass) - 1);
-    m_szClass[sizeof(m_szClass) - 1] = '\0';
-}
 
 /*!
  * @brief Replace this window's procedure (WinSubclassWindow).
@@ -542,33 +531,34 @@ void Fs_WndList::Unlock()
 }
 
 /*!
- * @brief Factory helper: instantiate the C++ class matching pszClass.
- * @param [in] pszClass  Window class name (may be NULL).
+ * @brief Factory helper: instantiate the C++ class matching atomClass.
+ *
+ * @param [in] atomClass  Window class atom (0 for base Fs_Wnd).
  * @return Newly allocated Fs_Wnd subclass instance, or NULL on OOM.
  */
-static Fs_Wnd *CreateWndInstance(const char *pszClass)
+static Fs_Wnd *CreateWndInstance(ATOM atomClass)
 {
-    if (pszClass) {
-        if (strcmp(pszClass, "WC_FRAME") == 0)    return new Fs_WndFrame();
-        if (strcmp(pszClass, "WC_TITLEBAR") == 0) return new Fs_WndTitleBar();
-        if (strcmp(pszClass, "WC_BUTTON") == 0)   return new Fs_WndButton();
-        if (strcmp(pszClass, "WC_STATIC") == 0)   return new Fs_WndStatic();
-        if (strcmp(pszClass, "WC_ENTRYFIELD") == 0) return new Fs_WndEntryField();
-        if (strcmp(pszClass, "WC_MENU") == 0)       return new Fs_WndMenu();
+    switch (atomClass) {
+    case LOUSHORT((ULONG)(const void *)WC_FRAME):      return new Fs_WndFrame();
+    case LOUSHORT((ULONG)(const void *)WC_TITLEBAR):   return new Fs_WndTitleBar();
+    case LOUSHORT((ULONG)(const void *)WC_BUTTON):     return new Fs_WndButton();
+    case LOUSHORT((ULONG)(const void *)WC_STATIC):     return new Fs_WndStatic();
+    case LOUSHORT((ULONG)(const void *)WC_ENTRYFIELD): return new Fs_WndEntryField();
+    case LOUSHORT((ULONG)(const void *)WC_MENU):       return new Fs_WndMenu();
+    default:                                           return new Fs_Wnd();
     }
-    return new Fs_Wnd();
 }
 
 /*!
  * @brief Create a new window in the registry.
  * @param [in] iHab      Owning HAB identifier.
- * @param [in] pszClass  Window class name, or NULL for base class.
+ * @param [in] atomClass Window class atom, or 0 for base class.
  * @param [out] pNewHwnd Receives the new window handle.
  * @return Pointer to the new window, or NULL on failure.
  * @retval !NULL  Window created and registered.
  * @retval NULL   No free slot or registry limit reached.
  */
-Fs_Wnd *Fs_WndList::Create(ULONG iHab, const char *pszClass, ULONG *pNewHwnd)
+Fs_Wnd *Fs_WndList::Create(ULONG iHab, ATOM atomClass, ULONG *pNewHwnd)
 {
     Fs_Wnd *pWnd  = NULL;
     ULONG   iHwnd = 0;
@@ -589,12 +579,12 @@ Fs_Wnd *Fs_WndList::Create(ULONG iHab, const char *pszClass, ULONG *pNewHwnd)
         return NULL;
     }
 
-    pWnd = CreateWndInstance(pszClass);
+    pWnd = CreateWndInstance(atomClass);
     if (!pWnd) {
         Unlock();
         F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_ERROR,
-                   "[WNDLIST] ERROR: out of memory creating %s",
-                   pszClass ? pszClass : "(base)");
+                   "[WNDLIST] ERROR: out of memory creating atom=0x%04X",
+                   (unsigned)atomClass);
         return NULL;
     }
 
@@ -602,15 +592,15 @@ Fs_Wnd *Fs_WndList::Create(ULONG iHab, const char *pszClass, ULONG *pNewHwnd)
     if (iHwnd == 0) iHwnd = m_ulNextHwnd++;
 
     pWnd->Init(iHwnd, iHab);
-    if (pszClass) pWnd->SetClass(pszClass);
+    pWnd->SetClassAtom(atomClass);
 
     m_apWnds[freeSlot] = pWnd;
     if (pNewHwnd) *pNewHwnd = iHwnd;
     Unlock();
 
     F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
-               "[WNDLIST] Create iHab=%lu class=%s -> hwnd=%lu",
-               (unsigned long)iHab, pszClass ? pszClass : "(base)",
+               "[WNDLIST] Create iHab=%lu atom=0x%04X -> hwnd=%lu",
+               (unsigned long)iHab, (unsigned)atomClass,
                (unsigned long)iHwnd);
     return pWnd;
 }
@@ -896,8 +886,8 @@ MRESULT Fs_WndList::DispatchMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
     else
         mres = pWnd->WndProc(this, msg, mp1, mp2);
 
-    F_DbgCtxExitf(ctx, "0x%lx (class=%s)",
-            (unsigned long)mres, pWnd->GetClass());
+    F_DbgCtxExitf(ctx, "0x%lx (atom=0x%04X)",
+            (unsigned long)mres, (unsigned)pWnd->GetClassAtom());
     return mres;
 }
 

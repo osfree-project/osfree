@@ -152,13 +152,19 @@ Fs_Server::Fs_Server()
     }
 
     /* Register built-in classes so WinQueryClassInfo finds them.
-     * pfnWndProc = 0: server-side WndProc, no client callback. */
-    m_classes.Register("WC_FRAME",       0, 0, CS_SIZEREDRAW | CS_SAVEBITS, 0);
-    m_classes.Register("WC_TITLEBAR",    0, 0, CS_SIZEREDRAW, 0);
-    m_classes.Register("WC_BUTTON",      0, 0, CS_SIZEREDRAW, 0);
-    m_classes.Register("WC_STATIC",      0, 0, CS_SIZEREDRAW, 0);
-    m_classes.Register("WC_ENTRYFIELD",  0, 0, CS_SIZEREDRAW, 0);
-    m_classes.Register("WC_MENU",        0, 0, CS_SIZEREDRAW, 0);
+     * Built-in classes are public (idClient = 0, CS_PUBLIC) and identified
+     * by their native integer atoms LOUSHORT(WC_*). 
+     */
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_FRAME),      0, CS_PUBLIC | CS_SIZEREDRAW | CS_SAVEBITS, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_COMBOBOX),   0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_BUTTON),     0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_MENU),       0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_STATIC),     0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_ENTRYFIELD), 0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_LISTBOX),    0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_SCROLLBAR),  0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_TITLEBAR),   0, CS_PUBLIC | CS_SIZEREDRAW, 0);
+    m_classes.Register(0, LOUSHORT((ULONG)(const void *)WC_MLE),        0, CS_PUBLIC | CS_SIZEREDRAW, 0);
 }
 
 /*!
@@ -341,6 +347,7 @@ void Fs_Server::TeardownThread(Fs_Thread *pThread, const char *reason)
         F_DbgPrint(F_DBG_SEC_FS_SERVER, F_DBG_LVL_VERBOSE,
                    "[SERVER] %s: last thread of idClient=%lu gone, "
                    "destroying process", reason, (unsigned long)idClient);
+        m_classes.DestroyByClient(idClient, &m_sysAtoms);
         m_procs.Destroy(idClient);
         m_habs.DestroyAll(idClient);
     }

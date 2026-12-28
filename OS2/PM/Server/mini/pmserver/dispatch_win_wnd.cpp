@@ -29,6 +29,37 @@ static PBYTE CopyBlob(PBYTE p, ULONG cb)
 }
 
 /*!
+ * @brief Resolve a wire class string ("#ddddd", "!"+atom, or plain name)
+ *        to its atom and registered Fs_ClassInfo for idClient.
+ * @param [in]  pClasses   Class registry.
+ * @param [in]  pSysAtoms  System atom table.
+ * @param [in]  idClient   Calling process id.
+ * @param [in]  pszClass   NUL-terminated class string from wire.
+ * @param [out] patom      Receives the resolved atom (0 if not found).
+ * @return Class info pointer, or NULL if class is not registered.
+ * @retval NULL  Invalid class string, atom not found, or class not registered.
+ */
+static Fs_ClassInfo *ResolveServerClass(Fs_ClassList *pClasses,
+                                        F_ATOMTABLE *pSysAtoms,
+                                        ULONG idClient,
+                                        const char *pszClass,
+                                        ATOM *patom)
+{
+    ATOM atom = 0;
+    int  fmt;
+    if (patom) *patom = 0;
+    if (!pszClass || !pszClass[0]) return NULL;
+
+    fmt = F_AtomClassify(pszClass, &atom);
+    if (fmt == F_ATOM_FMT_STR) {
+        atom = F_AtomTableFind(pSysAtoms, pszClass, (ULONG)strlen(pszClass));
+    }
+    if (atom == 0) return NULL;
+    if (patom) *patom = atom;
+    return pClasses->Find(idClient, atom);
+}
+
+/*!
  * @brief Fill the current window rectangle with black.
  *
  * Simulation of the desktop repaint that in real PM redraws the area
@@ -200,25 +231,26 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             }
         }
 
-        pWnd = m_wnds.Create(pThread->GetIHab(), szClass, &hwnd);
-        if (!pWnd) {
-            F_DbgCtxExitf(ctx, "NULLHANDLE (m_wnds.Create failed)");
-            return 0;
-        }
-
-        /* Look up the class in the registry; if found, apply class metadata. */
         {
-            Fs_ClassInfo *pCls = m_classes.FindByName(szClass);
-            if (pCls) {
-                pWnd->SetStyle(pWnd->GetStyle() | pCls->flStyle);
-                /* Client-side pfnWndProc stored in pCls->pfnWndProc is not
-                 * called by the server (it's in the client's address space).
-                 * Client dispatches messages locally for user-registered classes. */
+            ATOM atomClass = 0;
+            Fs_ClassInfo *pCls = ResolveServerClass(&m_classes, GetSystemAtoms(),
+                                                    pProc->GetIdClient(),
+                                                    szClass, &atomClass);
+            if (!pCls) {
+                F_DbgCtxExitf(ctx, "NULLHANDLE (unknown class '%s')", szClass);
+                return 0;
             }
+
+            pWnd = m_wnds.Create(pThread->GetIHab(), atomClass, &hwnd);
+            if (!pWnd) {
+                F_DbgCtxExitf(ctx, "NULLHANDLE (m_wnds.Create failed)");
+                return 0;
+             }
+
+            pWnd->SetRect(a->x, a->y, a->cx, a->cy);
+            pWnd->SetStyle(a->flStyle | (pCls->flStyle & ~CS_PUBLIC));
         }
 
-        pWnd->SetRect(a->x, a->y, a->cx, a->cy);
-        pWnd->SetStyle(a->flStyle);
         pWnd->SetVisible((a->flStyle & WS_VISIBLE) ? TRUE : FALSE);
         pWnd->SetTitle(szTitle);
         pWnd->SetParent(hwndParent);
@@ -313,31 +345,57 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
 
         /* Frame: WC_FRAME. Per PM: without FCF_SHELLPOSITION the frame
          * is created 0x0; the caller sizes it with WinSetWindowPos. */
+        pFrame = m_wnds.Create(pThread->GetIHab(),
+                               LOUSHORT((ULONG)(const void *)WC_FRAME),
+                               &hwndFrame);
+        if (!pFrame) {
+            F_DbgCtxExitf(ctx, "NULLHANDLE (frame create failed)");
+            return 0;
+       }
+        pFrame->SetRect(0, 0, 0, 0);
+        pFrame->SetStyle(a->flStyle);
+        pFrame->SetVisible((a->flStyle & WS_VISIBLE) ? TRUE : FALSE);
+        pFrame->SetTitle(szTitle);
+        pFrame->SetParent(hwndParent);
+        pFrame->SetOwner(0);
+        pFrame->SetId(0);
+        m_wnds.PlaceWindow(hwndFrame, (ULONG)HWND_TOP);
+
         /* Client (only when a client class was supplied). */
         if (cbClass > 0) {
-            pClient = m_wnds.Create(pThread->GetIHab(), szClass, &hwndClient);
+            ATOM atomClient = 0;
+            Fs_ClassInfo *pCls = ResolveServerClass(&m_classes, GetSystemAtoms(),
+                                                    pProc->GetIdClient(),
+                                                    szClass, &atomClient);
+            if (!pCls) {
+                F_DbgCtxExitf(ctx, "NULLHANDLE (unknown client class '%s')", szClass);
+                m_wnds.DestroyTree(hwndFrame);
+                return 0;
+            }
+            pClient = m_wnds.Create(pThread->GetIHab(), atomClient, &hwndClient);
             if (!pClient) {
                 F_DbgCtxExitf(ctx, "NULLHANDLE (client create failed)");
                 m_wnds.DestroyTree(hwndFrame);
                 return 0;
             }
             pClient->SetRect(0, 0, 0, 0);
-            pClient->SetStyle(a->flClientStyle);
+            pClient->SetStyle(a->flClientStyle | (pCls->flStyle & ~CS_PUBLIC));
             pClient->SetVisible(TRUE);
             pClient->SetTitle(szTitle);
             pClient->SetParent(hwndFrame);
             pClient->SetOwner(hwndFrame);
-            pClient->SetClass(szClass);
             pClient->SetId(FID_CLIENT);
             m_wnds.PlaceWindow(hwndClient, (ULONG)HWND_TOP);
         }
 
         /* Title bar (only when FCF_TITLEBAR is requested). */
         if (a->flCreateFlags & FCF_TITLEBAR) {
-            pTitle = m_wnds.Create(pThread->GetIHab(), "WC_TITLEBAR", &hwndTitle);
+            pTitle = m_wnds.Create(pThread->GetIHab(),
+                                   LOUSHORT((ULONG)(const void *)WC_TITLEBAR),
+                                   &hwndTitle);
             if (!pTitle) {
                 F_DbgCtxExitf(ctx, "NULLHANDLE (titlebar create failed)");
-                m_wnds.Destroy(hwndFrame);
+                m_wnds.DestroyTree(hwndFrame);
                 return 0;
             }
             pTitle->SetRect(0, 0, 0, 0);
@@ -345,7 +403,6 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             pTitle->SetVisible(TRUE);
             pTitle->SetTitle(szTitle);
             pTitle->SetParent(hwndFrame);
-            pTitle->SetClass("WC_TITLEBAR");
             pTitle->SetId(FID_TITLEBAR);
             m_wnds.PlaceWindow(hwndTitle, (ULONG)HWND_TOP);
         }
@@ -547,7 +604,9 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         /* Wire: [iHab][cbClass][szClass bytes][pfnWndProc][flStyle][cbWindowData] */
         PWinRegisterClass_Args a = (PWinRegisterClass_Args)pArgs;
         char szClass[32];
-        BOOL bOk;
+        ATOM atom = 0;
+        int  fmt;
+        BOOL bOk = FALSE, bUpdated = FALSE;
         int ctx;
 
         ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
@@ -564,9 +623,34 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         memcpy(szClass, a->szClass, a->cbClass);
         szClass[a->cbClass] = '\0';
 
-        ULONG atom = F_AtomTableAdd(GetSystemAtoms(), szClass, (ULONG)strlen(szClass));
-
-        bOk = m_classes.Register(szClass, atom, (ULONG)a->pfnWndProc, a->flStyle, a->cbWindowData);
+        fmt = F_AtomClassify(szClass, &atom);
+        /* Integer atoms (WC_* / "#ddddd") cannot be registered by applications. */
+        if (fmt == F_ATOM_FMT_HASH || fmt == F_ATOM_FMT_FFFF || F_AtomIsInteger(atom)) {
+            F_DbgCtxExitf(ctx, "FALSE (cannot register integer/system class '%s')", szClass);
+            return 0;
+        }
+        if (fmt == F_ATOM_FMT_BANG) {
+            if (!F_AtomIsString(atom) || F_AtomTableQueryUsage(GetSystemAtoms(), atom) == 0) {
+                F_DbgCtxExitf(ctx, "FALSE (invalid '!' atom)");
+                return 0;
+            }
+            bOk = m_classes.Register(pProc->GetIdClient(), atom,
+                                     (ULONG)a->pfnWndProc, a->flStyle,
+                                     a->cbWindowData, &bUpdated);
+            if (bOk && !bUpdated)
+                F_AtomTableTouchByValue(GetSystemAtoms(), atom, TRUE);
+        } else {
+            atom = F_AtomTableAdd(GetSystemAtoms(), szClass, (ULONG)strlen(szClass));
+            if (atom != 0) {
+                bOk = m_classes.Register(pProc->GetIdClient(), atom,
+                                         (ULONG)a->pfnWndProc, a->flStyle,
+                                         a->cbWindowData, &bUpdated);
+                if (!bOk || bUpdated) {
+                    /* Undo extra usage increment on failure or in-place update. */
+                    F_AtomTableDelete(GetSystemAtoms(), atom);
+                }
+            }
+        }
 
         F_DbgCtxExitf(ctx, "%s", bOk ? "TRUE" : "FALSE");
         return bOk ? 1 : 0;
@@ -600,7 +684,11 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         memcpy(szClass, pArgs + offClass, a->cbClass);
         szClass[a->cbClass] = '\0';
 
-        pCls = m_classes.FindByName(szClass);
+        {
+            ATOM atom = 0;
+            pCls = ResolveServerClass(&m_classes, GetSystemAtoms(),
+                                      pProc->GetIdClient(), szClass, &atom);
+        }
         if (!pCls) {
             F_DbgCtxExitf(ctx, "FALSE (class '%s' not found)", szClass);
             return 0;

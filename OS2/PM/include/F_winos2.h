@@ -27,6 +27,35 @@
 #define INCL_WINATOM
 #endif
 
+#define WC_FRAME           ((PSZ)0xffff0001)
+#define WC_COMBOBOX        ((PSZ)0xffff0002)
+#define WC_BUTTON          ((PSZ)0xffff0003)
+#define WC_MENU            ((PSZ)0xffff0004)
+#define WC_STATIC          ((PSZ)0xffff0005)
+#define WC_ENTRYFIELD      ((PSZ)0xffff0006)
+#define WC_LISTBOX         ((PSZ)0xffff0007)
+#define WC_SCROLLBAR       ((PSZ)0xffff0008)
+#define WC_TITLEBAR        ((PSZ)0xffff0009)
+#define WC_MLE             ((PSZ)0xffff000A)
+#define WC_APPSTAT         ((PSZ)0xffff0010)
+#define WC_KBDSTAT         ((PSZ)0xffff0011)
+#define WC_PECIC           ((PSZ)0xffff0012)
+#define WC_DBE_KKPOPUP     ((PSZ)0xffff0013)
+#define WC_SPINBUTTON      ((PSZ)0xffff0020)
+#define WC_CONTAINER       ((PSZ)0xffff0025)
+#define WC_SLIDER          ((PSZ)0xffff0026)
+#define WC_VALUESET        ((PSZ)0xffff0027)
+#define WC_NOTEBOOK        ((PSZ)0xffff0028)
+#define WC_PENFIRST        ((PSZ)0xffff0029)
+#define WC_PENLAST         ((PSZ)0xffff002C)
+#define WC_MMPMFIRST       ((PSZ)0xffff0040)
+#define WC_CIRCULARSLIDER  ((PSZ)0xffff0041)
+#define WC_MMPMLAST        ((PSZ)0xffff004f)
+#define WC_PRISTDDLGFIRST  ((PSZ)0xffff0050)
+#define WC_PRISTDDLGLAST   ((PSZ)0xffff0057)
+#define WC_PUBSTDDLGFIRST  ((PSZ)0xffff0058)
+#define WC_PUBSTDDLGLAST   ((PSZ)0xffff005f)
+
 
 #ifdef INCL_WINSTATICS
 
@@ -3598,6 +3627,57 @@ typedef struct _CLASSINFO {
     PFNWP     pfnWindowProc;
     ULONG     cbWindowData;
 } CLASSINFO, *PCLASSINFO;
+
+HPS     APIENTRY WinBeginPaint(HWND,HPS,PRECTL);
+HWND    APIENTRY WinCreateWindow(HWND,PCSZ,PCSZ,ULONG,LONG,LONG,LONG,LONG,HWND,HWND,ULONG,PVOID,PVOID);
+MRESULT APIENTRY WinDefWindowProc(HWND,ULONG,MPARAM,MPARAM);
+BOOL    APIENTRY WinDestroyWindow(HWND);
+BOOL    APIENTRY WinDrawBitmap(HPS,HBITMAP,PRECTL,PPOINTL,LONG,LONG,ULONG);
+BOOL    APIENTRY WinDrawBorder(HPS,PRECTL,LONG,LONG,LONG,LONG,ULONG);
+LONG    APIENTRY WinDrawText(HPS,LONG,PCH,PRECTL,LONG,LONG,ULONG);
+BOOL    APIENTRY WinEnableWindow(HWND,BOOL);
+BOOL    APIENTRY WinEnableWindowUpdate(HWND,BOOL);
+BOOL    APIENTRY WinEndPaint(HPS);
+BOOL    APIENTRY WinFillRect(HPS,PRECTL,LONG);
+HPS     APIENTRY WinGetClipPS(HWND,HWND,ULONG);
+HPS     APIENTRY WinGetPS(HWND);
+HAB     APIENTRY WinInitialize(ULONG);
+BOOL    APIENTRY WinInvalidateRect(HWND,PRECTL,BOOL);
+BOOL    APIENTRY WinInvalidateRegion(HWND,HRGN,BOOL);
+BOOL    APIENTRY WinInvertRect(HPS,PRECTL);
+BOOL    APIENTRY WinIsChild(HWND,HWND);
+BOOL    APIENTRY WinIsWindow(HAB,HWND);
+BOOL    APIENTRY WinIsWindowEnabled(HWND);
+BOOL    APIENTRY WinIsWindowShowing(HWND);
+BOOL    APIENTRY WinIsWindowVisible(HWND);
+LONG    APIENTRY WinLoadMessage(HAB,HMODULE,ULONG,LONG,PSZ);
+LONG    APIENTRY WinLoadString(HAB,HMODULE,ULONG,LONG,PSZ);
+LONG    APIENTRY WinMultWindowFromIDs(HWND,PHWND,ULONG,ULONG);
+HDC     APIENTRY WinOpenWindowDC(HWND);
+HAB     APIENTRY WinQueryAnchorBlock(HWND);
+HWND    APIENTRY WinQueryDesktopWindow(HAB,HDC);
+HWND    APIENTRY WinQueryObjectWindow(HWND);
+ULONG   APIENTRY WinQueryVersion(HAB);
+HWND    APIENTRY WinQueryWindow(HWND,LONG);
+BOOL    APIENTRY WinQueryWindowPos(HWND,PSWP);
+//BOOL    APIENTRY WinQueryWindowProcess(HWND,PPID,PTID);
+BOOL    APIENTRY WinQueryWindowRect(HWND,PRECTL);
+LONG    APIENTRY WinQueryWindowText(HWND,LONG,PCH);
+LONG    APIENTRY WinQueryWindowTextLength(HWND);
+BOOL    APIENTRY WinRegisterClass(HAB,PCSZ,PFNWP,ULONG,ULONG);
+BOOL    APIENTRY WinReleasePS(HPS);
+LONG    APIENTRY WinScrollWindow(HWND,LONG,LONG,PRECTL,PRECTL,HRGN,PRECTL,ULONG);
+BOOL    APIENTRY WinSetActiveWindow(HWND,HWND);
+BOOL    APIENTRY WinSetMultWindowPos(HAB,PSWP,ULONG);
+BOOL    APIENTRY WinSetOwner(HWND,HWND);
+BOOL    APIENTRY WinSetParent(HWND,HWND,BOOL);
+BOOL    APIENTRY WinSetSysModalWindow(HWND,HWND);
+BOOL    APIENTRY WinSetWindowPos(HWND,HWND,LONG,LONG,LONG,LONG,ULONG);
+BOOL    APIENTRY WinSetWindowText(HWND,PCSZ);
+BOOL    APIENTRY WinShowWindow(HWND,BOOL);
+BOOL    APIENTRY WinTerminate(HAB);
+BOOL    APIENTRY WinUpdateWindow(HWND);
+HWND    APIENTRY WinWindowFromID(HWND,ULONG);
 
 #endif
 

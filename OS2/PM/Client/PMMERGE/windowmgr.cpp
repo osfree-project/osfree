@@ -7,10 +7,12 @@
  * Win*_Args structure and posts it to the server via SendWinAsync /
  * Fc_SesSendCommand, then returns the server's ulResult.
  */
+#define INCL_BASE
 #define INCL_PM
 #include "F_platform.h"
 #include "F_cmd.h"
 #include "F_debug.h"
+#include "F_atom.h"
 #include "pmclient.h"
 #include <string.h>
 
@@ -18,6 +20,45 @@
 
 extern "C"
 {
+ 
+/*!
+ * @brief Safely normalise a PCSZ class argument (FFFF, "!", "#ddddd", or string)
+ *        into a wire-safe byte buffer without dereferencing encoded pointers.
+ * @param [in]  pszClass  Class name in any of the four PM atom forms.
+ * @param [out] szBuf     Scratch buffer (>= 16 bytes) for formatted atoms.
+ * @param [out] pcbOut    Receives byte length to copy onto the wire.
+ * @return Pointer to the bytes to copy, or NULL if pszClass is NULL/empty.
+ * @retval NULL  pszClass is NULL, empty, or invalid encoded atom.
+ */
+static const char *Fc_PackClassName(PCSZ pszClass, char szBuf[16], ULONG *pcbOut)
+{
+    ATOM atom = 0;
+    int  fmt;
+    if (pcbOut) *pcbOut = 0;
+    if (!pszClass) return NULL;
+
+    fmt = F_AtomClassify(pszClass, &atom);
+    if (fmt == F_ATOM_FMT_FFFF || fmt == F_ATOM_FMT_BANG) {
+        ULONG n;
+        if (F_AtomIsInteger(atom)) {
+            n = F_AtomFormatString(atom, szBuf, 16);
+            if (pcbOut) *pcbOut = n;
+            return (n > 0) ? szBuf : NULL;
+        }
+        if (F_AtomIsString(atom)) {
+            szBuf[0] = '!';
+            szBuf[1] = (char)(atom & 0xFF);
+            szBuf[2] = (char)((atom >> 8) & 0xFF);
+            szBuf[3] = '\0';
+            if (pcbOut) *pcbOut = 3;
+            return szBuf;
+        }
+        return NULL;
+    }
+    if (pszClass[0] == '\0') return NULL;
+    if (pcbOut) *pcbOut = (ULONG)strlen(pszClass);
+    return (const char *)pszClass;
+}
 
 /*!
  * @brief Open a device context for a window.
@@ -55,13 +96,14 @@ HWND APIENTRY Win32CreateWindow(HWND hwndParent, PCSZ pszClass, PCSZ pszName,
     ULONG  cbPresParams = 0;
     BYTE   flPresent    = 0;
     HWND   hwnd;
+    char szClsBuf[16];
+    const char *pClsWire = Fc_PackClassName(pszClass, szClsBuf, &cbClass);
 
-    F_DbgEnterContext("class=%s title=%s style=0x%lx",
-                            pszClass ? pszClass : "(null)",
+    F_DbgEnterContext("class=%p title=%s style=0x%lx",
+                            (const void *)pszClass,
                             pszName  ? pszName  : "(null)",
                             (unsigned long)flStyle);
 
-    cbClass = pszClass ? (ULONG)strlen(pszClass) : 0;
     cbName  = pszName  ? (ULONG)strlen(pszName)  : 0;
     if (cbClass > 255) cbClass = 255;
     if (cbName  > 255) cbName  = 255;
@@ -94,7 +136,7 @@ HWND APIENTRY Win32CreateWindow(HWND hwndParent, PCSZ pszClass, PCSZ pszName,
     a->flPresent        = flPresent;
 
     off = sizeof(WinCreateWindow_Args);
-    if (cbClass) { memcpy(buf + off, pszClass, cbClass); off += cbClass; }
+    if (cbClass && pClsWire) { memcpy(buf + off, pClsWire, cbClass); off += cbClass; }
     if (cbName)  { memcpy(buf + off, pszName,  cbName);  off += cbName;  }
 
     if (flPresent & WCRF_HAS_CTLDATA) {
@@ -264,16 +306,17 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
     WinCreateStdWindow_Args *a = (WinCreateStdWindow_Args *)buf;
     ULONG  off, cbClass, cbTitle;
     ULONG  rc;
+    char   szClsBuf[16];
+    const char *pClsWire = Fc_PackClassName(pszClientClass, szClsBuf, &cbClass);
 
-    F_DbgEnterContext("parent=%lu style=0x%lx flags=0x%lx class=%s",
+    F_DbgEnterContext("parent=%lu style=0x%lx flags=0x%lx class=%p",
                       (unsigned long)hwndParent,
                       (unsigned long)flStyle,
                       (unsigned long)(pflCreateFlags ? *pflCreateFlags : 0),
-                      pszClientClass ? pszClientClass : "(null)");
+                      (const void *)pszClientClass);
 
     if (phwndClient) *phwndClient = NULLHANDLE;
 
-    cbClass = pszClientClass ? (ULONG)strlen(pszClientClass) : 0;
     cbTitle = pszTitle       ? (ULONG)strlen(pszTitle)       : 0;
     if (cbClass > 255) cbClass = 255;
     if (cbTitle > 255) cbTitle = 255;
@@ -294,7 +337,7 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
     a->hwndClient    = NULLHANDLE;
 
     off = sizeof(*a);
-    if (cbClass) { memcpy(buf + off, pszClientClass, cbClass); off += cbClass; }
+    if (cbClass && pClsWire) { memcpy(buf + off, pClsWire, cbClass); off += cbClass; }
     if (cbTitle) { memcpy(buf + off, pszTitle,       cbTitle); off += cbTitle; }
 
     rc = SendWinAsyncData(NWinCreateStdWindow, 0, buf, off);
@@ -323,16 +366,17 @@ BOOL APIENTRY Win32RegisterClass(HAB hab, PCSZ pszClassName, PFNWP pfnWndProc,
     BYTE buf[sizeof(WinRegisterClass_Args) + 32];
     WinRegisterClass_Args *a = (WinRegisterClass_Args *)buf;
     ULONG cbClass, off, cbTotal, rc;
+    char szClsBuf[16];
+    const char *pClsWire = Fc_PackClassName(pszClassName, szClsBuf, &cbClass);
 
-    F_DbgEnterContext("hab=%lu class=%s",
+    F_DbgEnterContext("hab=%lu class=%p",
                       (unsigned long)hab,
-                      pszClassName ? pszClassName : "(null)");
+                      (const void *)pszClassName);
 
-    if (!pszClassName) {
+    if (!pClsWire) {
         F_DbgExitContext("FALSE (null class name)");
         return FALSE;
     }
-    cbClass = (ULONG)strlen(pszClassName);
     if (cbClass == 0 || cbClass > 31) {
         F_DbgExitContext("FALSE (bad class name length)");
         return FALSE;
@@ -344,7 +388,7 @@ BOOL APIENTRY Win32RegisterClass(HAB hab, PCSZ pszClassName, PFNWP pfnWndProc,
     a->flStyle     = flStyle;
     a->cbWindowData = cbWindowData;
     off = sizeof(*a) - 1;  /* szClass[1] is placeholder */
-    memcpy(buf + off, pszClassName, cbClass);
+    memcpy(buf + off, pClsWire, cbClass);
     cbTotal = off + cbClass;
 
     rc = SendWinAsync(NWinRegisterClass, (ULONG)hab, buf, cbTotal);
@@ -366,16 +410,17 @@ BOOL APIENTRY Win32QueryClassInfo(HAB hab, PCSZ pszClassName,
     BYTE  buf[sizeof(WinQueryClassInfo_Args) + 32 + sizeof(ULONG) * 3];
     WinQueryClassInfo_Args *a = (WinQueryClassInfo_Args *)buf;
     ULONG cbClass, off, cbTotal, rc;
+    char szClsBuf[16];
+    const char *pClsWire = Fc_PackClassName(pszClassName, szClsBuf, &cbClass);
 
-    F_DbgEnterContext("hab=%lu class=%s",
+    F_DbgEnterContext("hab=%lu class=%p",
                       (unsigned long)hab,
-                      pszClassName ? pszClassName : "(null)");
+                      (const void *)pszClassName);
 
-    if (!pszClassName || !pClassInfo) {
+    if (!pClsWire || !pClassInfo) {
         F_DbgExitContext("FALSE (bad args)");
         return FALSE;
     }
-    cbClass = (ULONG)strlen(pszClassName);
     if (cbClass == 0 || cbClass > 31) {
         F_DbgExitContext("FALSE (bad class name length)");
         return FALSE;
@@ -384,7 +429,7 @@ BOOL APIENTRY Win32QueryClassInfo(HAB hab, PCSZ pszClassName,
     a->iHab    = (ULONG)hab;
     a->cbClass = cbClass;
     off = sizeof(ULONG) * 2;
-    memcpy(buf + off, pszClassName, cbClass);
+    memcpy(buf + off, pClsWire, cbClass);
     cbTotal = off + cbClass;
 
     rc = SendWinAsyncData(NWinQueryClassInfo, (ULONG)hab, buf, cbTotal);

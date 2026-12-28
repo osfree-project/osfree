@@ -14,10 +14,7 @@
  *     owner notifications (WM_COMMAND / WM_CONTROL).
  */
 #define INCL_PM
-#define INCL_WINWINDOWMGR
-#define INCL_WINMESSAGEMGR
-#define INCL_WINBUTTONS
-#define INCL_DOSPROCESS
+#define INCL_WIN
 #include <F_platform.h>
 
 #include <stdio.h>
@@ -134,7 +131,7 @@ int main(void)
     if (hmq == NULLHANDLE) goto terminate;
 
     /* S3-1: WC_FRAME + WM_PAINT -> window stays alive. */
-    hwnd = create(HWND_DESKTOP, "WC_FRAME", "Frame", 50, 50, 200, 100);
+    hwnd = create(HWND_DESKTOP, WC_FRAME, "Frame", 50, 50, 200, 100);
     check(hwnd != NULLHANDLE, "S3-1: create WC_FRAME");
     if (hwnd) {
         check(WinOpenWindowDC(hwnd) != NULLHANDLE, "S3-1: WinOpenWindowDC");
@@ -143,7 +140,7 @@ int main(void)
     }
 
     /* S3-2: WC_TITLEBAR + WM_PAINT -> window stays alive. */
-    hwnd = create(HWND_DESKTOP, "WC_TITLEBAR", "Bar", 50, 50, 200, 20);
+    hwnd = create(HWND_DESKTOP, WC_TITLEBAR, "Bar", 50, 50, 200, 20);
     check(hwnd != NULLHANDLE, "S3-2: create WC_TITLEBAR");
     if (hwnd) {
         check(WinOpenWindowDC(hwnd) != NULLHANDLE, "S3-2: WinOpenWindowDC");
@@ -152,7 +149,7 @@ int main(void)
     }
 
     /* S3-3: WC_FRAME + WM_CLOSE -> window destroyed (FrameWndProc). */
-    hwnd = create(HWND_DESKTOP, "WC_FRAME", "FrameClose", 50, 50, 200, 100);
+    hwnd = create(HWND_DESKTOP, WC_FRAME, "FrameClose", 50, 50, 200, 100);
     check(hwnd != NULLHANDLE, "S3-3: create WC_FRAME");
     if (hwnd) {
         post_and_dispatch(hab, hwnd, WM_CLOSE, 0, 0);
@@ -160,6 +157,7 @@ int main(void)
     }
 
     /* S3-4: TestClass + WM_CLOSE -> DefWindowProc posts WM_QUIT, window stays alive. */
+    check(WinRegisterClass(hab, "TestClass", NULL, 0, 0), "Register TestClass");
     hwnd = create(HWND_DESKTOP, "TestClass", "DefClose", 50, 50, 200, 100);
     check(hwnd != NULLHANDLE, "S3-4: create TestClass");
     if (hwnd) {
@@ -179,7 +177,7 @@ int main(void)
     }
 
     /* S3-6: WC_BUTTON + WM_PAINT -> window stays alive. */
-    hwnd = create(HWND_DESKTOP, "WC_BUTTON", "OK", 50, 50, 80, 25);
+    hwnd = create(HWND_DESKTOP, WC_BUTTON, "OK", 50, 50, 80, 25);
     check(hwnd != NULLHANDLE, "S3-6: create WC_BUTTON");
     if (hwnd) {
         check(WinOpenWindowDC(hwnd) != NULLHANDLE, "S3-6: WinOpenWindowDC");
@@ -188,7 +186,7 @@ int main(void)
     }
 
     /* S3-7: WC_BUTTON + BM_CLICK / WM_CLOSE -> DefWindowProc posts WM_QUIT. */
-    hwnd = create(HWND_DESKTOP, "WC_BUTTON", "Cancel", 50, 50, 80, 25);
+    hwnd = create(HWND_DESKTOP, WC_BUTTON, "Cancel", 50, 50, 80, 25);
     check(hwnd != NULLHANDLE, "S3-7: create WC_BUTTON");
     if (hwnd) {
         QMSG qmsg;
@@ -201,7 +199,7 @@ int main(void)
     }
 
     /* S3-8: WC_BUTTON BM_SETHILITE queues WM_PAINT -> dispatch & verify. */
-    hwnd = create(HWND_DESKTOP, "WC_BUTTON", "HiliteBtn", 160, 50, 80, 25);
+    hwnd = create(HWND_DESKTOP, WC_BUTTON, "HiliteBtn", 160, 50, 80, 25);
     check(hwnd != NULLHANDLE, "S3-8: create WC_BUTTON");
     if (hwnd) {
         QMSG qmsg;
@@ -216,8 +214,8 @@ int main(void)
 
     /* S3-9: BS_AUTOCHECKBOX + BM_CLICK queues WM_PAINT and WM_CONTROL. */
     {
-        HWND hOwner = create(HWND_DESKTOP, "WC_FRAME", "ChkHost", 160, 90, 150, 60);
-        HWND hChk   = WinCreateWindow(hOwner, "WC_BUTTON", "Check",
+        HWND hOwner = create(HWND_DESKTOP, WC_FRAME, "ChkHost", 160, 90, 150, 60);
+        HWND hChk   = WinCreateWindow(hOwner, WC_BUTTON, "Check",
                                       WS_VISIBLE | BS_AUTOCHECKBOX,
                                       10, 10, 90, 20,
                                       hOwner, HWND_TOP, 101, NULL, NULL);
@@ -243,12 +241,12 @@ int main(void)
 
     /* S3-10: BS_AUTORADIOBUTTON group + BM_CLICK unchecks sibling. */
     {
-        HWND hOwner = create(HWND_DESKTOP, "WC_FRAME", "RadioHost", 50, 160, 220, 80);
-        HWND hR1    = WinCreateWindow(hOwner, "WC_BUTTON", "R1",
+        HWND hOwner = create(HWND_DESKTOP, WC_FRAME, "RadioHost", 50, 160, 220, 80);
+        HWND hR1    = WinCreateWindow(hOwner, WC_BUTTON, "R1",
                                       WS_VISIBLE | WS_GROUP | BS_AUTORADIOBUTTON,
                                       10, 40, 80, 20,
                                       hOwner, HWND_TOP, 201, NULL, NULL);
-        HWND hR2    = WinCreateWindow(hOwner, "WC_BUTTON", "R2",
+        HWND hR2    = WinCreateWindow(hOwner, WC_BUTTON, "R2",
                                       WS_VISIBLE | BS_AUTORADIOBUTTON,
                                       10, 10, 80, 20,
                                       hOwner, HWND_TOP, 202, NULL, NULL);
@@ -282,11 +280,11 @@ int main(void)
 
     /* S3-11: WC_STATIC (SS_GROUPBOX, SS_FGNDFRAME, SM_SETHANDLE) */
     {
-        HWND hGrp = WinCreateWindow(HWND_DESKTOP, "WC_STATIC", "Group",
+        HWND hGrp = WinCreateWindow(HWND_DESKTOP, WC_STATIC, "Group",
                                     WS_VISIBLE | SS_GROUPBOX,
                                     280, 50, 140, 90,
                                     NULLHANDLE, HWND_TOP, 301, NULL, NULL);
-        HWND hRect = WinCreateWindow(HWND_DESKTOP, "WC_STATIC", "",
+        HWND hRect = WinCreateWindow(HWND_DESKTOP, WC_STATIC, "",
                                      WS_VISIBLE | SS_FGNDRECT,
                                      295, 65, 40, 25,
                                      NULLHANDLE, HWND_TOP, 302, NULL, NULL);
@@ -304,8 +302,8 @@ int main(void)
 
     /* S3-12: WC_TITLEBAR close button click emulation -> closes parent WC_FRAME. */
     {
-        HWND hFrame = create(HWND_DESKTOP, "WC_FRAME", "TitleCloseTest", 50, 260, 200, 100);
-        HWND hTitle = WinCreateWindow(hFrame, "WC_TITLEBAR", "TitleBar",
+        HWND hFrame = create(HWND_DESKTOP, WC_FRAME, "TitleCloseTest", 50, 260, 200, 100);
+        HWND hTitle = WinCreateWindow(hFrame, WC_TITLEBAR, "TitleBar",
                                       WS_VISIBLE,
                                       0, 80, 200, 20,
                                       hFrame, HWND_TOP, FID_TITLEBAR, NULL, NULL);
@@ -340,8 +338,8 @@ int main(void)
 
     /* S3-13: WC_ENTRYFIELD (ES_MARGIN, WM_PAINT, WM_CHAR -> EN_CHANGE) */
     {
-        HWND hOwner = create(HWND_DESKTOP, "WC_FRAME", "EfHost", 280, 160, 180, 60);
-        HWND hEf    = WinCreateWindow(hOwner, "WC_ENTRYFIELD", "abc",
+        HWND hOwner = create(HWND_DESKTOP, WC_FRAME, "EfHost", 280, 160, 180, 60);
+        HWND hEf    = WinCreateWindow(hOwner, WC_ENTRYFIELD, "abc",
                                       WS_VISIBLE | ES_MARGIN,
                                       285, 170, 140, 22,
                                       hOwner, HWND_TOP, 401, NULL, NULL);
@@ -372,8 +370,8 @@ int main(void)
 
     /* S3-14: WC_MENU (MM_INSERTITEM, MM_QUERY*, WM_PAINT, MM_SELECTITEM -> WM_COMMAND) */
     {
-        HWND hOwner = create(HWND_DESKTOP, "WC_FRAME", "MenuHost", 50, 380, 260, 80);
-        HWND hMenu  = WinCreateWindow(hOwner, "WC_MENU", "",
+        HWND hOwner = create(HWND_DESKTOP, WC_FRAME, "MenuHost", 50, 380, 260, 80);
+        HWND hMenu  = WinCreateWindow(hOwner, WC_MENU, "",
                                       WS_VISIBLE | MS_ACTIONBAR,
                                       50, 440, 260, 20,
                                       hOwner, HWND_TOP, FID_MENU, NULL, NULL);
@@ -463,7 +461,7 @@ int main(void)
 
 /* S3-15: WinSendMsg + WM_SETWINDOWPARAMS (marshalling WNDPARAMS). */
 {
-    HWND hTitle = create(HWND_DESKTOP, "WC_TITLEBAR", "OldTitle", 50, 50, 200, 20);
+    HWND hTitle = create(HWND_DESKTOP, WC_TITLEBAR, "OldTitle", 50, 50, 200, 20);
     check(hTitle != NULLHANDLE, "S3-15: create WC_TITLEBAR");
     if (hTitle) {
         WNDPARAMS wp;
@@ -498,11 +496,11 @@ int main(void)
         SHORT    sCnt;
         USHORT   usAttr;
 
-        hOwner = create(HWND_DESKTOP, "WC_FRAME", "SysMenuHost",
+        hOwner = create(HWND_DESKTOP, WC_FRAME, "SysMenuHost",
                         340, 380, 200, 100);
         /* No MS_ACTIONBAR and id != FID_MENU -> vertical popup branch.
            Undersized on purpose: the popup must grow to fit its items. */
-        hMenu = WinCreateWindow(hOwner, "WC_MENU", "", WS_VISIBLE,
+        hMenu = WinCreateWindow(hOwner, WC_MENU, "", WS_VISIBLE,
                                 0, 0, 10, 10,
                                 hOwner, HWND_TOP, FID_SYSMENU, NULL, NULL);
         check(hOwner != NULLHANDLE && hMenu != NULLHANDLE,

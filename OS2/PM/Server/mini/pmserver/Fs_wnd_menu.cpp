@@ -128,7 +128,7 @@ SHORT Fs_WndMenu::FindIndexById(USHORT id, BOOL bIncludeSubmenus,
             if ((m_aItems[i].afStyle & MIS_SUBMENU) &&
                 m_aItems[i].hwndSubMenu != NULLHANDLE) {
                 Fs_Wnd *pSub = pOwner->Find((ULONG)m_aItems[i].hwndSubMenu);
-                if (pSub && strcmp(pSub->GetClass(), "WC_MENU") == 0) {
+                if (pSub && pSub->GetClassAtom() == LOUSHORT((ULONG)(const void *)WC_MENU)) {
                     Fs_WndMenu *pSubMenu = (Fs_WndMenu *)pSub;
                     SHORT subIdx = pSubMenu->FindIndexById(id, TRUE, pOwner, ppTargetMenu);
                     if (subIdx >= 0) return subIdx;
@@ -909,7 +909,7 @@ if (bInclude &&
 (m_aItems[m_iSelected].afStyle & MIS_SUBMENU) &&
 m_aItems[m_iSelected].hwndSubMenu != NULLHANDLE && pOwner) {
 Fs_Wnd *pSub = pOwner->Find((ULONG)m_aItems[m_iSelected].hwndSubMenu);
-if (pSub && strcmp(pSub->GetClass(), "WC_MENU") == 0) {
+if (pSub && pSub->GetClassAtom() == LOUSHORT((ULONG)(const void *)WC_MENU)) {
 MRESULT subSel = pSub->WndProc(pOwner, MM_QUERYSELITEMID, mp1, mp2);
 if (SHORT1FROMMR(subSel) != (SHORT)MIT_NONE) {
 F_DbgCtxExitf(ctx, "0x%x (MM_QUERYSELITEMID sub)",

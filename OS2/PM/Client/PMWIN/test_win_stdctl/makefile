@@ -33,6 +33,7 @@ IMPORTS = Fc_SesPostCommand               PMCLIENT.1, &
           WinGetMsg                       PMWIN.915, &
           WinPostMsg                      PMWIN.919, &
           WinCreateWindow                 PMWIN.909, &
+          WinRegisterClass                PMWIN.926,  &
           DevOpenDC                       PMGPI.0610, &
           GpiSetColor                     PMGPI.517, &
           GpiMove                         PMGPI.404, &
