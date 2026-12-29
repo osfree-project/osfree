@@ -786,7 +786,8 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             }
         }
 
-        mres = pWnd->WndProc(&m_wnds, a->msg, mp1, mp2);
+        /* Call default windows proc of Fs_Wnd, not virtual method. */
+        mres = pWnd->Fs_Wnd::WndProc(&m_wnds, a->msg, mp1, mp2);
 
         if ((bMarshalled1 && pDesc && (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT)) ||
             (bMarshalled2 && pDesc && (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT))) {

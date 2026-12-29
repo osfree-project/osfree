@@ -99,6 +99,7 @@ typedef struct _FC_CLASS_ENTRY {
 typedef struct _FC_WNDPROC_SLOT {
     BOOL  bUsed;           /*!< TRUE if slot occupied. */
     HWND  hwnd;            /*!< Window handle. */
+    HWND  hwndParent;      /*!< Parent window handle (for cascade removal). */
     PFNWP pfnEffective;    /*!< Current effective procedure. */
 } FC_WNDPROC_SLOT;
 
@@ -211,15 +212,17 @@ static PFNWP Fc_ClassResolveProc(const char *pszKey, ULONG cbKey)
 /*!
 @brief Record a window's effective procedure.
 @param [in] hwnd  Window handle.
+@param [in] hwndParent  Parent window handle.
 @param [in] pfn   Effective procedure (must be non-NULL).
 */
-static void Fc_WndRecord(HWND hwnd, PFNWP pfn)
+static void Fc_WndRecord(HWND hwnd, HWND hwndParent, PFNWP pfn)
 {
     int i, iFree = -1;
     if (!hwnd || !pfn) return;
     Fc_Lock();
     for (i = 0; i < FC_MAX_WNDPROCS; i++) {
         if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwnd == hwnd) {
+            Fc_aWndProcs[i].hwndParent   = hwndParent;
             Fc_aWndProcs[i].pfnEffective = pfn;
             Fc_Unlock();
             return;
@@ -229,24 +232,46 @@ static void Fc_WndRecord(HWND hwnd, PFNWP pfn)
     if (iFree >= 0) {
         Fc_aWndProcs[iFree].bUsed        = TRUE;
         Fc_aWndProcs[iFree].hwnd         = hwnd;
+        Fc_aWndProcs[iFree].hwndParent   = hwndParent;
         Fc_aWndProcs[iFree].pfnEffective = pfn;
     }
     Fc_Unlock();
 }
 
 /*!
-@brief Remove a window from the client table.
-@param [in] hwnd  Window handle.
-*/
+ * @brief Recursively remove descendants of hwnd from the client table (caller holds lock).
+ */
+static void Fc_WndRemoveChildrenLocked(HWND hwnd)
+{
+    int i;
+    if (!hwnd) return;
+    for (i = 0; i < FC_MAX_WNDPROCS; i++) {
+        if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwndParent == hwnd) {
+           HWND child = Fc_aWndProcs[i].hwnd;
+            Fc_aWndProcs[i].bUsed        = FALSE;
+            Fc_aWndProcs[i].hwnd         = NULLHANDLE;
+            Fc_aWndProcs[i].hwndParent   = NULLHANDLE;
+            Fc_aWndProcs[i].pfnEffective = NULL;
+            Fc_WndRemoveChildrenLocked(child);
+        }
+    }
+}
+
+/*!
+ * @brief Remove a window and its descendants from the client table.
+ * @param [in] hwnd  Window handle.
+ */
 static void Fc_WndRemove(HWND hwnd)
 {
     int i;
     if (!hwnd) return;
     Fc_Lock();
+    Fc_WndRemoveChildrenLocked(hwnd);
     for (i = 0; i < FC_MAX_WNDPROCS; i++) {
         if (Fc_aWndProcs[i].bUsed && Fc_aWndProcs[i].hwnd == hwnd) {
             Fc_aWndProcs[i].bUsed        = FALSE;
             Fc_aWndProcs[i].hwnd         = NULLHANDLE;
+            Fc_aWndProcs[i].hwndParent   = NULLHANDLE;
             Fc_aWndProcs[i].pfnEffective = NULL;
             break;
         }
@@ -395,7 +420,7 @@ HWND APIENTRY Win32CreateWindow(HWND hwndParent, PCSZ pszClass, PCSZ pszName,
     hwnd = (HWND)SendWinAsync(NWinCreateWindow, (ULONG)hwndParent, buf, off);
     if (hwnd != NULLHANDLE && pClsWire != NULL) {
         pfnClass = Fc_ClassResolveProc(pClsWire, cbClass);
-        if (pfnClass) Fc_WndRecord(hwnd, pfnClass);
+        if (pfnClass) Fc_WndRecord(hwnd, hwndParent, pfnClass);
     }
     F_DbgExitContext("hwnd=%lu", (unsigned long)hwnd);
     return hwnd;
@@ -592,11 +617,11 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
     }
     if (pflCreateFlags) *pflCreateFlags = a->flCreateFlags;
     if (phwndClient)    *phwndClient    = a->hwndClient;
-    Fc_WndRecord((HWND)rc,
+    Fc_WndRecord((HWND)rc, hwndParent,
                  Fc_QueryClassProxy((ATOM)LOUSHORT((ULONG)(const void *)WC_FRAME)));
     if (a->hwndClient != NULLHANDLE && pClsWire != NULL) {
         pfnClient = Fc_ClassResolveProc(pClsWire, cbClass);
-        if (pfnClient) Fc_WndRecord(a->hwndClient, pfnClient);
+        if (pfnClient) Fc_WndRecord(a->hwndClient, (HWND)rc, pfnClient);
     }
     F_DbgExitContext("hwndFrame=%lu, hwndClient=%lu",
                      (unsigned long)rc,
@@ -744,19 +769,22 @@ PFNWP APIENTRY Win32SubclassWindow(HWND hwnd, PFNWP pfnWndProc)
 }
 
 /*!
- * @brief Call the default window procedure for a window.
+ * @brief Shared marshalling helper for NWinDefWindowProc and NWinSendMsg.
  *
- * Routes the message through the window's base WndProc on the server
- * (Fs_Wnd::WndProc, which handles WM_PAINT, WM_CLOSE, WM_HITTEST, etc.).
+ * Both wire structures share the exact same 16-byte header layout
+ * { HWND hwnd; ULONG msg; MPARAM mp1; MPARAM mp2; } followed by
+ * [cbBlob1][blob1][cbBlob2][blob2].
  *
- * @param [in] hwnd  Target window.
- * @param [in] msg   Message identifier.
- * @param [in] mp1   First message parameter.
- * @param [in] mp2   Second message parameter.
- * @return MRESULT from the default window procedure.
+ * @param [in] fnCode  NWinDefWindowProc or NWinSendMsg.
+ * @param [in] hwnd    Target window.
+ * @param [in] msg     Message identifier.
+ * @param [in] mp1     First message parameter.
+ * @param [in] mp2     Second message parameter.
+ * @return MRESULT from the server-side procedure.
  */
-MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
-                                     MPARAM mp1, MPARAM mp2)
+
+static MRESULT Fc_SendServerWndCall(ULONG fnCode, HWND hwnd, ULONG msg,
+                                    MPARAM mp1, MPARAM mp2)
 {
     F_DbgEnterContext("hwnd=%lu msg=0x%lx",
                       (unsigned long)hwnd, (unsigned long)msg);
@@ -803,34 +831,34 @@ MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
             outReserve += F_PM_MAX_MARSHAL;
     }
 
-    ULONG cbTotal = sizeof(WinDefWindowProc_Args)
+    ULONG cbTotal = sizeof(WinSendMsg_Args)
                   + sizeof(ULONG) + cbBlob1
                   + sizeof(ULONG) + cbBlob2
                   + outReserve;
-    BYTE buf[sizeof(WinDefWindowProc_Args) + sizeof(ULONG) * 2 + F_PM_MAX_MARSHAL * 2];
+    BYTE buf[sizeof(WinSendMsg_Args) + sizeof(ULONG) * 2 + F_PM_MAX_MARSHAL * 2];
     if (cbTotal > sizeof(buf)) {
         F_DbgExitContext("0 (payload too large)");
         return 0;
     }
 
-    WinDefWindowProc_Args *a = (WinDefWindowProc_Args *)buf;
+    WinSendMsg_Args *a = (WinSendMsg_Args *)buf;
     a->hwnd = hwnd;
     a->msg  = msg;
     a->mp1  = wireMp1;
     a->mp2  = wireMp2;
 
-    ULONG off = sizeof(WinDefWindowProc_Args);
+    ULONG off = sizeof(WinSendMsg_Args);
     *(ULONG *)(buf + off) = cbBlob1; off += sizeof(ULONG);
     if (cbBlob1 > 0) { memcpy(buf + off, blob1, cbBlob1); off += cbBlob1; }
     *(ULONG *)(buf + off) = cbBlob2; off += sizeof(ULONG);
     if (cbBlob2 > 0) { memcpy(buf + off, blob2, cbBlob2); off += cbBlob2; }
 
-    ULONG rc = (outReserve > 0)
-             ? SendWinAsyncData(NWinDefWindowProc, (ULONG)hwnd, buf, cbTotal)
-             : SendWinAsync(NWinDefWindowProc, (ULONG)hwnd, buf, cbTotal);
+    ULONG rc = (fnCode == NWinSendMsg || outReserve > 0)
+             ? SendWinAsyncData(fnCode, (ULONG)hwnd, buf, cbTotal)
+             : SendWinAsync(fnCode, (ULONG)hwnd, buf, cbTotal);
 
     if (pDesc && rc != 0 && outReserve > 0) {
-        off = sizeof(WinDefWindowProc_Args);
+        off = sizeof(WinSendMsg_Args);
         ULONG rCbBlob1 = *(ULONG *)(buf + off); off += sizeof(ULONG);
         PBYTE pReply1  = buf + off;             off += rCbBlob1;
         ULONG rCbBlob2 = *(ULONG *)(buf + off); off += sizeof(ULONG);
@@ -850,6 +878,29 @@ MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
     return (MRESULT)rc;
 }
 
+/*!
+ * @brief Call the default window procedure for a window.
+ *
+ * Routes the message strictly through the base Fs_Wnd::WndProc on the
+ * server (handling WM_PAINT, WM_CLOSE, WM_HITTEST, etc.), bypassing
+ * class-specific overrides.
+ *
+ * @param [in] hwnd  Target window.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return MRESULT from the default window procedure.
+ */
+MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
+                                     MPARAM mp1, MPARAM mp2)
+{
+    MRESULT mres;
+    F_DbgEnterContext("hwnd=%lu msg=0x%lx",
+                      (unsigned long)hwnd, (unsigned long)msg);
+    mres = Fc_SendServerWndCall(NWinDefWindowProc, hwnd, msg, mp1, mp2);
+    F_DbgExitContext("0x%lx", (unsigned long)mres);
+    return mres;
+}
 /*!
  * @brief Find a child window by its parent and ID.
  * @param [in] hwndParent  Parent window handle.
@@ -923,8 +974,7 @@ BOOL APIENTRY Win32Terminate(HAB hab)
  *
  * Public PM classes are implemented on the server. The proxy gives the
  * client a callable PFNWP for such a class, so WinSubclassWindow can
- * return an address the application is able to chain to. No logging
- * here: Win32DefWindowProc already opens the debug context.
+ * return an address the application is able to chain to.
  *
  * @param [in] hwnd  Target window.
  * @param [in] msg   Message identifier.
@@ -943,7 +993,7 @@ BOOL APIENTRY Win32Terminate(HAB hab)
 static MRESULT EXPENTRY Fc_FrameWndProc(HWND hwnd, ULONG msg,
                                         MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -957,7 +1007,7 @@ static MRESULT EXPENTRY Fc_FrameWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_TitleBarWndProc(HWND hwnd, ULONG msg,
                                            MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -971,7 +1021,7 @@ static MRESULT EXPENTRY Fc_TitleBarWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_ButtonWndProc(HWND hwnd, ULONG msg,
                                          MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -985,7 +1035,7 @@ static MRESULT EXPENTRY Fc_ButtonWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_StaticWndProc(HWND hwnd, ULONG msg,
                                          MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -999,7 +1049,7 @@ static MRESULT EXPENTRY Fc_StaticWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_EntryFieldWndProc(HWND hwnd, ULONG msg,
                                              MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -1013,7 +1063,7 @@ static MRESULT EXPENTRY Fc_EntryFieldWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_MenuWndProc(HWND hwnd, ULONG msg,
                                        MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -1027,7 +1077,7 @@ static MRESULT EXPENTRY Fc_MenuWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_ComboBoxWndProc(HWND hwnd, ULONG msg,
                                            MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -1041,7 +1091,7 @@ static MRESULT EXPENTRY Fc_ComboBoxWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_ListBoxWndProc(HWND hwnd, ULONG msg,
                                           MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -1055,7 +1105,7 @@ static MRESULT EXPENTRY Fc_ListBoxWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_ScrollBarWndProc(HWND hwnd, ULONG msg,
                                             MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
@@ -1069,7 +1119,7 @@ static MRESULT EXPENTRY Fc_ScrollBarWndProc(HWND hwnd, ULONG msg,
 static MRESULT EXPENTRY Fc_MleWndProc(HWND hwnd, ULONG msg,
                                       MPARAM mp1, MPARAM mp2)
 {
-    return Win32DefWindowProc(hwnd, msg, mp1, mp2);
+    return Fc_SendServerWndCall(NWinSendMsg, hwnd, msg, mp1, mp2);
 }
 
 /*!
