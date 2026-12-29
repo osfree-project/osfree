@@ -710,8 +710,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
     }
 
     case NWinDefWindowProc: {
-        /* MRESULT WinDefWindowProc(HWND, ULONG msg, MPARAM, MPARAM).
-         * Routes through the window's base WndProc (DefWindowProc). */
+        /* Async: pArgs = WinDefWindowProc_Args + [cbBlob1][blob1][cbBlob2][blob2]. */
         PWinDefWindowProc_Args a = (PWinDefWindowProc_Args)pArgs;
         Fs_Wnd *pWnd;
         MRESULT mres;
@@ -719,7 +718,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
 
         ctx = F_DbgCtxEnterf(F_DBG_SEC_DISPATCH, F_DBG_LVL_VERBOSE,
                              "[PMSERVER] NWinDefWindowProc(hwnd=%lu, msg=0x%lx)",
-                         a ? (unsigned long)a->hwnd : 0,
+                             a ? (unsigned long)a->hwnd : 0,
                              a ? (unsigned long)a->msg : 0);
         if (!a || cbArgs < sizeof(*a)) {
             F_DbgCtxExitf(ctx, "0 (bad args)");
@@ -730,7 +729,98 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             F_DbgCtxExitf(ctx, "0 (hwnd not found)");
             return 0;
         }
-        mres = pWnd->WndProc(&m_wnds, a->msg, a->mp1, a->mp2);
+
+        F_PmTypeInit();
+        const FS_MSGDESC *pDesc = F_PmTypeFindMsg(a->msg);
+        MPARAM mp1 = a->mp1;
+        MPARAM mp2 = a->mp2;
+        BYTE unpackBuf1[F_PM_MAX_MARSHAL];
+        BYTE unpackBuf2[F_PM_MAX_MARSHAL];
+        BOOL bMarshalled1 = FALSE;
+        BOOL bMarshalled2 = FALSE;
+        ULONG off = sizeof(*a);
+        ULONG cbBlob1 = 0, cbBlob2 = 0;
+        PBYTE pBlob1 = NULL, pBlob2 = NULL;
+
+        if (off + sizeof(ULONG) <= cbArgs) {
+            cbBlob1 = *(ULONG *)(pArgs + off);
+            off += sizeof(ULONG);
+            if (cbBlob1 > 0 && off + cbBlob1 <= cbArgs) {
+                pBlob1 = pArgs + off;
+                off += cbBlob1;
+            }
+        }
+        if (off + sizeof(ULONG) <= cbArgs) {
+            cbBlob2 = *(ULONG *)(pArgs + off);
+            off += sizeof(ULONG);
+            if (cbBlob2 > 0 && off + cbBlob2 <= cbArgs) {
+                pBlob2 = pArgs + off;
+                off += cbBlob2;
+            }
+        }
+
+        if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && a->mp1 == 0) {
+            if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
+                if (cbBlob1 > 0 && pBlob1 != NULL &&
+                    F_PmUnpackParam(pDesc->dt1, pBlob1, cbBlob1, unpackBuf1)) {
+                    mp1 = (MPARAM)unpackBuf1;
+                    bMarshalled1 = TRUE;
+                }
+            } else if (pDesc->dir1 == RUM_OUT) {
+                memset(unpackBuf1, 0, sizeof(unpackBuf1));
+                mp1 = (MPARAM)unpackBuf1;
+                bMarshalled1 = TRUE;
+            }
+        }
+        if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && a->mp2 == 0) {
+            if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
+                if (cbBlob2 > 0 && pBlob2 != NULL &&
+                    F_PmUnpackParam(pDesc->dt2, pBlob2, cbBlob2, unpackBuf2)) {
+                    mp2 = (MPARAM)unpackBuf2;
+                    bMarshalled2 = TRUE;
+                }
+            } else if (pDesc->dir2 == RUM_OUT) {
+                memset(unpackBuf2, 0, sizeof(unpackBuf2));
+                mp2 = (MPARAM)unpackBuf2;
+                bMarshalled2 = TRUE;
+            }
+        }
+
+        mres = pWnd->WndProc(&m_wnds, a->msg, mp1, mp2);
+
+        if ((bMarshalled1 && pDesc && (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT)) ||
+            (bMarshalled2 && pDesc && (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT))) {
+            ULONG cbReply = sizeof(*a);
+            PBYTE pOut = pArgs + sizeof(*a);
+            ULONG cbOut1 = 0, cbOut2 = 0;
+
+            if (bMarshalled1 && pDesc &&
+                (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT) &&
+                cbArgs >= sizeof(*a) + sizeof(ULONG) * 2) {
+                ULONG maxBlob1 = cbArgs - sizeof(*a) - sizeof(ULONG) * 2;
+                cbOut1 = F_PmPackParam(pDesc->dt1, unpackBuf1,
+                                       pOut + sizeof(ULONG), maxBlob1);
+            }
+            if (cbReply + sizeof(ULONG) + cbOut1 <= cbArgs) {
+                *(ULONG *)pOut = cbOut1;
+                pOut += sizeof(ULONG) + cbOut1;
+                cbReply += sizeof(ULONG) + cbOut1;
+            }
+
+            if (bMarshalled2 && pDesc &&
+                (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT)) {
+                ULONG maxBlob2 = (cbReply + sizeof(ULONG) <= cbArgs)
+                               ? cbArgs - cbReply - sizeof(ULONG) : 0;
+                cbOut2 = F_PmPackParam(pDesc->dt2, unpackBuf2,
+                                       pOut + sizeof(ULONG), maxBlob2);
+            }
+            if (cbReply + sizeof(ULONG) + cbOut2 <= cbArgs) {
+                *(ULONG *)pOut = cbOut2;
+                cbReply += sizeof(ULONG) + cbOut2;
+            }
+            if (pcbPayload) *pcbPayload = cbReply;
+        }
+
         F_DbgCtxExitf(ctx, "0x%lx", (unsigned long)mres);
         return (ULONG)mres;
     }

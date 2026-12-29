@@ -11,6 +11,7 @@
 #define INCL_PM
 #include "F_platform.h"
 #include "F_cmd.h"
+#include "F_pmtype.h"
 #include "F_debug.h"
 #include "F_atom.h"
 #include "pmclient.h"
@@ -757,18 +758,94 @@ PFNWP APIENTRY Win32SubclassWindow(HWND hwnd, PFNWP pfnWndProc)
 MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
                                      MPARAM mp1, MPARAM mp2)
 {
-    WinDefWindowProc_Args a;
-    ULONG rc;
-
     F_DbgEnterContext("hwnd=%lu msg=0x%lx",
                       (unsigned long)hwnd, (unsigned long)msg);
 
-    a.hwnd = hwnd;
-    a.msg  = msg;
-    a.mp1  = mp1;
-    a.mp2  = mp2;
+    F_PmTypeInit();
+    const FS_MSGDESC *pDesc = F_PmTypeFindMsg(msg);
 
-    rc = SendWinAsync(NWinDefWindowProc, (ULONG)hwnd, &a, sizeof(a));
+    BYTE   blob1[F_PM_MAX_MARSHAL];
+    BYTE   blob2[F_PM_MAX_MARSHAL];
+    ULONG  cbBlob1 = 0, cbBlob2 = 0;
+    MPARAM wireMp1 = mp1;
+    MPARAM wireMp2 = mp2;
+
+    if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0) {
+        if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
+            cbBlob1 = F_PmPackParam(pDesc->dt1, (PVOID)mp1,
+                                    blob1, sizeof(blob1));
+            if (cbBlob1 == 0) {
+                F_DbgExitContext("0 (pack mp1 failed)");
+                return 0;
+            }
+        }
+        wireMp1 = 0;
+    }
+    if (pDesc && F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0) {
+        if (pDesc->dir2 == RUM_IN || pDesc->dir2 == RUM_INOUT) {
+            cbBlob2 = F_PmPackParam(pDesc->dt2, (PVOID)mp2,
+                                    blob2, sizeof(blob2));
+            if (cbBlob2 == 0) {
+                F_DbgExitContext("0 (pack mp2 failed)");
+                return 0;
+            }
+        }
+        wireMp2 = 0;
+    }
+
+    ULONG outReserve = 0;
+    if (pDesc) {
+        if (F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0 &&
+            (pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT))
+            outReserve += F_PM_MAX_MARSHAL;
+        if (F_PmTypeIsPointer(pDesc->dt2) && mp2 != 0 &&
+            (pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT))
+            outReserve += F_PM_MAX_MARSHAL;
+    }
+
+    ULONG cbTotal = sizeof(WinDefWindowProc_Args)
+                  + sizeof(ULONG) + cbBlob1
+                  + sizeof(ULONG) + cbBlob2
+                  + outReserve;
+    BYTE buf[sizeof(WinDefWindowProc_Args) + sizeof(ULONG) * 2 + F_PM_MAX_MARSHAL * 2];
+    if (cbTotal > sizeof(buf)) {
+        F_DbgExitContext("0 (payload too large)");
+        return 0;
+    }
+
+    WinDefWindowProc_Args *a = (WinDefWindowProc_Args *)buf;
+    a->hwnd = hwnd;
+    a->msg  = msg;
+    a->mp1  = wireMp1;
+    a->mp2  = wireMp2;
+
+    ULONG off = sizeof(WinDefWindowProc_Args);
+    *(ULONG *)(buf + off) = cbBlob1; off += sizeof(ULONG);
+    if (cbBlob1 > 0) { memcpy(buf + off, blob1, cbBlob1); off += cbBlob1; }
+    *(ULONG *)(buf + off) = cbBlob2; off += sizeof(ULONG);
+    if (cbBlob2 > 0) { memcpy(buf + off, blob2, cbBlob2); off += cbBlob2; }
+
+    ULONG rc = (outReserve > 0)
+             ? SendWinAsyncData(NWinDefWindowProc, (ULONG)hwnd, buf, cbTotal)
+             : SendWinAsync(NWinDefWindowProc, (ULONG)hwnd, buf, cbTotal);
+
+    if (pDesc && rc != 0 && outReserve > 0) {
+        off = sizeof(WinDefWindowProc_Args);
+        ULONG rCbBlob1 = *(ULONG *)(buf + off); off += sizeof(ULONG);
+        PBYTE pReply1  = buf + off;             off += rCbBlob1;
+        ULONG rCbBlob2 = *(ULONG *)(buf + off); off += sizeof(ULONG);
+        PBYTE pReply2  = buf + off;
+
+        if ((pDesc->dir1 == RUM_INOUT || pDesc->dir1 == RUM_OUT) &&
+            mp1 != 0 && rCbBlob1 > 0) {
+            F_PmUnpackReplyParam(pDesc->dt1, pReply1, rCbBlob1, (PVOID)mp1);
+        }
+        if ((pDesc->dir2 == RUM_INOUT || pDesc->dir2 == RUM_OUT) &&
+            mp2 != 0 && rCbBlob2 > 0) {
+            F_PmUnpackReplyParam(pDesc->dt2, pReply2, rCbBlob2, (PVOID)mp2);
+        }
+    }
+
     F_DbgExitContext("0x%lx", (unsigned long)rc);
     return (MRESULT)rc;
 }

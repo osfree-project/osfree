@@ -54,3 +54,7 @@ int    MandatoryDisplayCount(void);
 ULONG  MandatorySlot(int index);
 ULONG  MandatoryDisplaySlot(int index);
 int    HookedCount(void);
+
+// Temporary disable debug
+#define F_DbgCtxEnterf(x, ...) 0
+#define F_DbgCtxExitf(x, ...) {}

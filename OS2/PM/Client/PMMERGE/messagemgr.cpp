@@ -135,8 +135,29 @@ MRESULT APIENTRY Win32DispatchMsg(HAB hab, PQMSG pqmsg)
 /*!
 @brief Send a message synchronously, marshalling pointer parameters.
 */
+
 MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
 {
+    PFNWP pfn;
+
+    F_DbgEnterContext("hwnd=%d", hwnd);
+
+    /* Local dispatch: if the window has a client-side procedure
+     * (user class or built-in proxy), call it directly without a
+     * server round-trip. This matches PM semantics where SendMsg
+     * to a same-process window invokes the window procedure
+     * synchronously in the caller's context. */
+    pfn = Fc_WndQueryProc(hwnd);
+    if (pfn != NULL) {
+        MRESULT mres = pfn(hwnd, msg, mp1, mp2);
+        F_DbgExitContext("0x%lx (local send, hwnd=%lu, msg=0x%lx)",
+                         (unsigned long)mres,
+                         (unsigned long)hwnd,
+                         (unsigned long)msg);
+        return mres;
+    }
+
+    /* Server fallback: marshal and send over the wire. */
     F_PmTypeInit();
     const FS_MSGDESC *pDesc = F_PmTypeFindMsg(msg);
     
@@ -145,8 +166,6 @@ MRESULT APIENTRY Win32SendMsg(HWND hwnd, ULONG msg, MPARAM mp1, MPARAM mp2)
     ULONG cbBlob1 = 0, cbBlob2 = 0;
     MPARAM wireMp1 = mp1;
     MPARAM wireMp2 = mp2;
-
-    F_DbgEnterContext("hwnd=%d", hwnd);
 
     if (pDesc && F_PmTypeIsPointer(pDesc->dt1) && mp1 != 0) {
         if (pDesc->dir1 == RUM_IN || pDesc->dir1 == RUM_INOUT) {
