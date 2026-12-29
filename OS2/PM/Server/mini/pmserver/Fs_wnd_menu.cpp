@@ -216,6 +216,21 @@ void Fs_WndMenu::RecalcLayout()
     SHORT i;
     if (m_cItems <= 0) return;
 
+    if (m_ulId == FID_MINMAX) {
+        LONG btnW = (m_cx > 0) ? (m_cx / m_cItems) : F_MENU_ITEM_H;
+        LONG curX = 0L;
+        for (i = 0; i < m_cItems; i++) {
+            LONG rightX = (i == m_cItems - 1) ? m_cx : (curX + btnW);
+            m_aItems[i].iPosition       = i;
+            m_aItems[i].rclItem.xLeft   = curX;
+            m_aItems[i].rclItem.yBottom = 0L;
+            m_aItems[i].rclItem.xRight  = rightX;
+            m_aItems[i].rclItem.yTop    = (m_cy > 0) ? m_cy : F_MENU_ITEM_H;
+            curX = rightX;
+        }
+        return;
+    }
+
     if (IsActionBar()) {
         LONG curX = 2L;
         for (i = 0; i < m_cItems; i++) {
@@ -578,6 +593,61 @@ MPARAM mp1, MPARAM mp2)
             cy = m_cy;
             /* Menu background */
             SrvFillWindow(hdc, cx, cy, SYSCLR_MENU);
+            if (m_ulId == FID_MINMAX) {
+                for (i = 0; i < m_cItems; i++) {
+                    const RECTL &r = m_aItems[i].rclItem;
+                    BOOL bSel = (i == m_iSelected);
+                    BOOL bDis = ((m_aItems[i].afAttribute & MIA_DISABLED) != 0);
+                    LONG x0 = r.xLeft;
+                    LONG y0 = r.yBottom;
+                    LONG x1 = r.xRight - 1;
+                    LONG y1 = r.yTop - 1;
+                    LONG mx = (x0 + x1) / 2;
+                    LONG my = (y0 + y1) / 2;
+                    LONG k;
+
+                    if (x1 <= x0 || y1 <= y0) continue;
+
+                    /* Outer dark frame + 3D button bevel */
+                    SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
+                    SrvDrawLine(hdc, x0, y0, x1, y0);
+                    SrvDrawLine(hdc, x0, y1, x1, y1);
+                    SrvDrawLine(hdc, x0, y0, x0, y1);
+                    SrvDrawLine(hdc, x1, y0, x1, y1);
+
+                    if (x1 - x0 >= 4 && y1 - y0 >= 4) {
+                        SrvSetColor(hdc, bSel ? SYSCLR_BUTTONDARK : SYSCLR_BUTTONLIGHT);
+                        SrvDrawLine(hdc, x0 + 1, y0 + 1, x0 + 1, y1 - 1);
+                        SrvDrawLine(hdc, x0 + 1, y1 - 1, x1 - 1, y1 - 1);
+
+                        SrvSetColor(hdc, bSel ? SYSCLR_BUTTONLIGHT : SYSCLR_BUTTONDARK);
+                        SrvDrawLine(hdc, x0 + 1, y0 + 1, x1 - 1, y0 + 1);
+                        SrvDrawLine(hdc, x1 - 1, y0 + 1, x1 - 1, y1 - 1);
+                    }
+
+                    SrvSetColor(hdc, bDis ? SYSCLR_MENUDISABLEDTEXT : SYSCLR_MENUTEXT);
+                    if (m_aItems[i].id == SC_MINIMIZE) {
+                        /* Downward filled triangle */
+                        for (k = 0; k <= 3; k++) {
+                            SrvDrawLine(hdc, mx - k, my - 2 + k, mx + k, my - 2 + k);
+                        }
+                    } else if (m_aItems[i].id == SC_MAXIMIZE) {
+                        /* Upward filled triangle */
+                        for (k = 0; k <= 3; k++) {
+                            SrvDrawLine(hdc, mx - k, my + 2 - k, mx + k, my + 2 - k);
+                        }
+                    } else if (m_aItems[i].id == SC_RESTORE) {
+                        /* Opposing up & down triangles (OS/2 PM restore glyph) */
+                        for (k = 0; k <= 2; k++) {
+                            SrvDrawLine(hdc, mx - k, my + 4 - k, mx + k, my + 4 - k);
+                            SrvDrawLine(hdc, mx - k, my - 4 + k, mx + k, my - 4 + k);
+                        }
+                    }
+                }
+                F_DbgCtxExitf(ctx, "0 (painted minmax %ldx%ld, items=%d)",
+                              (long)cx, (long)cy, (int)m_cItems);
+                return 0;
+            }
             if (IsActionBar()) {
                 /* Bottom border line separating action bar from client area /
                 if (cx > 0 && cy > 0) {

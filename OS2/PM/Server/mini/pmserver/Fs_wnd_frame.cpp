@@ -97,7 +97,9 @@ void Fs_WndFrame::FormatFrame(Fs_WndList *pOwner)
             leftX += smW;
         }
         if (pMinMax) {
-            LONG mmW = (tbH * 2L <= (rightX - leftX)) ? (tbH * 2L) : (rightX - leftX);
+            LONG nBtns = SHORT1FROMMR(pMinMax->WndProc(pOwner, MM_QUERYITEMCOUNT, 0, 0));
+            LONG wantW = (nBtns > 0) ? (tbH * nBtns) : (tbH * 2L);
+            LONG mmW   = (wantW <= (rightX - leftX)) ? wantW : (rightX - leftX);
             rightX -= mmW;
             pMinMax->SetRect(rightX, tbY, mmW, tbH);
             pMinMax->ResetDC();

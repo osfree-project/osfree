@@ -472,9 +472,10 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         /* Min/Max buttons (FID_MINMAX). */
         if (a->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON)) {
             ULONG hwndMinMax = 0;
-            Fs_Wnd *pMinMax = m_wnds.Create(pThread->GetIHab(),
-                                            LOUSHORT((ULONG)(const void *)WC_MENU),
-                                            &hwndMinMax);
+            Fs_WndMenu *pMinMax = (Fs_WndMenu *)m_wnds.Create(
+                                      pThread->GetIHab(),
+                                      LOUSHORT((ULONG)(const void *)WC_MENU),
+                                      &hwndMinMax);
             if (!pMinMax) {
                 m_wnds.DestroyTree(hwndFrame);
                 return 0;
@@ -485,6 +486,16 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             pMinMax->SetParent(hwndFrame);
             pMinMax->SetOwner(hwndFrame);
             pMinMax->SetId(FID_MINMAX);
+            if (a->flCreateFlags & FCF_MINBUTTON) {
+                pMinMax->InsertEntry(MIT_END, MIS_BITMAP | MIS_SYSCOMMAND, 0,
+                                      SC_MINIMIZE, NULLHANDLE, 0, NULL);
+            }
+            if (a->flCreateFlags & FCF_MAXBUTTON) {
+                USHORT usMaxId = (flFrameStyle & WS_MAXIMIZED)
+                                 ? SC_RESTORE : SC_MAXIMIZE;
+                pMinMax->InsertEntry(MIT_END, MIS_BITMAP | MIS_SYSCOMMAND, 0,
+                                     usMaxId, NULLHANDLE, 0, NULL);
+            }
             m_wnds.PlaceWindow(hwndMinMax, (ULONG)HWND_TOP);
         }
 

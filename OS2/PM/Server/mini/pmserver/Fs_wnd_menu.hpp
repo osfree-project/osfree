@@ -43,6 +43,10 @@ public:
     virtual MRESULT WndProc(Fs_WndList *pOwner, ULONG msg,
                             MPARAM mp1, MPARAM mp2);
 
+    SHORT  InsertEntry(SHORT iPos, USHORT afStyle, USHORT afAttr,
+                       USHORT id, HWND hwndSubMenu, ULONG hItem,
+                       const char *pszText);
+
 private:
     Fs_MenuEntry m_aItems[F_MENU_MAX_ITEMS]; /*!< Ordered array of menu items. */
     SHORT        m_cItems;                   /*!< Active item count. */
@@ -90,9 +94,6 @@ private:
     void   ActivateItem(Fs_WndList *pOwner, SHORT idx, USHORT usCmdSrc, BOOL bPointer);
     void   EnterMenuMode(Fs_WndList *pOwner, BOOL bSelectFirst);
     void   ExitMenuMode(Fs_WndList *pOwner, BOOL bDismiss);
-    SHORT  InsertEntry(SHORT iPos, USHORT afStyle, USHORT afAttr,
-                       USHORT id, HWND hwndSubMenu, ULONG hItem,
-                       const char *pszText);
     BOOL   DeleteEntryAt(SHORT idx, BOOL bDestroySubmenu, Fs_WndList *pOwner);
     SHORT  NextSelectableIndex(SHORT startIdx, SHORT step) const;
 };
