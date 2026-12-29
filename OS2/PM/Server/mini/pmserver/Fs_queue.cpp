@@ -169,24 +169,36 @@ int Fs_Queue::FindMatchingIndex(HWND hwndFilter,
                                 ULONG msgFirst, ULONG msgLast,
                                 Fs_WndList *pWnds)
 {
-    int i;
+    int i = 0;
     int bestIdx  = -1;
     int bestPrio = 99;
 
     if (!m_pQueue) return -1;
-    for (i = 0; i < m_lLength; i++) {
+    while (i < m_lLength) {
         int prio;
+        if (pWnds && m_pQueue[i].hwnd != NULLHANDLE &&
+            pWnds->Find((ULONG)m_pQueue[i].hwnd) == NULL) {
+            if (i < m_lLength - 1) {
+                memmove(&m_pQueue[i], &m_pQueue[i + 1],
+                        (ULONG)(m_lLength - 1 - i) * (ULONG)sizeof(QMSG));
+            }
+            m_lLength--;
+            continue;
+        }
         if (!MsgPassesRange(m_pQueue[i].msg, msgFirst, msgLast))
-            continue;
+            { i++; continue; }
         if (!MsgPassesHwndFilter(pWnds, m_pQueue[i].hwnd, hwndFilter))
-            continue;
+            { i++; continue; }
         prio = MsgPriority(m_pQueue[i].msg);
         if (prio < bestPrio) {
             bestPrio = prio;
             bestIdx  = i;
             if (bestPrio == 1) break;
         }
+        i++;
     }
+    if (m_lLength == 0 && m_hevMsg)
+        DosResetEventSem(m_hevMsg, NULL);
     return bestIdx;
 }
 
