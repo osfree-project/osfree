@@ -289,6 +289,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
                            | FCF_SYSMENU
                            | FCF_MINBUTTON
                            | FCF_MAXBUTTON
+                           | FCF_CLOSEBUTTON
                            | FCF_SIZEBORDER
                            | FCF_DLGBORDER
                            | FCF_BORDER
@@ -471,9 +472,8 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             m_wnds.PlaceWindow(hwndTitle, (ULONG)HWND_TOP);
         }
 
-
-        /* Min/Max buttons (FID_MINMAX). */
-        if (a->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON)) {
+        /* Min/Max/Close buttons (FID_MINMAX). */
+        if (a->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON | FCF_CLOSEBUTTON)) {
             ULONG hwndMinMax = 0;
             Fs_WndMenu *pMinMax = (Fs_WndMenu *)m_wnds.Create(
                                       pThread->GetIHab(),
@@ -489,6 +489,10 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             pMinMax->SetParent(hwndFrame);
             pMinMax->SetOwner(hwndFrame);
             pMinMax->SetId(FID_MINMAX);
+            if (a->flCreateFlags & FCF_CLOSEBUTTON) {
+                pMinMax->InsertEntry(MIT_END, MIS_BITMAP | MIS_SYSCOMMAND, 0,
+                                     SC_CLOSE, NULLHANDLE, 0, NULL);
+            }
             if (a->flCreateFlags & FCF_MINBUTTON) {
                 pMinMax->InsertEntry(MIT_END, MIS_BITMAP | MIS_SYSCOMMAND, 0,
                                       SC_MINIMIZE, NULLHANDLE, 0, NULL);

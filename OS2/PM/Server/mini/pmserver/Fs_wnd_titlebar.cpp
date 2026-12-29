@@ -13,9 +13,7 @@
  * @return Nothing (constructor).
  */
 Fs_WndTitleBar::Fs_WndTitleBar()
-    : m_bHilited(TRUE),
-      m_bCloseCaptured(FALSE),
-      m_bClosePressed(FALSE)
+    : m_bHilited(TRUE)
 {
 }
 
@@ -25,39 +23,6 @@ Fs_WndTitleBar::Fs_WndTitleBar()
  */
 Fs_WndTitleBar::~Fs_WndTitleBar()
 {
-}
-
-/*!
- * @brief Compute the close-cross bounding box in window coordinates.
- * @param [out] prcl  Receives the close box rectangle.
- */
-void Fs_WndTitleBar::GetCloseRect(PRECTL prcl) const
-{
-    LONG s  = m_cy - 2 * 2L;
-    LONG x0;
-
-    if (s < 4) s = 4;
-    x0 = m_cx - s - 2L;
-    if (x0 < 2L) x0 = 2L;
-
-    prcl->xLeft   = x0;
-    prcl->yBottom = 2L;
-    prcl->xRight  = x0 + s;
-    prcl->yTop    = 2L + s;
-}
-
-/*!
- * @brief Test whether window-relative point (x, y) lies inside the close box.
- * @param [in] x  X coordinate relative to title bar.
- * @param [in] y  Y coordinate relative to title bar.
- * @return TRUE if inside the close box, FALSE otherwise.
- */
-BOOL Fs_WndTitleBar::IsPointInClose(SHORT x, SHORT y) const
-{
-    RECTL rcl;
-    GetCloseRect(&rcl);
-    return (x >= rcl.xLeft && x <= rcl.xRight &&
-            y >= rcl.yBottom && y <= rcl.yTop) ? TRUE : FALSE;
 }
 
 /*!
@@ -84,43 +49,19 @@ MRESULT Fs_WndTitleBar::WndProc(Fs_WndList *pOwner, ULONG msg,
     switch (msg) {
 
     case WM_PAINT: {
-        HDC   hdc;
-        RECTL rclClose;
-
-        hdc = EnsureDC();
+        HDC hdc = EnsureDC();
         if (hdc == NULLHANDLE) {
             F_DbgCtxExitf(ctx, "0 (no DC)");
             return 0;
         }
 
-        /* Background */
+        /* Title bar background fill */
         SrvFillWindow(hdc, m_cx, m_cy,
                       m_bHilited ? SYSCLR_ACTIVETITLE : SYSCLR_INACTIVETITLE);
 
-        /* Close cross at the right end of the bar */
-        GetCloseRect(&rclClose);
-
-        if (m_bClosePressed) {
-            POINTL    p0;
-            BOXPARAMS bp;
-
-            SrvSetColor(hdc, SYSCLR_BUTTONDARK);
-            p0.x = rclClose.xLeft; p0.y = rclClose.yBottom;
-            GreSetCurrentPosition(hdc, &p0);
-            bp.ptl.x = rclClose.xRight; bp.ptl.y = rclClose.yTop;
-            bp.sizl.cx = 0; bp.sizl.cy = 0;
-            GreBoxInterior(hdc, &bp);
-        }
-
-        SrvSetColor(hdc, SYSCLR_TITLETEXT);
-        SrvDrawLine(hdc, rclClose.xLeft,  rclClose.yBottom,
-                         rclClose.xRight, rclClose.yTop);
-        SrvDrawLine(hdc, rclClose.xRight, rclClose.yBottom,
-                         rclClose.xLeft,  rclClose.yTop);
-
-        F_DbgCtxExitf(ctx, "0 (painted %ldx%ld, hilite=%d, closePressed=%d)",
+        F_DbgCtxExitf(ctx, "0 (painted %ldx%ld, hilite=%d)",
                       (long)m_cx, (long)m_cy,
-                      (int)m_bHilited, (int)m_bClosePressed);
+                      (int)m_bHilited);
         return 0;
     }
 
@@ -140,17 +81,6 @@ MRESULT Fs_WndTitleBar::WndProc(Fs_WndList *pOwner, ULONG msg,
         return MRFROMLONG(m_bHilited);
 
     case WM_BUTTON1DOWN: {
-        SHORT mx = SHORT1FROMMP(mp1);
-        SHORT my = SHORT2FROMMP(mp1);
-
-        if (IsPointInClose(mx, my)) {
-            m_bCloseCaptured = TRUE;
-            m_bClosePressed  = TRUE;
-            if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
-            F_DbgCtxExitf(ctx, "1 (WM_BUTTON1DOWN on close)");
-            return MRFROMLONG(TRUE);
-        }
-
         /* Drag title bar -> initiate frame move tracking */
         if (pOwner && hwndNotify != 0) {
             pOwner->PostMsg(hwndNotify, WM_TRACKFRAME,
@@ -160,48 +90,9 @@ MRESULT Fs_WndTitleBar::WndProc(Fs_WndList *pOwner, ULONG msg,
         return MRFROMLONG(TRUE);
     }
 
-    case WM_MOUSEMOVE: {
-        if (m_bCloseCaptured) {
-            SHORT mx = SHORT1FROMMP(mp1);
-            SHORT my = SHORT2FROMMP(mp1);
-            BOOL  bInside = IsPointInClose(mx, my);
-            if (m_bClosePressed != bInside) {
-                m_bClosePressed = bInside;
-                if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
-            }
-            F_DbgCtxExitf(ctx, "1 (WM_MOUSEMOVE closePressed=%d)", (int)bInside);
-            return MRFROMLONG(TRUE);
-        }
-        break;
-    }
-
-    case WM_BUTTON1UP: {
-        if (m_bCloseCaptured) {
-            SHORT mx = SHORT1FROMMP(mp1);
-            SHORT my = SHORT2FROMMP(mp1);
-            BOOL  bInside = IsPointInClose(mx, my);
-
-            m_bCloseCaptured = FALSE;
-            if (m_bClosePressed) {
-                m_bClosePressed = FALSE;
-                if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
-            }
-            if (bInside && pOwner && hwndNotify != 0) {
-                pOwner->PostMsg(hwndNotify, WM_SYSCOMMAND,
-                                MPFROMSHORT(SC_CLOSE),
-                                MPFROM2SHORT(CMDSRC_OTHER, TRUE));
-            }
-            F_DbgCtxExitf(ctx, "1 (WM_BUTTON1UP close inside=%d)", (int)bInside);
-            return MRFROMLONG(TRUE);
-        }
-        break;
-    }
 
     case WM_BUTTON1DBLCLK: {
-        SHORT mx = SHORT1FROMMP(mp1);
-        SHORT my = SHORT2FROMMP(mp1);
-
-        if (!IsPointInClose(mx, my) && pOwner && hwndNotify != 0) {
+        if (pOwner && hwndNotify != 0) {
             Fs_Wnd *pFrame = pOwner->Find(hwndNotify);
             USHORT  usCmd  = (pFrame && (pFrame->GetStyle() & WS_MAXIMIZED))
                              ? SC_RESTORE : SC_MAXIMIZE;

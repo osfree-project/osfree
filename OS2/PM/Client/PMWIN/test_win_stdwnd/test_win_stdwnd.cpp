@@ -41,7 +41,7 @@ int main(void)
 {
     HAB   hab = WinInitialize(0);
     HMQ   hmq = WinCreateMsgQueue(hab, 0);
-    ULONG flFlags     = FCF_STANDARD;
+    ULONG flFlags     = FCF_STANDARD | FCF_CLOSEBUTTON;
     HWND  hwndFrame   = NULLHANDLE;
     HWND  hwndClient  = (HWND)0x1234;
     HWND  hwndTitle   = NULLHANDLE;

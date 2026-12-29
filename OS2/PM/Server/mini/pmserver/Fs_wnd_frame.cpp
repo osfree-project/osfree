@@ -10,7 +10,7 @@
  * @def F_TITLEBAR_HEIGHT
  * @brief Title bar height in pels (fallback for SV_CYTITLEBAR).
  */
-#define F_TITLEBAR_HEIGHT 20L
+#define F_TITLEBAR_HEIGHT 18L
 
 /*!
  * @brief Construct a WC_FRAME window.
@@ -32,7 +32,7 @@ Fs_WndFrame::~Fs_WndFrame()
  * @def F_MENUBAR_HEIGHT
  * @brief Action-bar menu height in pels (fallback for SV_CYMENU).
  */
-#define F_MENUBAR_HEIGHT  20L
+#define F_MENUBAR_HEIGHT  19L
 
 /*!
  * @brief Compute frame border thickness (x, y) from FS_* style bits.
@@ -53,6 +53,77 @@ static void GetFrameBorderSize(ULONG flStyle, LONG *pbx, LONG *pby)
         *pby = 0L;
     }
 }
+
+/*!
+ * @brief Draw an OS/2 Warp 4 3D frame border around the window.
+ * @param [in] hdc      Device context.
+ * @param [in] cx       Window width in pels.
+ * @param [in] cy       Window height in pels.
+ * @param [in] bx       Horizontal border thickness in pels.
+ * @param [in] by       Vertical border thickness in pels.
+ * @param [in] bActive  TRUE if the frame window is active.
+ */
+static void DrawWarp4FrameBorder(HDC hdc, LONG cx, LONG cy,
+                                 LONG bx, LONG by, BOOL bActive)
+{
+    LONG x1 = cx - 1;
+    LONG y1 = cy - 1;
+    LONG lBorderClr = bActive ? SYSCLR_ACTIVEBORDER : SYSCLR_INACTIVEBORDER;
+
+    if (cx <= 0 || cy <= 0) return;
+
+    /* Fill entire frame area with border background colour */
+//    SrvFillWindow(hdc, cx, cy, lBorderClr);
+
+    if (bx <= 0 || by <= 0) return;
+/*
+    if (bx == 1 && by == 1) {
+        SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
+        SrvDrawLine(hdc, 0,  0,  x1 + 1, 0);
+        SrvDrawLine(hdc, 0,  y1, x1 + 1, y1);
+        SrvDrawLine(hdc, 0,  0,  0,  y1 + 1);
+        SrvDrawLine(hdc, x1, 0,  x1, y1 + 1);
+        return;
+    }
+*/
+    /* Outer 1px 3D highlight (top & left white, bottom & right dark grey) */
+    SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+    SrvDrawLine(hdc, 0, y1, x1 + 1, y1);
+    SrvDrawLine(hdc, 0, 0,  0,  y1 + 1);
+
+    SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+    SrvDrawLine(hdc, 0,  0, x1 + 1, 0);
+    SrvDrawLine(hdc, x1, 0, x1, y1 + 1);
+
+    /* Second outer bevel line for thick FS_SIZEBORDER / FS_DLGBORDER */
+    if (bx >= 3 && by >= 3) {
+        SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+        SrvDrawLine(hdc, 1, y1 - 1, x1,     y1 - 1);
+        SrvDrawLine(hdc, 1, 1,      1,      y1);
+
+        SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+        SrvDrawLine(hdc, 1,      1, x1,     1);
+        SrvDrawLine(hdc, x1 - 1, 1, x1 - 1, y1);
+    }
+
+    /* Inner recessed 1px edge framing the interior controls */
+/*    if (bx >= 4 && by >= 4) {
+        LONG ix0 = bx - 1;
+        LONG iy0 = by - 1;
+        LONG ix1 = cx - bx;
+        LONG iy1 = cy - by;
+        if (ix1 > ix0 && iy1 > iy0) {
+            SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+            SrvDrawLine(hdc, ix0, iy1, ix1 + 1, iy1);
+            SrvDrawLine(hdc, ix0, iy0, ix0,     iy1 + 1);
+
+            SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+            SrvDrawLine(hdc, ix0, iy0, ix1 + 1, iy0);
+            SrvDrawLine(hdc, ix1, iy0, ix1,     iy1 + 1);
+        }
+    }*/
+}
+
 
 /*!
  * @brief Lay out frame controls and client in frame-relative coordinates.
@@ -98,7 +169,8 @@ void Fs_WndFrame::FormatFrame(Fs_WndList *pOwner)
         }
         if (pMinMax) {
             LONG nBtns = SHORT1FROMMR(pMinMax->WndProc(pOwner, MM_QUERYITEMCOUNT, 0, 0));
-            LONG wantW = (nBtns > 0) ? (tbH * nBtns) : (tbH * 2L);
+            LONG gap   = (nBtns > 1) ? (nBtns - 1) : 0L;
+            LONG wantW = (nBtns > 0) ? (tbH * nBtns + gap) : (tbH * 2L + 1L);
             LONG mmW   = (wantW <= (rightX - leftX)) ? wantW : (rightX - leftX);
             rightX -= mmW;
             pMinMax->SetRect(rightX, tbY, mmW, tbH);
@@ -158,18 +230,21 @@ MRESULT Fs_WndFrame::WndProc(Fs_WndList *pOwner, ULONG msg,
     switch (msg) {
 
     case WM_PAINT: {
-        HDC hdc = EnsureDC();
+        HDC  hdc = EnsureDC();
+        LONG bx, by;
         if (hdc == NULLHANDLE) {
             F_DbgCtxExitf(ctx, "0 (no DC)");
             return 0;
         }
-        SrvFrameWindow(hdc, m_cx, m_cy, SYSCLR_WINDOWFRAME);
+        GetFrameBorderSize(m_flStyle, &bx, &by);
+        DrawWarp4FrameBorder(hdc, m_cx, m_cy, bx, by, TRUE);
         F_DbgCtxExitf(ctx, "0 (painted %ldx%ld)", (long)m_cx, (long)m_cy);
         return 0;
     }
 
     case WM_SIZE: {
         FormatFrame(pOwner);
+        if (pOwner) pOwner->PostMsg(m_iHwnd, WM_PAINT, 0, 0);
         F_DbgCtxExitf(ctx, "0 (WM_SIZE: %ldx%ld)", (long)m_cx, (long)m_cy);
         return 0;
     }
