@@ -93,14 +93,6 @@ int main(void)
         WinSendMsg(hwndMenu, MM_INSERTITEM, MPFROMP(&mi), MPFROMP("Help"));
     }
 
-    /* Paint frame and its standard controls */
-    WinSendMsg(hwndFrame, WM_PAINT, 0, 0);
-    if (hwndSysMenu != NULLHANDLE) WinSendMsg(hwndSysMenu, WM_PAINT, 0, 0);
-    if (hwndTitle   != NULLHANDLE) WinSendMsg(hwndTitle,   WM_PAINT, 0, 0);
-    if (hwndMinMax  != NULLHANDLE) WinSendMsg(hwndMinMax,  WM_PAINT, 0, 0);
-    if (hwndMenu    != NULLHANDLE) WinSendMsg(hwndMenu,    WM_PAINT, 0, 0);
-
-    /* Drain any queued messages */
     while (WinPeekMsg(hab, &qmsg, NULLHANDLE, 0, 0, PM_REMOVE)) {
         if (qmsg.msg == WM_QUIT)
             break;

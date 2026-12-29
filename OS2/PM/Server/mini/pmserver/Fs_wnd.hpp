@@ -343,6 +343,10 @@ public:
     /*! @brief Re-apply DC origin and clip for hwnd and all its descendants. */
     void ResetTreeDC(ULONG hwnd);
 
+    /*! @brief Invalidate hwnd and all visible descendants top-down (parent before children). */
+    void InvalidateTree(ULONG hwnd);
+
+
 private:
     void Lock();
     void Unlock();

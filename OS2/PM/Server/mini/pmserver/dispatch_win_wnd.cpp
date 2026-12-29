@@ -270,6 +270,10 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
          * re-orders siblings. */
         m_wnds.PlaceWindow(hwnd, hwndBehind);
 
+        if ((a->flStyle & WS_VISIBLE) && a->cx > 0 && a->cy > 0) {
+            m_wnds.InvalidateRect(hwnd, NULL, TRUE);
+        }
+
         F_DbgCtxExitf(ctx, "hwnd=%lu", (unsigned long)hwnd);
         return hwnd;
     }
@@ -505,6 +509,9 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
 
         if (a->flCreateFlags & FCF_SHELLPOSITION) {
             ((Fs_WndFrame *)pFrame)->FormatFrame(&m_wnds);
+            if (a->flStyle & WS_VISIBLE) {
+                m_wnds.InvalidateTree(hwndFrame);
+            }
         }
 
         /* Per OS/2 PM (EDM2 WinCreateStdWindow), one-shot creation flags
@@ -567,6 +574,13 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         }
 
         pWnd->SetVisible(bNewVisible);
+        if (!bWasVisible && bNewVisible) {
+            m_wnds.InvalidateTree((ULONG)a->hwnd);
+        } else if (bWasVisible && !bNewVisible) {
+            LONG sx, sy;
+            pWnd->GetScreenOrigin(&sx, &sy);
+            m_wnds.InvalidateRect(sx, sy, pWnd->GetCx(), pWnd->GetCy(), (ULONG)a->hwnd);
+        }
         return 1;
     }
 
@@ -575,6 +589,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         Fs_Wnd *pWnd;
         HDC     hdc;
         BOOL    bWasVisible, bNewVisible;
+        LONG    oldSx, oldSy;
         LONG    oldCx, oldCy;
 
         if (!pArgs || cbArgs < sizeof(WinSetWindowPos_Args)) return 0;
@@ -585,6 +600,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         hdc = pWnd->GetDC();
         bWasVisible = pWnd->IsVisible();
         bNewVisible = bWasVisible;
+        pWnd->GetScreenOrigin(&oldSx, &oldSy);
         oldCx = pWnd->GetCx();
         oldCy = pWnd->GetCy();
         if (a->fl & SWP_SHOW) bNewVisible = TRUE;
@@ -645,6 +661,17 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
          * SWP_ZORDER is selected, per OS/2 PM WinSetWindowPos. */
         if (a->fl & SWP_ZORDER)
             m_wnds.PlaceWindow((ULONG)a->hwnd, (ULONG)a->hwndInsertBehind);
+
+        /* Per OS/2 PM (EDM2 WinSetWindowPos): expose uncovered area and
+         * invalidate the window/children when shown, moved or resized. */
+        if (bWasVisible && (!bNewVisible || (a->fl & (SWP_MOVE | SWP_SIZE)))) {
+            if (oldCx > 0 && oldCy > 0)
+                m_wnds.InvalidateRect(oldSx, oldSy, oldCx, oldCy, (ULONG)a->hwnd);
+        }
+        if (bNewVisible &&
+            (!bWasVisible || (a->fl & (SWP_MOVE | SWP_SIZE | SWP_SHOW)))) {
+            m_wnds.InvalidateTree((ULONG)a->hwnd);
+        }
 
         return 1;
     }

@@ -1037,8 +1037,7 @@ void Fs_WndList::InvalidateRect(LONG x, LONG y, LONG cx, LONG cy,
         if (pWnd->GetHwnd() == hwndExclude) continue;
         if (!pWnd->IsVisible()) continue;
 
-        rx  = pWnd->GetX();
-        ry  = pWnd->GetY();
+        pWnd->GetScreenOrigin(&rx, &ry);
         rcx = pWnd->GetCx();
         rcy = pWnd->GetCy();
         if (rcx <= 0 || rcy <= 0) continue;
@@ -1051,7 +1050,8 @@ void Fs_WndList::InvalidateRect(LONG x, LONG y, LONG cx, LONG cy,
 
         if (ix1 > ix0 && iy1 > iy0) {
             /* Rectangles intersect: schedule a repaint. */
-            PostMsg(pWnd->GetHwnd(), WM_PAINT, 0, 0);
+            if (pWnd->AddUpdateRect(NULL))
+                PostMsg(pWnd->GetHwnd(), WM_PAINT, 0, 0);
         }
     }
     Unlock();
@@ -1194,6 +1194,36 @@ void Fs_WndList::ResetTreeDC(ULONG hwnd)
                 m_apWnds[i]->GetParent() == cur &&
                 nStack < F_MAX_WINDOWS) {
                 stack[nStack++] = m_apWnds[i]->GetHwnd();
+            }
+        }
+    }
+}
+
+/*!
+ * @brief Invalidate hwnd and all visible descendants top-down (parent before children).
+ * @param [in] hwnd  Root window handle.
+ */
+void Fs_WndList::InvalidateTree(ULONG hwnd)
+{
+    ULONG queue[F_MAX_WINDOWS];
+    int   head = 0, tail = 0, i;
+
+    if (hwnd == 0) return;
+    queue[tail++] = hwnd;
+    while (head < tail) {
+        ULONG cur = queue[head++];
+        Fs_Wnd *pCur = Find(cur);
+        if (!pCur || !pCur->IsVisible())
+            continue;
+        if (pCur->GetCx() > 0 && pCur->GetCy() > 0) {
+            InvalidateRect(cur, NULL, TRUE);
+        }
+        for (i = 0; i < F_MAX_WINDOWS; i++) {
+            if (m_apWnds[i] &&
+                m_apWnds[i]->GetParent() == cur &&
+                m_apWnds[i]->IsVisible() &&
+                tail < F_MAX_WINDOWS) {
+                queue[tail++] = m_apWnds[i]->GetHwnd();
             }
         }
     }
