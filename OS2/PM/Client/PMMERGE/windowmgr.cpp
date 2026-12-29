@@ -542,6 +542,25 @@ BOOL APIENTRY Win32EndPaint(HPS hps)
 }
 
 /*!
+ * @brief Find a child window by its parent and ID.
+ * @param [in] hwndParent  Parent window handle.
+ * @param [in] id          Child window ID.
+ * @return Child window handle, or NULLHANDLE if not found.
+ */
+HWND APIENTRY Win32WindowFromID(HWND hwndParent, ULONG id)
+{
+    WinWindowFromID_Args a;
+    ULONG rc;
+    F_DbgEnterContext("parent=%lu id=0x%lx",
+                      (unsigned long)hwndParent, (unsigned long)id);
+    a.hwndParent = hwndParent;
+    a.id         = id;
+    rc = SendWinAsync(NWinWindowFromID, (ULONG)hwndParent, &a, sizeof(a));
+    F_DbgExitContext("hwnd=%lu", (unsigned long)rc);
+    return (HWND)rc;
+}
+
+/*!
  * @brief Create a standard frame window (frame + titlebar + client).
  *
  * Mirrors OS/2 PM WinCreateStdWindow:
@@ -587,6 +606,11 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
 
     if (phwndClient) *phwndClient = NULLHANDLE;
 
+    if (!pflCreateFlags) {
+        F_DbgExitContext("NULLHANDLE (null pflCreateFlags)");
+        return NULLHANDLE;
+    }
+
     cbTitle = pszTitle       ? (ULONG)strlen(pszTitle)       : 0;
     if (cbClass > 255) cbClass = 255;
     if (cbTitle > 255) cbTitle = 255;
@@ -622,6 +646,30 @@ HWND APIENTRY Win32CreateStdWindow(HWND hwndParent, ULONG flStyle,
     if (a->hwndClient != NULLHANDLE && pClsWire != NULL) {
         pfnClient = Fc_ClassResolveProc(pClsWire, cbClass);
         if (pfnClient) Fc_WndRecord(a->hwndClient, (HWND)rc, pfnClient);
+    }
+    if (a->flCreateFlags & FCF_TITLEBAR) {
+        HWND hwndTb = Win32WindowFromID((HWND)rc, FID_TITLEBAR);
+        if (hwndTb)
+            Fc_WndRecord(hwndTb, (HWND)rc,
+                         Fc_QueryClassProxy((ATOM)LOUSHORT((ULONG)(const void *)WC_TITLEBAR)));
+    }
+    if (a->flCreateFlags & FCF_SYSMENU) {
+        HWND hwndSm = Win32WindowFromID((HWND)rc, FID_SYSMENU);
+        if (hwndSm)
+            Fc_WndRecord(hwndSm, (HWND)rc,
+                         Fc_QueryClassProxy((ATOM)LOUSHORT((ULONG)(const void *)WC_MENU)));
+    }
+    if (a->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON)) {
+        HWND hwndMm = Win32WindowFromID((HWND)rc, FID_MINMAX);
+        if (hwndMm)
+            Fc_WndRecord(hwndMm, (HWND)rc,
+                         Fc_QueryClassProxy((ATOM)LOUSHORT((ULONG)(const void *)WC_MENU)));
+    }
+    if (a->flCreateFlags & FCF_MENU) {
+        HWND hwndMn = Win32WindowFromID((HWND)rc, FID_MENU);
+        if (hwndMn)
+            Fc_WndRecord(hwndMn, (HWND)rc,
+                         Fc_QueryClassProxy((ATOM)LOUSHORT((ULONG)(const void *)WC_MENU)));
     }
     F_DbgExitContext("hwndFrame=%lu, hwndClient=%lu",
                      (unsigned long)rc,
@@ -900,24 +948,6 @@ MRESULT APIENTRY Win32DefWindowProc(HWND hwnd, ULONG msg,
     mres = Fc_SendServerWndCall(NWinDefWindowProc, hwnd, msg, mp1, mp2);
     F_DbgExitContext("0x%lx", (unsigned long)mres);
     return mres;
-}
-/*!
- * @brief Find a child window by its parent and ID.
- * @param [in] hwndParent  Parent window handle.
- * @param [in] id          Child window ID.
- * @return Child window handle, or NULLHANDLE if not found.
- */
-HWND APIENTRY Win32WindowFromID(HWND hwndParent, ULONG id)
-{
-    WinWindowFromID_Args a;
-    ULONG rc;
-    F_DbgEnterContext("parent=%lu id=0x%lx",
-                      (unsigned long)hwndParent, (unsigned long)id);
-    a.hwndParent = hwndParent;
-    a.id         = id;
-    rc = SendWinAsync(NWinWindowFromID, (ULONG)hwndParent, &a, sizeof(a));
-    F_DbgExitContext("hwnd=%lu", (unsigned long)rc);
-    return (HWND)rc;
 }
 
 HAB APIENTRY Win32Initialize(ULONG flOptions)

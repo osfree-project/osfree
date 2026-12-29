@@ -281,7 +281,24 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         ULONG  hwndParent;
         ULONG  hwndFrame = 0, hwndTitle = 0, hwndClient = 0;
         Fs_Wnd *pParent, *pFrame, *pTitle, *pClient;
-        ULONG  flSupported = FCF_TITLEBAR;   /* only what we can honour */
+        ULONG  flSupported = FCF_TITLEBAR
+                           | FCF_SYSMENU
+                           | FCF_MINBUTTON
+                           | FCF_MAXBUTTON
+                           | FCF_SIZEBORDER
+                           | FCF_DLGBORDER
+                           | FCF_BORDER
+                           | FCF_MENU
+                           | FCF_ICON
+                           | FCF_ACCELTABLE
+                           | FCF_SHELLPOSITION
+                           | FCF_TASKLIST
+                           | FCF_SCREENALIGN
+                           | FCF_MOUSEALIGN
+                           | FCF_SYSMODAL
+                           | FCF_NOBYTEALIGN;
+        ULONG  flFrameStyle;
+        LONG   fx = 0, fy = 0, fcx = 0, fcy = 0;
         int    ctx;
 
         if (!a || cbArgs < sizeof(*a)) return 0;
@@ -343,6 +360,26 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             }
         }
 
+        /* Map frame-specific FCF_* bits onto the frame window's FS_* style. */
+        flFrameStyle = a->flStyle;
+        if (a->flCreateFlags & FCF_SIZEBORDER)  flFrameStyle |= FS_SIZEBORDER;
+        if (a->flCreateFlags & FCF_DLGBORDER)   flFrameStyle |= FS_DLGBORDER;
+        if (a->flCreateFlags & FCF_BORDER)      flFrameStyle |= FS_BORDER;
+        if (a->flCreateFlags & FCF_SCREENALIGN) flFrameStyle |= FS_SCREENALIGN;
+        if (a->flCreateFlags & FCF_MOUSEALIGN)  flFrameStyle |= FS_MOUSEALIGN;
+        if (a->flCreateFlags & FCF_SYSMODAL)    flFrameStyle |= FS_SYSMODAL;
+        if (a->flCreateFlags & FCF_NOBYTEALIGN) flFrameStyle |= FS_NOBYTEALIGN;
+        if (a->flCreateFlags & FCF_ICON)        flFrameStyle |= FS_ICON;
+        if (a->flCreateFlags & FCF_ACCELTABLE)  flFrameStyle |= FS_ACCELTABLE;
+        if (a->flCreateFlags & FCF_TASKLIST)    flFrameStyle |= FS_TASKLIST;
+
+        if (a->flCreateFlags & FCF_SHELLPOSITION) {
+            fx  = 40;
+            fy  = 40;
+            fcx = 480;
+            fcy = 320;
+        }
+
         /* Frame: WC_FRAME. Per PM: without FCF_SHELLPOSITION the frame
          * is created 0x0; the caller sizes it with WinSetWindowPos. */
         pFrame = m_wnds.Create(pThread->GetIHab(),
@@ -352,8 +389,8 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             F_DbgCtxExitf(ctx, "NULLHANDLE (frame create failed)");
             return 0;
        }
-        pFrame->SetRect(0, 0, 0, 0);
-        pFrame->SetStyle(a->flStyle);
+        pFrame->SetRect(fx, fy, fcx, fcy);
+        pFrame->SetStyle(flFrameStyle);
         pFrame->SetVisible((a->flStyle & WS_VISIBLE) ? TRUE : FALSE);
         pFrame->SetTitle(szTitle);
         pFrame->SetParent(hwndParent);
@@ -388,6 +425,25 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             m_wnds.PlaceWindow(hwndClient, (ULONG)HWND_TOP);
         }
 
+        /* System menu (FID_SYSMENU). */
+        if (a->flCreateFlags & FCF_SYSMENU) {
+            ULONG hwndSysMenu = 0;
+            Fs_Wnd *pSysMenu = m_wnds.Create(pThread->GetIHab(),
+                                             LOUSHORT((ULONG)(const void *)WC_MENU),
+                                             &hwndSysMenu);
+            if (!pSysMenu) {
+                m_wnds.DestroyTree(hwndFrame);
+                return 0;
+            }
+            pSysMenu->SetRect(0, 0, 0, 0);
+            pSysMenu->SetStyle(MS_ACTIONBAR | WS_VISIBLE);
+            pSysMenu->SetVisible(TRUE);
+            pSysMenu->SetParent(hwndFrame);
+            pSysMenu->SetOwner(hwndFrame);
+            pSysMenu->SetId(FID_SYSMENU);
+            m_wnds.PlaceWindow(hwndSysMenu, (ULONG)HWND_TOP);
+        }
+
         /* Title bar (only when FCF_TITLEBAR is requested). */
         if (a->flCreateFlags & FCF_TITLEBAR) {
             pTitle = m_wnds.Create(pThread->GetIHab(),
@@ -403,10 +459,57 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             pTitle->SetVisible(TRUE);
             pTitle->SetTitle(szTitle);
             pTitle->SetParent(hwndFrame);
+            pTitle->SetOwner(hwndFrame);
             pTitle->SetId(FID_TITLEBAR);
             m_wnds.PlaceWindow(hwndTitle, (ULONG)HWND_TOP);
         }
 
+
+        /* Min/Max buttons (FID_MINMAX). */
+        if (a->flCreateFlags & (FCF_MINBUTTON | FCF_MAXBUTTON)) {
+            ULONG hwndMinMax = 0;
+            Fs_Wnd *pMinMax = m_wnds.Create(pThread->GetIHab(),
+                                            LOUSHORT((ULONG)(const void *)WC_MENU),
+                                            &hwndMinMax);
+            if (!pMinMax) {
+                m_wnds.DestroyTree(hwndFrame);
+                return 0;
+            }
+            pMinMax->SetRect(0, 0, 0, 0);
+            pMinMax->SetStyle(MS_ACTIONBAR | WS_VISIBLE);
+            pMinMax->SetVisible(TRUE);
+            pMinMax->SetParent(hwndFrame);
+            pMinMax->SetOwner(hwndFrame);
+            pMinMax->SetId(FID_MINMAX);
+            m_wnds.PlaceWindow(hwndMinMax, (ULONG)HWND_TOP);
+        }
+
+        /* Action-bar menu (FID_MENU). */
+        if (a->flCreateFlags & FCF_MENU) {
+            ULONG hwndMenu = 0;
+            Fs_Wnd *pMenu = m_wnds.Create(pThread->GetIHab(),
+                                          LOUSHORT((ULONG)(const void *)WC_MENU),
+                                          &hwndMenu);
+            if (!pMenu) {
+                m_wnds.DestroyTree(hwndFrame);
+                return 0;
+            }
+            pMenu->SetRect(0, 0, 0, 0);
+            pMenu->SetStyle(MS_ACTIONBAR | WS_VISIBLE);
+            pMenu->SetVisible(TRUE);
+            pMenu->SetParent(hwndFrame);
+            pMenu->SetOwner(hwndFrame);
+            pMenu->SetId(FID_MENU);
+            m_wnds.PlaceWindow(hwndMenu, (ULONG)HWND_TOP);
+        }
+
+        if (a->flCreateFlags & FCF_SHELLPOSITION) {
+            ((Fs_WndFrame *)pFrame)->FormatFrame(&m_wnds);
+        }
+
+        /* Per OS/2 PM (EDM2 WinCreateStdWindow), one-shot creation flags
+         * are cleared in the returned flCreateFlags. */
+        a->flCreateFlags &= ~(FCF_SHELLPOSITION | FCF_TASKLIST);
 
         /* hwndClient is an out field; pcbPayload = cbArgs so the caller
          * gets the whole struct back. hwndFrame is the ulResult. */
@@ -472,6 +575,7 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         Fs_Wnd *pWnd;
         HDC     hdc;
         BOOL    bWasVisible, bNewVisible;
+        LONG    oldCx, oldCy;
 
         if (!pArgs || cbArgs < sizeof(WinSetWindowPos_Args)) return 0;
         a = (PWinSetWindowPos_Args)pArgs;
@@ -481,6 +585,8 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         hdc = pWnd->GetDC();
         bWasVisible = pWnd->IsVisible();
         bNewVisible = bWasVisible;
+        oldCx = pWnd->GetCx();
+        oldCy = pWnd->GetCy();
         if (a->fl & SWP_SHOW) bNewVisible = TRUE;
         if (a->fl & SWP_HIDE) bNewVisible = FALSE;
 
@@ -494,49 +600,46 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         if (a->fl & SWP_SIZE) pWnd->SetSize(a->cx, a->cy);
         pWnd->SetVisible(bNewVisible);
 
-        /* Per OS/2 PM, WM_SIZE is sent to the window whose size
-         * changed. Here it is posted to the owning HAB queue; the
-         * client picks it up in WinGetMsg and dispatches it via
-         * WinDispatchMsg, which reaches Fs_Wnd::FrameWndProc. */
+        /* Per OS/2 PM (EDM2 WinSetWindowPos), WM_SIZE is sent synchronously
+         * when SWP_SIZE changes the window size. */
         if (a->fl & SWP_SIZE) {
             Fs_Hab *pHabSize = m_habs.FindByIHab(pWnd->GetHab());
-            if (pHabSize && pHabSize->GetQueue()) {
-                QMSG qm;
-                qm.hwnd  = a->hwnd;
-                qm.msg   = WM_SIZE;
-                qm.mp1   = 0;
-                qm.mp2   = 0;
-                qm.time  = 0;
-                qm.ptl.x = 0;
-                qm.ptl.y = 0;
-                pHabSize->GetQueue()->Add(&qm);
-            }
+            m_wnds.DispatchMsg(a->hwnd, WM_SIZE,
+                               MPFROM2SHORT((USHORT)oldCx, (USHORT)oldCy),
+                               MPFROM2SHORT((USHORT)pWnd->GetCx(), (USHORT)pWnd->GetCy()));
         }
 
         if (hdc != NULLHANDLE) {
             if (bNewVisible) {
                 /* Re-setup DC with the new origin and clip. */
+                LONG sx, sy;
                 RECTL rcl;
+                pWnd->GetScreenOrigin(&sx, &sy);
                 rcl.xLeft   = 0;
                 rcl.yBottom = 0;
                 rcl.xRight  = pWnd->GetCx();
                 rcl.yTop    = pWnd->GetCy();
                 GreSetupDC(hdc, 0,
-                           (LONG)pWnd->GetX(), (LONG)pWnd->GetY(),
+                           sx, sy,
                            &rcl,
                            SETUPDC_VISRGN | SETUPDC_ORIGIN);
             } else {
                 RECTL rclEmpty;
+                LONG sx, sy;
+                pWnd->GetScreenOrigin(&sx, &sy);
                 rclEmpty.xLeft   = 0;
                 rclEmpty.yBottom = 0;
                 rclEmpty.xRight  = 0;
                 rclEmpty.yTop    = 0;
                 GreSetupDC(hdc, 0,
-                           (LONG)pWnd->GetX(), (LONG)pWnd->GetY(),
+                           sx, sy,
                            &rclEmpty,
                            SETUPDC_VISRGN);
             }
         }
+
+        if (a->fl & (SWP_MOVE | SWP_SIZE))
+            m_wnds.ResetTreeDC((ULONG)a->hwnd);
 
         /* SWP_ZORDER: hwndInsertBehind is honoured only when
          * SWP_ZORDER is selected, per OS/2 PM WinSetWindowPos. */

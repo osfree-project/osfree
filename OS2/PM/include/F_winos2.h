@@ -2080,12 +2080,6 @@ __declspec(dllimport) BOOL   __stdcall ResetEvent(HANDLE hEvent);
 #define WS_MAXIMIZED       0x00800000
 #define WS_ANIMATE         0x00400000
 
-  #define SWP_SIZE     0x0001UL
-  #define SWP_MOVE     0x0002UL
-  #define SWP_ZORDER   0x0004UL
-  #define SWP_SHOW     0x0008UL
-  #define SWP_HIDE     0x0010UL
-
 #define CMDSRC_PUSHBUTTON  1
 #define CMDSRC_MENU        2
 #define CMDSRC_ACCELERATOR 3
@@ -3622,6 +3616,23 @@ HATOMTBL APIENTRY WinQuerySystemAtomTable(VOID);
 
 #ifdef INCL_WINWINDOWMGR
 
+#define SWP_SIZE            0x0001
+#define SWP_MOVE            0x0002
+#define SWP_ZORDER          0x0004
+#define SWP_SHOW            0x0008
+#define SWP_HIDE            0x0010
+#define SWP_NOREDRAW        0x0020
+#define SWP_NOADJUST        0x0040
+#define SWP_ACTIVATE        0x0080
+#define SWP_DEACTIVATE      0x0100
+#define SWP_EXTSTATECHANGE  0x0200
+#define SWP_MINIMIZE        0x0400
+#define SWP_MAXIMIZE        0x0800
+#define SWP_RESTORE         0x1000
+#define SWP_FOCUSACTIVATE   0x2000
+#define SWP_FOCUSDEACTIVATE 0x4000
+#define SWP_NOAUTOCLOSE     0x8000
+
 typedef struct _CLASSINFO {
     ULONG     flClassStyle;
     PFNWP     pfnWindowProc;
@@ -3678,6 +3689,7 @@ BOOL    APIENTRY WinShowWindow(HWND,BOOL);
 BOOL    APIENTRY WinTerminate(HAB);
 BOOL    APIENTRY WinUpdateWindow(HWND);
 HWND    APIENTRY WinWindowFromID(HWND,ULONG);
+PFNWP   APIENTRY WinSubclassWindow(HWND,PFNWP);
 
 #endif
 

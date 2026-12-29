@@ -15,6 +15,9 @@ public:
     Fs_WndFrame();
     virtual ~Fs_WndFrame();
 
+    /*! @brief Lay out standard frame controls and client inside current bounds. */
+    void FormatFrame(Fs_WndList *pOwner);
+
     virtual MRESULT WndProc(Fs_WndList *pOwner, ULONG msg,
                             MPARAM mp1, MPARAM mp2);
 };

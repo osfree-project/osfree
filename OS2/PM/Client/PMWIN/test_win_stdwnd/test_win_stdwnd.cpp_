@@ -1,0 +1,219 @@
+/*!
+ * @file test_win_stdwnd.cpp
+ * @brief Verification tests for WinCreateStdWindow per OS/2 PM (EDM2) spec.
+ */
+#define INCL_PM
+#define INCL_DOS
+#include <F_platform.h>
+
+#include <stdio.h>
+#include <string.h>
+
+/*! @brief Passed assertion counter. */
+static int g_cPass = 0;
+/*! @brief Failed assertion counter. */
+static int g_cFail = 0;
+
+/*!
+ * @brief Record a single test assertion result.
+ * @param [in] cond     Assertion condition.
+ * @param [in] pszName  Human-readable assertion description.
+ */
+static void check(BOOL cond, const char *pszName)
+{
+    if (cond) {
+        printf("[PASS] %s\n", pszName);
+        g_cPass++;
+    } else {
+        printf("[FAIL] %s\n", pszName);
+        g_cFail++;
+    }
+}
+
+/*! @brief Number of WM_SIZE calls received by StdClientWndProc. */
+static int    g_cClientSize   = 0;
+/*! @brief Last client width received in WM_SIZE. */
+static SHORT  g_cxClientLast  = 0;
+/*! @brief Last client height received in WM_SIZE. */
+static SHORT  g_cyClientLast  = 0;
+/*! @brief Number of WM_CLOSE calls received by StdClientWndProc. */
+static int    g_cClientClose  = 0;
+/*! @brief Whether StdClientWndProc posts WM_QUIT on WM_CLOSE. */
+static BOOL   g_bPostQuitOnClose = FALSE;
+
+/*!
+ * @brief Window procedure for the test client class.
+ * @param [in] hwnd  Client window handle.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return Message result (MRESULT).
+ */
+#undef EXPENTRY
+#if defined(__OS2__) || defined(__OS2V2__)
+#define EXPENTRY _syscall
+#else
+#define EXPENTRY _stdcall
+#endif
+
+static MRESULT EXPENTRY StdClientWndProc(HWND hwnd, ULONG msg,
+                                         MPARAM mp1, MPARAM mp2)
+{
+    switch (msg) {
+    case WM_SIZE:
+        g_cClientSize++;
+        g_cxClientLast = SHORT1FROMMP(mp2);
+        g_cyClientLast = SHORT2FROMMP(mp2);
+        return 0;
+
+    case WM_CLOSE:
+        g_cClientClose++;
+        if (g_bPostQuitOnClose)
+            WinPostMsg(hwnd, WM_QUIT, 0, 0);
+        return 0;
+    }
+    return WinDefWindowProc(hwnd, msg, mp1, mp2);
+}
+
+/*! @brief Original title-bar procedure saved by WinSubclassWindow. */
+static PFNWP g_pfnOldTitleBar = NULL;
+/*! @brief Number of messages intercepted by SubTitleBarWndProc. */
+static int   g_cTitleSubCalls = 0;
+
+/*!
+ * @brief Subclass window procedure for FID_TITLEBAR.
+ * @param [in] hwnd  Title-bar window handle.
+ * @param [in] msg   Message identifier.
+ * @param [in] mp1   First message parameter.
+ * @param [in] mp2   Second message parameter.
+ * @return Message result from the original title-bar procedure.
+ */
+static MRESULT EXPENTRY SubTitleBarWndProc(HWND hwnd, ULONG msg,
+                                           MPARAM mp1, MPARAM mp2)
+{
+    g_cTitleSubCalls++;
+    return g_pfnOldTitleBar(hwnd, msg, mp1, mp2);
+}
+
+/*!
+ * @brief Test entry point.
+ * @return 0 if all checks pass, 1 otherwise.
+ */
+int main(void)
+{
+    HAB   hab = WinInitialize(0);
+    HMQ   hmq = WinCreateMsgQueue(hab, 0);
+    ULONG flFlags;
+    HWND  hwndFrame, hwndClient;
+    HWND  hwndTitle, hwndSysMenu, hwndMinMax, hwndMenu;
+    QMSG  qmsg;
+
+    check(hab != NULLHANDLE && hmq != NULLHANDLE, "Init HAB/HMQ");
+
+    check(WinRegisterClass(hab, (PCSZ)"StdClientClass", StdClientWndProc,
+                           CS_SIZEREDRAW, 0),
+          "Register StdClientClass");
+
+    /* 1. Validation: NULL pflCreateFlags -> NULLHANDLE */
+    hwndClient = (HWND)0x1234;
+    hwndFrame = WinCreateStdWindow(HWND_DESKTOP, 0, NULL,
+                                   (PCSZ)"StdClientClass", (PCSZ)"Test",
+                                   0, NULLHANDLE, 0, &hwndClient);
+    check(hwndFrame == NULLHANDLE && hwndClient == NULLHANDLE,
+          "Reject NULL pflCreateFlags");
+
+    /* 2. Validation: unsupported FCF_* bit -> NULLHANDLE */
+    flFlags = FCF_TITLEBAR | 0x80000000UL;
+    hwndFrame = WinCreateStdWindow(HWND_DESKTOP, 0, &flFlags,
+                                   (PCSZ)"StdClientClass", (PCSZ)"Test",
+                                   0, NULLHANDLE, 0, &hwndClient);
+    check(hwndFrame == NULLHANDLE, "Reject unsupported FCF_* flag");
+
+    /* 3. FCF_STANDARD creation with client class */
+    g_cClientSize  = 0;
+    g_cxClientLast = 0;
+    g_cyClientLast = 0;
+    flFlags = FCF_STANDARD;
+    hwndFrame = WinCreateStdWindow(HWND_DESKTOP, WS_VISIBLE, &flFlags,
+                                   (PCSZ)"StdClientClass",
+                                   (PCSZ)"Standard Window",
+                                   0, NULLHANDLE, 0, &hwndClient);
+    check(hwndFrame != NULLHANDLE && hwndClient != NULLHANDLE,
+          "Create FCF_STANDARD frame + client");
+
+    /* Per EDM2: FCF_SHELLPOSITION and FCF_TASKLIST cleared on return */
+    check((flFlags & (FCF_SHELLPOSITION | FCF_TASKLIST)) == 0,
+          "FCF_SHELLPOSITION & FCF_TASKLIST cleared in *pflCreateFlags");
+    check((flFlags & (FCF_TITLEBAR | FCF_SYSMENU | FCF_MENU | FCF_SIZEBORDER)) ==
+          (FCF_TITLEBAR | FCF_SYSMENU | FCF_MENU | FCF_SIZEBORDER),
+          "Remaining FCF_* bits preserved");
+
+    /* Verify standard frame control children exist via WinWindowFromID */
+    hwndTitle   = WinWindowFromID(hwndFrame, FID_TITLEBAR);
+    hwndSysMenu = WinWindowFromID(hwndFrame, FID_SYSMENU);
+    hwndMinMax  = WinWindowFromID(hwndFrame, FID_MINMAX);
+    hwndMenu    = WinWindowFromID(hwndFrame, FID_MENU);
+
+    check(WinWindowFromID(hwndFrame, FID_CLIENT) == hwndClient,
+          "FID_CLIENT matches phwndClient");
+    check(hwndTitle   != NULLHANDLE, "FID_TITLEBAR created");
+    check(hwndSysMenu != NULLHANDLE, "FID_SYSMENU created");
+    check(hwndMinMax  != NULLHANDLE, "FID_MINMAX created");
+    check(hwndMenu    != NULLHANDLE, "FID_MENU created");
+
+    /* Initial layout from FCF_SHELLPOSITION (480x320, border=4, tb=20, menu=20 -> 472x272) */
+    check(g_cxClientLast == 472 && g_cyClientLast == 272,
+          "Initial FCF_SHELLPOSITION client geometry (472x272)");
+
+    /* 4. WinSetWindowPos(SWP_SIZE | SWP_MOVE) updates layout synchronously */
+    check(WinSetWindowPos(hwndFrame, HWND_TOP, 100, 120, 400, 300,
+                          SWP_SIZE | SWP_MOVE),
+          "WinSetWindowPos(100,120, 400x300)");
+    /* Expected interior: cx = 400 - 2*4 = 392; cy = 300 - 2*4 - 20 - 20 = 252 */
+    check(g_cxClientLast == 392 && g_cyClientLast == 252,
+          "Client resized synchronously to 392x252 after SWP_SIZE");
+
+    /* 5. Client-side subclassing of FID_TITLEBAR works */
+    g_pfnOldTitleBar = WinSubclassWindow(hwndTitle, SubTitleBarWndProc);
+    check(g_pfnOldTitleBar != NULL, "WinSubclassWindow(FID_TITLEBAR) != NULL");
+    g_cTitleSubCalls = 0;
+    WinSendMsg(hwndTitle, TBM_QUERYHILITE, 0, 0);
+    check(g_cTitleSubCalls == 1, "Subclassed FID_TITLEBAR intercepted message");
+
+    /* 6. WM_SYSCOMMAND(SC_CLOSE) forwards WM_CLOSE to FID_CLIENT (EDM2) */
+    g_cClientClose     = 0;
+    g_bPostQuitOnClose = FALSE;
+    WinSendMsg(hwndFrame, WM_SYSCOMMAND, MPFROMSHORT(SC_CLOSE), 0);
+    check(g_cClientClose == 1, "Frame forwards WM_CLOSE to FID_CLIENT");
+    check(!WinPeekMsg(hab, &qmsg, NULLHANDLE, WM_QUIT, WM_QUIT, PM_NOREMOVE),
+          "No WM_QUIT posted when FID_CLIENT handles WM_CLOSE");
+
+    /* 7. Destroy frame -> cascades to all frame controls in client table */
+    check(WinDestroyWindow(hwndFrame), "WinDestroyWindow(hwndFrame)");
+    check(WinWindowFromID(hwndFrame, FID_CLIENT) == NULLHANDLE,
+          "FID_CLIENT destroyed with frame");
+    check(WinSubclassWindow(hwndTitle, SubTitleBarWndProc) == NULL,
+          "FID_TITLEBAR removed from client proxy table");
+
+    /* 8. Frame without FID_CLIENT: WM_CLOSE calls DefWindowProc -> posts WM_QUIT */
+    flFlags = FCF_TITLEBAR | FCF_BORDER;
+    hwndFrame = WinCreateStdWindow(HWND_DESKTOP, 0, &flFlags,
+                                   NULL, (PCSZ)"NoClientFrame",
+                                   0, NULLHANDLE, 0, &hwndClient);
+    check(hwndFrame != NULLHANDLE && hwndClient == NULLHANDLE,
+          "Create frame without client (pszClientClass=NULL)");
+    WinPostMsg(hwndFrame, WM_CLOSE, 0, 0);
+    check(WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) && qmsg.msg == WM_CLOSE,
+          "Got posted WM_CLOSE");
+    WinDispatchMsg(hab, &qmsg);
+    check(!WinGetMsg(hab, &qmsg, NULLHANDLE, 0, 0) && qmsg.msg == WM_QUIT,
+          "Frame without client posts WM_QUIT on WM_CLOSE");
+    WinDestroyWindow(hwndFrame);
+
+    WinDestroyMsgQueue(hmq);
+    WinTerminate(hab);
+
+    printf("\nSummary: PASS=%d FAIL=%d\n", g_cPass, g_cFail);
+    return (g_cFail == 0) ? 0 : 1;
+}
+

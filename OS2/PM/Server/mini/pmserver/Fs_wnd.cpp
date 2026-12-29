@@ -12,6 +12,9 @@
 
 #include <string.h>
 
+/*! @brief Global server instance defined in pmserver.cpp. */
+extern Fs_Server *g_pServer;
+
 /* ======================================================================== */
 /*  Fs_Wnd                                                                  */
 /* ======================================================================== */
@@ -83,6 +86,33 @@ void Fs_Wnd::Shutdown()
     m_iHab  = 0;
 }
 
+
+/*!
+ * @brief Compute the window's bottom-left origin in desktop (device) pels.
+ * @param [out] px  Receives X coordinate in desktop pels.
+ * @param [out] py  Receives Y coordinate in desktop pels.
+ */
+void Fs_Wnd::GetScreenOrigin(LONG *px, LONG *py) const
+{
+    LONG sx = m_x;
+    LONG sy = m_y;
+    ULONG parent = m_iParent;
+    int guard = 0;
+
+    if (g_pServer) {
+        Fs_WndList *pWnds = g_pServer->GetWnds();
+        while (parent != 0 && guard++ < F_MAX_WINDOWS) {
+            Fs_Wnd *pParent = pWnds->Find(parent);
+            if (!pParent) break;
+            sx += pParent->GetX();
+            sy += pParent->GetY();
+            parent = pParent->GetParent();
+        }
+    }
+    if (px) *px = sx;
+    if (py) *py = sy;
+}
+
 /*!
  * @brief Ensure the window has a device context.
  * @return HDC handle, or NULLHANDLE on failure.
@@ -119,12 +149,14 @@ HDC Fs_Wnd::EnsureDC()
 
     {
         RECTL rcl;
+        LONG  sx, sy;
+        GetScreenOrigin(&sx, &sy);
         rcl.xLeft   = 0;
         rcl.yBottom = 0;
         rcl.xRight  = m_cx;
         rcl.yTop    = m_cy;
         GreSetupDC(hdc, 0,
-                   (LONG)m_x, (LONG)m_y,
+                   sx, sy,
                    &rcl,
                    SETUPDC_VISRGN | SETUPDC_ORIGIN);
     }
@@ -139,15 +171,17 @@ HDC Fs_Wnd::EnsureDC()
 void Fs_Wnd::ResetDC()
 {
     RECTL rcl;
+    LONG  sx, sy;
 
     if (m_hdc == NULLHANDLE) return;
 
+    GetScreenOrigin(&sx, &sy);
     rcl.xLeft   = 0;
     rcl.yBottom = 0;
     rcl.xRight  = m_cx;
     rcl.yTop    = m_cy;
     GreSetupDC(m_hdc, 0,
-               (LONG)m_x, (LONG)m_y,
+               sx, sy,
                &rcl,
                SETUPDC_VISRGN | SETUPDC_ORIGIN);
 }
@@ -234,8 +268,12 @@ HPS Fs_Wnd::BeginPaint(HPS hpsIn, const RECTL *prclBounds)
     hdc = (HDC)ps->goca.hdc;
     if (hdc == NULLHANDLE) return NULLHANDLE;
 
-    GreSetupDC(hdc, 0, (LONG)m_x, (LONG)m_y, &rclClip,
-               SETUPDC_VISRGN | SETUPDC_ORIGIN);
+    {
+        LONG sx, sy;
+        GetScreenOrigin(&sx, &sy);
+        GreSetupDC(hdc, 0, sx, sy, &rclClip,
+                   SETUPDC_VISRGN | SETUPDC_ORIGIN);
+    }
 
     m_hpsPaint = (hpsIn != NULLHANDLE) ? hpsIn : (HPS)ps;
     return m_hpsPaint;
@@ -265,11 +303,13 @@ BOOL Fs_Wnd::EndPaint(HPS hps)
 
     hdc = (HDC)ps->goca.hdc;
     if (hdc != NULLHANDLE) {
+        LONG sx, sy;
+        GetScreenOrigin(&sx, &sy);
         rclWin.xLeft   = 0;
         rclWin.yBottom = 0;
         rclWin.xRight  = m_cx;
         rclWin.yTop    = m_cy;
-        GreSetupDC(hdc, 0, (LONG)m_x, (LONG)m_y, &rclWin,
+        GreSetupDC(hdc, 0, sx, sy, &rclWin,
                    SETUPDC_VISRGN | SETUPDC_ORIGIN);
     }
 
@@ -1131,4 +1171,30 @@ BOOL Fs_WndList::IsDescendant(ULONG hwndChild, ULONG hwndAncestor)
         hwndParent = pWnd->GetParent();
     }
     return FALSE;
+}
+
+
+/*!
+ * @brief Re-apply DC origin and clip for hwnd and all its descendants.
+ * @param [in] hwnd  Root window handle.
+ */
+void Fs_WndList::ResetTreeDC(ULONG hwnd)
+{
+    ULONG stack[F_MAX_WINDOWS];
+    int   nStack = 0, i;
+
+    if (hwnd == 0) return;
+    stack[nStack++] = hwnd;
+    while (nStack > 0) {
+        ULONG cur = stack[--nStack];
+        Fs_Wnd *pCur = Find(cur);
+        if (pCur) pCur->ResetDC();
+        for (i = 0; i < F_MAX_WINDOWS; i++) {
+            if (m_apWnds[i] &&
+                m_apWnds[i]->GetParent() == cur &&
+                nStack < F_MAX_WINDOWS) {
+                stack[nStack++] = m_apWnds[i]->GetHwnd();
+            }
+        }
+    }
 }

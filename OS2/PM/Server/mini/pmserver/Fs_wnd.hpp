@@ -75,6 +75,11 @@ public:
     void ResetDC();
 
     /*!
+     * @brief Compute the window's bottom-left origin in desktop (device) pels.
+     */
+    void GetScreenOrigin(LONG *px, LONG *py) const;
+
+    /*!
      * @brief Server-side equivalent of WinBeginPaint.
      *
      * Clips the presentation space to the intersection of the update
@@ -334,6 +339,9 @@ public:
      *                the chain is broken, or ancestor not found.
      */
     BOOL IsDescendant(ULONG hwndChild, ULONG hwndAncestor);
+
+    /*! @brief Re-apply DC origin and clip for hwnd and all its descendants. */
+    void ResetTreeDC(ULONG hwnd);
 
 private:
     void Lock();

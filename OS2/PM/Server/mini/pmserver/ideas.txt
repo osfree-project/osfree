@@ -1,0 +1,106 @@
+﻿Вот подробная схема этой архитектуры без спешки — по слоям, протоколу и граничным случаям, чтобы вы могли оценить её со всех сторон до написания кода.
+
+1. Общая идея: «Серверные контролы + Piggyback синхронных вызовов»
+
+В классической OS/2 PM оконная процедура контрола (например, ButtonWndProc) выполняется в потоке приложения и внутри себя вызывает WinSendMsg(hwndOwner, WM_CONTROL, ...).
+В нашей клиент-серверной архитектуре мы сохраняем главное преимущество (все контролы и вся их графика GPI/GRE исполняются локально в PMSERVER.EXE, без тысяч пакетов рисования по сети), но имитируем синхронную семантику WinSendMsg без обратных сетевых подключений (Server -> Client):
+text
+Клиент (PMMERGE)                              Сервер (PMSERVER)
+────────────────                              ─────────────────
+1. Приложение вызывает:
+   WinSendMsg(hwndBtn, BM_CLICK, ...)
+   (или WinDispatchMsg(&qmsg) для BM_CLICK)
+        │
+        ▼
+2. Fc_SendServerWndCall(NWinSendMsg, ...) ───► 3. NWinSendMsg открывает контекст
+   (отправляет запрос и ждёт ответ)               "отложенных синхронных вызовов"
+                                                  (DeferredSendList) для потока
+                                                       │
+                                                       ▼
+                                               4. ButtonWndProc::WndProc:
+                                                  - меняет состояние (m_usCheck = 1)
+                                                  - рисует кнопку СИНХРОННО на сервере
+                                                    (без PostMsg(WM_PAINT)!)
+                                                  - вызывает pOwner->SendSyncNotify(
+                                                      hwndOwner, WM_CONTROL, ...)
+                                                       │
+                                                       ├─► Если hwndOwner чисто серверный
+                                                       │   (нет клиентской WndProc):
+                                                       │   выполняется сразу на сервере!
+                                                       │
+                                                       └─► Если hwndOwner клиентский
+                                                           (пользовательский класс или
+                                                           сабклассинг): кладётся в
+                                                           DeferredSendList ответа
+                                                       │
+5. Получает ответ NWinSendMsg:            ◄─── 6. Возвращает MRESULT + массив
+   - mres = rc                                    DeferredSendItem[] в payload ответа
+   - читает DeferredSendItem[]
+   - для каждого элемента вызывает:
+     Win32SendMsg(item.hwnd, item.msg,
+                  item.mp1, item.mp2)
+        │
+        ▼
+7. Внутри того же WinSendMsg/WinDispatchMsg
+   выполняется клиентская WndProc владельца
+   (обрабатывает WM_CONTROL синхронно!)
+        │
+        ▼
+8. Возвращает mres вызывающему коду.
+Используйте код с осторожностью.
+
+2. Как разделяются сообщения: что остаётся в очереди, а что идёт синхронно
+
+Чтобы поведение совпадало со спецификацией IBM OS/2 PM (EDM2):
+
+Действие / Событие	Как в оригинальной OS/2 PM	Как в этой архитектуре
+Перерисовка при действии контрола (BM_CLICK, BM_SETCHECK, BM_SETHILITE, ввод символа в WC_ENTRYFIELD)	Контрол перерисовывает себя синхронно до отправки WM_CONTROL (либо через WinUpdateWindow), не дожидаясь WM_PAINT через очередь.	На сервере контрол вызывает свой метод PaintNow() (через EnsureDC()), не вызывая PostMsg(WM_PAINT). Очередь не засоряется лишними WM_PAINT.
+Перерисовка при перекрытии / WinInvalidateRect / WinShowWindow	Взводится update region; WM_PAINT попадает в очередь с приоритетом 5.	Работает как сейчас: InvalidateRect -> m_bUpdateSet -> WM_PAINT с приоритетом 5.
+Уведомления WM_CONTROL (BN_CLICKED, EN_CHANGE, EN_SETFOCUS, LN_SELECT и др.)	Отправляются владельцу синхронно через WinSendMsg.	Идут через SendSyncNotify: серверным окнам — сразу на сервере, клиентским — через DeferredSendList в ответе RPC.
+WM_COMMAND / WM_SYSCOMMAND от кнопки (BM_CLICK) или меню	В OS/2 PM постятся в очередь (WinPostMsg) владельцу (приоритет 2).	Остаются через pOwner->PostMsg(...) в очередь (приоритет 2).
+
+2. Как разделяются сообщения: что остаётся в очереди, а что идёт синхронноЭкспортировать в Таблицы
+(Обратите внимание на разницу в EDM2: WM_CONTROL от контролов всегда sent (WinSendMsg), а WM_COMMAND / WM_SYSCOMMAND от кнопок и меню — posted (WinPostMsg)!)
+
+3. Структура данных на проводе (Wire Format)
+
+В ответе NWinSendMsg (и NWinDispatchMsg, если WinDispatchMsg доставил BM_CLICK / WM_CHAR в серверный контрол!) после основного payload добавляется секция отложенных вызовов:
+cpp
+typedef struct _WIN_DEFERRED_SEND {
+    HWND   hwnd;
+    ULONG  msg;
+    MPARAM mp1;
+    MPARAM mp2;
+} WIN_DEFERRED_SEND;
+Используйте код с осторожностью.
+• На сервере заводится per-thread / per-call буфер на 8–16 элементов (WIN_DEFERRED_SEND aDeferred[16], ULONG cDeferred).
+• Макрос/метод pOwner->SendMsg(hwndTarget, msg, mp1, mp2):
+	1. Находит Fs_Wnd *pTarget = Find((ULONG)hwndTarget). Если !pTarget, возвращает 0.
+	2. Проверяет pTarget->HasClientProc() (флаг, выставляемый при создании окна пользовательского класса или при клиентском WinSubclassWindow).
+	3. Если !pTarget->HasClientProc(): сразу вызывает DispatchMsg(hwndTarget, msg, mp1, mp2) на сервере (0 сетевых затрат, поддерживается вложенность любой глубины).
+	4. Если pTarget->HasClientProc(): записывает { hwndTarget, msg, mp1, mp2 } в aDeferred текущего RPC-вызова (если активен RPC-контекст), иначе fallback в PostMsg.
+• На клиенте в Fc_SendServerWndCall (и в Win32DispatchMsg после NWinDispatchMsg):
+	• Если cDeferred > 0, копирует массив aDeferred в локальный стек (чтобы вложенные вызовы Win32SendMsg не перезаписали буфер) и в цикле вызывает Win32SendMsg(item.hwnd, item.msg, item.mp1, item.mp2).
+
+4. Важные нюансы и ограничения этой модели
+
+1. Где ещё срабатывает ButtonWndProc / EntryFieldWndProc, кроме WinSendMsg?
+	• Через WinDispatchMsg! Например, в тесте S3-9 приложение делает:
+WinPostMsg(hwndBtn, BM_CLICK, 0, 0);
+WinGetMsg(hab, &qmsg, ...);
+WinDispatchMsg(hab, &qmsg);
+	• Когда WinDispatchMsg вызывает локальный прокси Fc_ButtonWndProc -> Fc_SendServerWndCall(NWinSendMsg, ...), он пройдёт ровно через ту же самую функцию Fc_SendServerWndCall! Поэтому и WinSendMsg(BM_CLICK), и WinPostMsg(BM_CLICK) + WinDispatchMsg автоматически отработают одинаково!
+2. Порядок доставки при цепочке уведомлений:
+	• Если внутри WM_CONTROL клиентский код сделает ещё один WinSendMsg другому контролу, он выполнится в правильном порядке стека вызовов, потому что массив aDeferred скопирован на стек клиента перед началом цикла.
+3. Единственное принципиальное ограничение Piggyback:
+	• Если в будущем появится сообщение, где контрол на сервере читает возвращаемый MRESULT от клиентского WM_CONTROL и меняет своё поведение в зависимости от него (например, CBN_EFCHANGE или кастомная валидация перед продолжением), Piggyback не сможет вернуть MRESULT обратно в середину уже завершившегося серверного обработчика.
+	• Но для WM_CONTROL в WC_BUTTON (BN_CLICKED, BN_DBLCLICKED, BN_PAINT), WC_ENTRYFIELD (EN_CHANGE, EN_SETFOCUS, EN_KILLFOCUS, EN_OVERFLOW), WC_LISTBOX (LN_SELECT, LN_ENTER), WC_SCROLLBAR (WM_HSCROLL/WM_VSCROLL) документация OS/2 PM определяет возвращаемое значение WM_CONTROL как неиспользуемое (0) — контрол ничего не делает с ответом владельца.
+
+5. Как это отразится на тестах (и на совместимости с оригинальной OS/2 Warp)
+
+Если мы перейдём на эту модель:
+• В S3-9 (BS_AUTOCHECKBOX), S3-10 (BS_AUTORADIOBUTTON), S3-13 (WC_ENTRYFIELD):
+	• После post_and_dispatch(hab, hwnd, BM_CLICK, 0, 0) кнопка уже синхронно отрисована, а WM_CONTROL уже синхронно получен оконной процедурой hwndHost (можно проверить счётчик/последний WM_CONTROL в HostWndProc).
+	• В очереди WinGetMsg больше не будет ни лишнего WM_CONTROL, ни лишнего WM_PAINT — точно так же, как в оригинальной IBM OS/2 Warp.
+Обсудим детали этой схемы (например, как лучше передавать флаг HasClientProc и встраивать aDeferred в ответ NWinSendMsg), или перейдём к просмотру файлов транспорта (SendWinAsyncData / HandleWinCall)?
+

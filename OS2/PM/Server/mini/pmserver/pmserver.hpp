@@ -16,6 +16,7 @@
 #include "Fs_thread.hpp"
 #include "Fs_process.hpp"
 #include "Fs_wnd.hpp"
+#include "Fs_wnd_frame.hpp"
 #include "Fs_class.hpp"
 #include "Fs_server.hpp"
 #define GPI_SERVER
