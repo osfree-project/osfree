@@ -432,9 +432,10 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
         /* System menu (FID_SYSMENU). */
         if (a->flCreateFlags & FCF_SYSMENU) {
             ULONG hwndSysMenu = 0;
-            Fs_Wnd *pSysMenu = m_wnds.Create(pThread->GetIHab(),
-                                             LOUSHORT((ULONG)(const void *)WC_MENU),
-                                             &hwndSysMenu);
+            Fs_WndMenu *pSysMenu = (Fs_WndMenu *)m_wnds.Create(
+                                       pThread->GetIHab(),
+                                       LOUSHORT((ULONG)(const void *)WC_MENU),
+                                       &hwndSysMenu);
             if (!pSysMenu) {
                 m_wnds.DestroyTree(hwndFrame);
                 return 0;
@@ -445,6 +446,8 @@ ULONG Fs_Server::DispatchWinWnd(void *pRecvobj, ULONG fnCode, ULONG data,
             pSysMenu->SetParent(hwndFrame);
             pSysMenu->SetOwner(hwndFrame);
             pSysMenu->SetId(FID_SYSMENU);
+            pSysMenu->InsertEntry(MIT_END, MIS_BITMAP | MIS_SYSCOMMAND, 0,
+                                  SC_CLOSE, NULLHANDLE, 0, NULL);
             m_wnds.PlaceWindow(hwndSysMenu, (ULONG)HWND_TOP);
         }
 

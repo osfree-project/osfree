@@ -99,4 +99,3 @@ private:
 };
 
 #endif /* FS_WND_MENU_HPP */
-

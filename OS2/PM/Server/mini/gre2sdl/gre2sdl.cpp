@@ -568,46 +568,46 @@ typedef struct _GRE2SDL_SYSCLR_ENTRY {
  * confirmed against OS2.INI PM_Colors / PM_Default_Colors.
  */
 static const GRE2SDL_SYSCLR_ENTRY g_SysClrDefaults[] = {
-    { SYSCLR_SHADOWHILITEBGND,   0x00C0C0C0 }, /* -45: 192,192,192 */
-    { SYSCLR_SHADOWHILITEFGND,   0x00808080 }, /* -44: 128,128,128 */
-    { SYSCLR_SHADOWTEXT,         0x00808080 }, /* -43: 128,128,128 */
-    { SYSCLR_ENTRYFIELD,         0x00FFFFFF }, /* -42: 255,255,255 */
-    { SYSCLR_MENUDISABLEDTEXT,   0x00808080 }, /* -41: 128,128,128 */
-    { SYSCLR_MENUHILITE,         0x00800000 }, /* -40:   0,  0,128 */
-    { SYSCLR_MENUHILITEBGND,     0x00C0C0C0 }, /* -39: 192,192,192 */
-    { SYSCLR_PAGEBACKGROUND,     0x00FFFFFF }, /* -38: 255,255,255 */
-    { SYSCLR_FIELDBACKGROUND,    0x00C0C0C0 }, /* -37: 192,192,192 */
-    { SYSCLR_BUTTONLIGHT,        0x00FFFFFF }, /* -36 / -41 (depends on header) */
-    { SYSCLR_BUTTONMIDDLE,       0x00CCCCCC }, /* 204,204,204 */
-    { SYSCLR_BUTTONDARK,         0x00808080 }, /* 128,128,128 */
-    { SYSCLR_BUTTONDEFAULT,      0x00000000 }, /*   0,  0,  0 */
-    { SYSCLR_TITLEBOTTOM,        0x00808080 }, /* 128,128,128 */
-    { SYSCLR_SHADOW,             0x00808080 }, /* 128,128,128 */
-    { SYSCLR_ICONTEXT,           0x00FFFFFF }, /* 255,255,255 */
-    { SYSCLR_DIALOGBACKGROUND,   0x00CCCCCC }, /* 204,204,204 */
-    { SYSCLR_HILITEFOREGROUND,   0x00FFFFFF }, /* 255,255,255 */
-    { SYSCLR_HILITEBACKGROUND,   0x00800000 }, /*   0,  0,128 */
-    { SYSCLR_INACTIVETITLETEXTBGND, 0x00808080 }, /* 128,128,128 */
-    { SYSCLR_ACTIVETITLETEXTBGND,   0x00800000 }, /*   0,  0,128 */
-    { SYSCLR_INACTIVETITLETEXT,  0x00C0C0C0 }, /* 192,192,192 */
-    { SYSCLR_OUTPUTTEXT,         0x00000000 }, /*   0,  0,  0 */
-    { SYSCLR_WINDOWSTATICTEXT,   0x00800000 }, /*   0,  0,128 */
-    { SYSCLR_SCROLLBAR,          0x00E0E0E0 }, /* [INI] 224,224,224 */
-    { SYSCLR_BACKGROUND,         0x00808000 }, /* [W]     0,128,128 */
-    { SYSCLR_ACTIVETITLE,        0x00800000 }, /* [W]     0,  0,128 */
-    { SYSCLR_INACTIVETITLE,      0x00808080 }, /* [W]   128,128,128 */
-    { SYSCLR_MENU,               0x00FFFFFF }, /* [W]   255,255,255 */
-    { SYSCLR_WINDOW,             0x00FFFFFF }, /* [W]   255,255,255 */
-    { SYSCLR_WINDOWFRAME,        0x00808080 }, /* [?]   128,128,128 */
-    { SYSCLR_MENUTEXT,           0x00000000 }, /* [W]     0,  0,  0 */
-    { SYSCLR_WINDOWTEXT,         0x00000000 }, /* [W]     0,  0,  0 */
-    { SYSCLR_TITLETEXT,          0x00FFFFFF }, /* [W]   255,255,255 */
-    { SYSCLR_ACTIVEBORDER,       0x00C0C0C0 }, /* [?]   192,192,192 */
-    { SYSCLR_INACTIVEBORDER,     0x00C0C0C0 }, /* [?]   192,192,192 */
-    { SYSCLR_APPWORKSPACE,       0x00E2FBFF }, /* [INI] 255,251,226 */
-    { SYSCLR_HELPBACKGROUND,     0x00FFFFFF }, /* [W]   255,255,255 */
-    { SYSCLR_HELPTEXT,           0x00000000 }, /* [W]     0,  0,  0 */
-    { SYSCLR_HELPHILITE,         0x0000FFFF }  /* [?]   255,255,  0 */
+    { SYSCLR_SHADOWHILITEBGND,      0x00C0C0C0 }, /* -45: 192,192,192 */
+    { SYSCLR_SHADOWHILITEFGND,      0x00808080 }, /* -44: 128,128,128 */
+    { SYSCLR_SHADOWTEXT,            0x00808080 }, /* -43: 128,128,128 */
+    { SYSCLR_ENTRYFIELD,            0x00FFFFFF }, /* -42: 255,255,255 */
+    { SYSCLR_MENUDISABLEDTEXT,      0x00808080 }, /* -41: 128,128,128 */
+    { SYSCLR_MENUHILITE,            0x00800000 }, /* -40:   0,  0,128 */
+    { SYSCLR_MENUHILITEBGND,        0x00C0C0C0 }, /* -39: 192,192,192 */
+    { SYSCLR_PAGEBACKGROUND,        0x00FFFFFF }, /* -38: 255,255,255 */
+    { SYSCLR_FIELDBACKGROUND,       0x00C0C0C0 }, /* -37: 192,192,192 */
+    { SYSCLR_BUTTONLIGHT,           0x00FFFFFF }, /* -36: 255,255,255 */
+    { SYSCLR_BUTTONMIDDLE,          0x00CCCCCC }, /* -35: 204,204,204 */
+    { SYSCLR_BUTTONDARK,            0x00808080 }, /* -34: 128,128,128 */
+    { SYSCLR_BUTTONDEFAULT,         0x00000000 }, /* -33:   0,  0,  0 */
+    { SYSCLR_TITLEBOTTOM,           0x00808080 }, /* -32: 128,128,128 */
+    { SYSCLR_SHADOW,                0x00808080 }, /* -31: 128,128,128 */
+    { SYSCLR_ICONTEXT,              0x00FFFFFF }, /* -30: 255,255,255 */
+    { SYSCLR_DIALOGBACKGROUND,      0x00CCCCCC }, /* -29: 204,204,204 */
+    { SYSCLR_HILITEFOREGROUND,      0x00FFFFFF }, /* -28: 255,255,255 */
+    { SYSCLR_HILITEBACKGROUND,      0x00800000 }, /* -27:   0,  0,128 */
+    { SYSCLR_INACTIVETITLETEXTBGND, 0x00808080 }, /* -26: 128,128,128 */
+    { SYSCLR_ACTIVETITLETEXTBGND,   0x00800000 }, /* -25:   0,  0,128 */
+    { SYSCLR_INACTIVETITLETEXT,     0x00C0C0C0 }, /* -24: 192,192,192 */
+    { SYSCLR_OUTPUTTEXT,            0x00000000 }, /* -23:   0,  0,  0 */
+    { SYSCLR_WINDOWSTATICTEXT,      0x00800000 }, /* -22:   0,  0,128 */
+    { SYSCLR_SCROLLBAR,             0x00CCCCCC }, /* -21: 204,204,204 */
+    { SYSCLR_BACKGROUND,            0x00808000 }, /* -20:   0,128,128 */
+    { SYSCLR_ACTIVETITLE,           0x00800000 }, /* -19:   0,  0,128 */
+    { SYSCLR_INACTIVETITLE,         0x00808080 }, /* -18: 128,128,128 */
+    { SYSCLR_MENU,                  0x00CCCCCC }, /* -17: 204,204,204 */
+    { SYSCLR_WINDOW,                0x00FFFFFF }, /* -16: 255,255,255 */
+    { SYSCLR_WINDOWFRAME,           0x00000000 }, /* -15:   0,  0,  0 */
+    { SYSCLR_MENUTEXT,              0x00000000 }, /* -14:   0,  0,  0 */
+    { SYSCLR_WINDOWTEXT,            0x00000000 }, /* -13:   0,  0,  0 */
+    { SYSCLR_TITLETEXT,             0x00FFFFFF }, /* -12: 255,255,255 */
+    { SYSCLR_ACTIVEBORDER,          0x00CCCCCC }, /* -11: 204,204,204 */
+    { SYSCLR_INACTIVEBORDER,        0x00CCCCCC }, /* -10: 204,204,204 */
+    { SYSCLR_APPWORKSPACE,          0x00E2FBFF }, /*  -9: 255,251,226 */
+    { SYSCLR_HELPBACKGROUND,        0x00FFFFFF }, /*  -8: 255,255,255 */
+    { SYSCLR_HELPTEXT,              0x00000000 }, /*  -7:   0,  0,  0 */
+    { SYSCLR_HELPHILITE,            0x0000FFFF }  /*  -6: 255,255,  0 */
 };
 
 /*!

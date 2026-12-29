@@ -216,17 +216,24 @@ void Fs_WndMenu::RecalcLayout()
     SHORT i;
     if (m_cItems <= 0) return;
 
-    if (m_ulId == FID_MINMAX) {
-        LONG btnW = (m_cx > 0) ? (m_cx / m_cItems) : F_MENU_ITEM_H;
-        LONG curX = 0L;
+    if (m_ulId == FID_MINMAX || m_ulId == FID_SYSMENU) {
+        LONG gap  = (m_ulId == FID_MINMAX) ? 2L : 0L;
+        LONG btnH = (m_cy > 0) ? m_cy : F_MENU_ITEM_H;
+        LONG btnW = btnH; /* Titlebar buttons are square in OS/2 Warp 4 */
+        LONG totalNeed = m_cItems * btnW + (m_cItems > 1 ? (m_cItems - 1) * gap : 0);
+        if (m_cx > 0 && totalNeed > m_cx) {
+            btnW = (m_cx - (m_cItems - 1) * gap) / m_cItems;
+            if (btnW < 8L) btnW = 8L;
+        }
+        LONG curX = (m_ulId == FID_MINMAX && m_cx > totalNeed)
+                    ? (m_cx - totalNeed) : 0L;
         for (i = 0; i < m_cItems; i++) {
-            LONG rightX = (i == m_cItems - 1) ? m_cx : (curX + btnW);
             m_aItems[i].iPosition       = i;
             m_aItems[i].rclItem.xLeft   = curX;
             m_aItems[i].rclItem.yBottom = 0L;
-            m_aItems[i].rclItem.xRight  = rightX;
-            m_aItems[i].rclItem.yTop    = (m_cy > 0) ? m_cy : F_MENU_ITEM_H;
-            curX = rightX;
+            m_aItems[i].rclItem.xRight  = curX + btnW;
+            m_aItems[i].rclItem.yTop    = btnH;
+            curX += btnW + gap;
         }
         return;
     }
@@ -561,6 +568,39 @@ BOOL Fs_WndMenu::DeleteEntryAt(SHORT idx, BOOL bDestroySubmenu, Fs_WndList *pOwn
 }
 
 /*!
+ * @brief Draw an OS/2 Warp 4 titlebar button cell (flat at rest, recessed when pressed).
+ */
+static void DrawWarp4Button(HDC hdc, LONG x0, LONG y0, LONG x1, LONG y1, BOOL bSel)
+{
+    POINTL    p0;
+    BOXPARAMS bp;
+
+    if (x1 - x0 < 4 || y1 - y0 < 4) return;
+
+    /* Flat light grey background (SYSCLR_BUTTONMIDDLE) */
+    SrvSetColor(hdc, SYSCLR_BUTTONMIDDLE);
+    p0.x = x0;
+    p0.y = y0;
+    GreSetCurrentPosition(hdc, &p0);
+    bp.ptl.x   = x1;
+    bp.ptl.y   = y1;
+    bp.sizl.cx = 0;
+    bp.sizl.cy = 0;
+    GreBoxInterior(hdc, &bp);
+
+    /* Draw recessed 3D border only when pressed */
+    if (bSel) {
+        SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+        SrvDrawLine(hdc, x0, y1, x1 + 1, y1);
+        SrvDrawLine(hdc, x0, y0, x0, y1 + 1);
+
+        SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+        SrvDrawLine(hdc, x0, y0, x1 + 1, y0);
+        SrvDrawLine(hdc, x1, y0, x1, y1 + 1);
+    }
+}
+
+/*!
  * @brief Menu (WC_MENU) window procedure.
  * @param [in] pOwner  Owning registry.
  * @param [in] msg     Message identifier.
@@ -591,56 +631,178 @@ MPARAM mp1, MPARAM mp2)
             RecalcLayout();
             cx = m_cx;
             cy = m_cy;
-            /* Menu background */
-            SrvFillWindow(hdc, cx, cy, SYSCLR_MENU);
+
+            /* Background fill */
+            SrvFillWindow(hdc, cx, cy, SYSCLR_BUTTONMIDDLE);
+
+            if (m_ulId == FID_SYSMENU) {
+                BOOL bSel = (m_iSelected == 0);
+                LONG side = (cx < cy) ? cx : cy;
+                LONG x0 = 0, y0 = 0, x1 = side - 1, y1 = side - 1;
+                if (x1 > x0 && y1 > y0) {
+                    DrawWarp4Button(hdc, x0, y0, x1, y1, bSel);
+
+                    /* OS/2 Warp 4 system menu glyph: down-pointing triangle over horizontal bar */
+                    LONG shift = bSel ? 1 : 0;
+                    LONG mx  = (x0 + x1) / 2 + shift;
+                    LONG my  = (y0 + y1) / 2 - shift;
+                    LONG halfW = (side >= 16) ? 4 : 3;
+
+                    /* Downward triangle above center (white top/left, dark grey right) */
+                    SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+                    SrvDrawLine(hdc, mx - halfW, my + 4, mx + halfW + 1, my + 4);
+                    SrvDrawLine(hdc, mx - halfW, my + 4, mx, my);
+
+                    SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                    SrvDrawLine(hdc, mx, my, mx + halfW + 1, my + 4);
+                    SrvDrawLine(hdc, mx - halfW + 1, my + 3, mx + halfW, my + 3);
+
+                    /* Horizontal bar below triangle (white top/left, dark grey bottom/right) */
+                    SrvSetColor(hdc, SYSCLR_BUTTONLIGHT);
+                    SrvDrawLine(hdc, mx - halfW, my - 2, mx + halfW + 1, my - 2);
+                    SrvSetColor(hdc, SYSCLR_BUTTONDARK);
+                    SrvDrawLine(hdc, mx - halfW, my - 3, mx + halfW + 1, my - 3);
+                }
+                F_DbgCtxExitf(ctx, "0 (painted sysmenu %ldx%ld)", (long)cx, (long)cy);
+                return 0;
+            }
+
             if (m_ulId == FID_MINMAX) {
+                /* Uniform light grey background (SYSCLR_BUTTONMIDDLE) */
+                SrvFillWindow(hdc, cx, cy, SYSCLR_BUTTONMIDDLE);
+
                 for (i = 0; i < m_cItems; i++) {
                     const RECTL &r = m_aItems[i].rclItem;
                     BOOL bSel = (i == m_iSelected);
                     BOOL bDis = ((m_aItems[i].afAttribute & MIA_DISABLED) != 0);
                     LONG x0 = r.xLeft;
-                    LONG y0 = r.yBottom;
+                    LONG y0 = r.yBottom; /* Bottom in OS/2 PM */
                     LONG x1 = r.xRight - 1;
-                    LONG y1 = r.yTop - 1;
-                    LONG mx = (x0 + x1) / 2;
-                    LONG my = (y0 + y1) / 2;
-                    LONG k;
+                    LONG y1 = r.yTop - 1; /* Top in OS/2 PM */
+                    LONG w  = x1 - x0;
+                    LONG h  = y1 - y0;
+                    LONG shift = bSel ? 1 : 0;
+                    LONG fgDark  = bDis ? SYSCLR_MENUDISABLEDTEXT : SYSCLR_BUTTONDARK;
+                    LONG fgLight = SYSCLR_BUTTONLIGHT;
 
-                    if (x1 <= x0 || y1 <= y0) continue;
+                    if (w <= 4 || h <= 4) continue;
 
-                    /* Outer dark frame + 3D button bevel */
-                    SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
-                    SrvDrawLine(hdc, x0, y0, x1, y0);
-                    SrvDrawLine(hdc, x0, y1, x1, y1);
-                    SrvDrawLine(hdc, x0, y0, x0, y1);
-                    SrvDrawLine(hdc, x1, y0, x1, y1);
+                    DrawWarp4Button(hdc, x0, y0, x1, y1, bSel);
 
-                    if (x1 - x0 >= 4 && y1 - y0 >= 4) {
-                        SrvSetColor(hdc, bSel ? SYSCLR_BUTTONDARK : SYSCLR_BUTTONLIGHT);
-                        SrvDrawLine(hdc, x0 + 1, y0 + 1, x0 + 1, y1 - 1);
-                        SrvDrawLine(hdc, x0 + 1, y1 - 1, x1 - 1, y1 - 1);
+                    if (m_aItems[i].id == SC_CLOSE) {
+                        /* 1st button: 2px raised square with diagonal slash (bottom-left to top-right) */
+                        LONG pad = 2;
+                        LONG cx0 = x0 + pad + shift;
+                        LONG cy0 = y0 + pad - shift;
+                        LONG cx1 = x1 - pad + shift;
+                        LONG cy1 = y1 - pad - shift;
+                        if (cx1 > cx0 + 4 && cy1 > cy0 + 4) {
+                            /* Outer 1px raised bevel */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, cx0, cy1, cx1 + 1, cy1);
+                            SrvDrawLine(hdc, cx0, cy0, cx0, cy1 + 1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, cx0 + 1, cy0, cx1 + 1, cy0);
+                            SrvDrawLine(hdc, cx1, cy0, cx1, cy1);
 
-                        SrvSetColor(hdc, bSel ? SYSCLR_BUTTONLIGHT : SYSCLR_BUTTONDARK);
-                        SrvDrawLine(hdc, x0 + 1, y0 + 1, x1 - 1, y0 + 1);
-                        SrvDrawLine(hdc, x1 - 1, y0 + 1, x1 - 1, y1 - 1);
-                    }
+                            /* Inner 1px bevel */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, cx0 + 1, cy1 - 1, cx1, cy1 - 1);
+                            SrvDrawLine(hdc, cx0 + 1, cy0 + 1, cx0 + 1, cy1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, cx0 + 2, cy0 + 1, cx1, cy0 + 1);
+                            SrvDrawLine(hdc, cx1 - 1, cy0 + 1, cx1 - 1, cy1 - 1);
 
-                    SrvSetColor(hdc, bDis ? SYSCLR_MENUDISABLEDTEXT : SYSCLR_MENUTEXT);
-                    if (m_aItems[i].id == SC_MINIMIZE) {
-                        /* Downward filled triangle */
-                        for (k = 0; k <= 3; k++) {
-                            SrvDrawLine(hdc, mx - k, my - 2 + k, mx + k, my - 2 + k);
+                            /* Diagonal slash from bottom-left to top-right */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, cx0 + 2, cy0 + 2, cx1 - 1, cy1 - 1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, cx0 + 3, cy0 + 2, cx1 - 1, cy1 - 2);
                         }
+                    } else if (m_aItems[i].id == SC_MINIMIZE) {
+                        /* 2nd button (Minimize): small centered 2px raised square */
+                        LONG sq  = (w < h ? w : h) / 3;
+                        if (sq < 5) sq = 5;
+                        LONG sx0 = x0 + (w - sq) / 2 + shift;
+                        LONG sy0 = y0 + (h - sq) / 2 - shift;
+                        LONG sx1 = sx0 + sq;
+                        LONG sy1 = sy0 + sq;
+
+                        SrvSetColor(hdc, fgLight);
+                        SrvDrawLine(hdc, sx0, sy1, sx1 + 1, sy1);
+                        SrvDrawLine(hdc, sx0, sy0, sx0, sy1 + 1);
+
+                        SrvSetColor(hdc, fgDark);
+                        SrvDrawLine(hdc, sx0 + 1, sy0, sx1 + 1, sy0);
+                        SrvDrawLine(hdc, sx1, sy0, sx1, sy1);
+                    } else if (m_aItems[i].id == SC_HIDE) {
+                        /* 2nd button (Hide): dotted raised square on flat background */
+                        LONG pad = 3;
+                        LONG sx0 = x0 + pad + shift;
+                        LONG sy0 = y0 + pad - shift;
+                        LONG sx1 = x1 - pad + shift;
+                        LONG sy1 = y1 - pad - shift;
+                        LONG k;
+
+                        SrvSetColor(hdc, fgLight);
+                        for (k = sx0; k <= sx1; k += 2)
+                            SrvDrawLine(hdc, k, sy1, k + 1, sy1);
+                        for (k = sy0; k <= sy1; k += 2)
+                            SrvDrawLine(hdc, sx0, k, sx0, k + 1);
+
+                        SrvSetColor(hdc, fgDark);
+                        for (k = sx0; k <= sx1; k += 2)
+                            SrvDrawLine(hdc, k, sy0, k + 1, sy0);
+                        for (k = sy0; k <= sy1; k += 2)
+                            SrvDrawLine(hdc, sx1, k, sx1, k + 1);
                     } else if (m_aItems[i].id == SC_MAXIMIZE) {
-                        /* Upward filled triangle */
-                        for (k = 0; k <= 3; k++) {
-                            SrvDrawLine(hdc, mx - k, my + 2 - k, mx + k, my + 2 - k);
+                        /* 3rd button (Maximize): large 2px raised frame on flat background */
+                        LONG pad = 2;
+                        LONG mx0 = x0 + pad + shift;
+                        LONG my0 = y0 + pad - shift;
+                        LONG mx1 = x1 - pad + shift;
+                        LONG my1 = y1 - pad - shift;
+                        if (mx1 > mx0 + 4 && my1 > my0 + 4) {
+                            /* Outer 1px raised bevel */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, mx0, my1, mx1 + 1, my1);
+                            SrvDrawLine(hdc, mx0, my0, mx0, my1 + 1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, mx0 + 1, my0, mx1 + 1, my0);
+                            SrvDrawLine(hdc, mx1, my0, mx1, my1);
+
+                            /* Inner 1px bevel */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, mx0 + 1, my1 - 1, mx1, my1 - 1);
+                            SrvDrawLine(hdc, mx0 + 1, my0 + 1, mx0 + 1, my1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, mx0 + 2, my0 + 1, mx1, my0 + 1);
+                            SrvDrawLine(hdc, mx1 - 1, my0 + 1, mx1 - 1, my1 - 1);
                         }
                     } else if (m_aItems[i].id == SC_RESTORE) {
-                        /* Opposing up & down triangles (OS/2 PM restore glyph) */
-                        for (k = 0; k <= 2; k++) {
-                            SrvDrawLine(hdc, mx - k, my + 4 - k, mx + k, my + 4 - k);
-                            SrvDrawLine(hdc, mx - k, my - 4 + k, mx + k, my - 4 + k);
+                        /* 3rd button (Restore): two overlapping raised squares */
+                        LONG pad = 2;
+                        LONG rx0 = x0 + pad + shift;
+                        LONG ry0 = y0 + pad - shift;
+                        LONG rx1 = x1 - pad + shift;
+                        LONG ry1 = y1 - pad - shift;
+                        LONG off = 3;
+                        if (rx1 - rx0 > 6 && ry1 - ry0 > 6) {
+                            /* Back top-right square */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, rx0 + off, ry1, rx1 + 1, ry1);
+                            SrvDrawLine(hdc, rx0 + off, ry1 - off, rx0 + off, ry1 + 1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, rx1, ry0 + off, rx1, ry1);
+                            SrvDrawLine(hdc, rx1 - off + 1, ry0 + off, rx1 + 1, ry0 + off);
+
+                            /* Front bottom-left square */
+                            SrvSetColor(hdc, fgLight);
+                            SrvDrawLine(hdc, rx0, ry1 - off, rx1 - off + 1, ry1 - off);
+                            SrvDrawLine(hdc, rx0, ry0, rx0, ry1 - off + 1);
+                            SrvSetColor(hdc, fgDark);
+                            SrvDrawLine(hdc, rx0 + 1, ry0, rx1 - off + 1, ry0);
+                            SrvDrawLine(hdc, rx1 - off, ry0, rx1 - off, ry1 - off);
                         }
                     }
                 }
@@ -648,8 +810,9 @@ MPARAM mp1, MPARAM mp2)
                               (long)cx, (long)cy, (int)m_cItems);
                 return 0;
             }
+
             if (IsActionBar()) {
-                /* Bottom border line separating action bar from client area /
+                /* Bottom border line separating action bar from client area */
                 if (cx > 0 && cy > 0) {
                     SrvSetColor(hdc, SYSCLR_WINDOWFRAME);
                     SrvDrawLine(hdc, 0, 0, cx - 1, 0);
