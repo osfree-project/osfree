@@ -126,11 +126,38 @@ static BOOL MsgPassesHwndFilter(Fs_WndList *pWnds,
 }
 
 /*!
+ * @brief Return the OS/2 PM message priority rank (1 = highest, 8 = lowest).
+ *
+ * Matches EDM2 PMGuide - Messages and Message Queues ("Message Priorities"):
+ *   1: WM_SEM1
+ *   2: Posted messages (WinPostMsg / WinPostQueueMsg, including WM_QUIT)
+ *   3: Keyboard / mouse input (WM_CHAR, WM_MOUSEMOVE, WM_BUTTON*)
+ *   4: WM_SEM2
+ *   5: WM_PAINT
+ *   6: WM_SEM3
+ *   7: WM_TIMER
+ *   8: WM_SEM4
+ */
+static int MsgPriority(ULONG msg)
+{
+    if (msg == WM_SEM1)  return 1;
+    if (msg == WM_SEM2)  return 4;
+    if (msg == WM_PAINT) return 5;
+    if (msg == WM_SEM3)  return 6;
+    if (msg == WM_TIMER) return 7;
+    if (msg == WM_SEM4)  return 8;
+    if (msg == WM_CHAR || msg == WM_MOUSEMOVE ||
+        (msg >= WM_BUTTON1DOWN && msg <= WM_BUTTON3DBLCLK))
+        return 3;
+    return 2;
+}
+
+/*!
  * @brief Find the index of the first message matching filters.
  *
  * Must be called while holding the queue lock. Returns -1 when no
- * message matches. This helper is used by GetFiltered, PeekFiltered
- * and RemoveFiltered to keep the filter logic in a single place.
+ * message matches. Honours OS/2 PM message priority levels (1..8)
+ * and FIFO order within the same priority level.
  *
  * @param [in] hwndFilter  Window filter (NULLHANDLE for any).
  * @param [in] msgFirst    First message id of the range.
@@ -143,15 +170,24 @@ int Fs_Queue::FindMatchingIndex(HWND hwndFilter,
                                 Fs_WndList *pWnds)
 {
     int i;
+    int bestIdx  = -1;
+    int bestPrio = 99;
+
     if (!m_pQueue) return -1;
     for (i = 0; i < m_lLength; i++) {
+        int prio;
         if (!MsgPassesRange(m_pQueue[i].msg, msgFirst, msgLast))
             continue;
         if (!MsgPassesHwndFilter(pWnds, m_pQueue[i].hwnd, hwndFilter))
             continue;
-        return i;
+        prio = MsgPriority(m_pQueue[i].msg);
+        if (prio < bestPrio) {
+            bestPrio = prio;
+            bestIdx  = i;
+            if (bestPrio == 1) break;
+        }
     }
-    return -1;
+    return bestIdx;
 }
 
 /*!

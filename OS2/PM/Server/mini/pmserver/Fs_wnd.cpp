@@ -453,6 +453,17 @@ MRESULT Fs_Wnd::WndProc(Fs_WndList *pOwner, ULONG msg,
         F_DbgCtxExitf(ctx, "FALSE (WM_SETWINDOWPARAMS)");
         return MRFROMLONG(FALSE);
 
+    /******************* Buttons **************************/
+
+    /* https://www.edm2.com/index.php/BM_CLICK
+     * The default window procedure does not expect to receive
+     * this message and therefore takes no action on it, other
+     * than to set ulReserved to the default value of 0.
+     */
+    case BM_CLICK:
+        F_DbgCtxExitf(ctx, "FALSE (BM_CLICK)");
+        return MRFROMLONG(FALSE);
+
     case WM_SYSCOMMAND: {
         USHORT usCmd = SHORT1FROMMP(mp1);
         if (usCmd == SC_CLOSE) {
